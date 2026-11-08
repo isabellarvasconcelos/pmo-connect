@@ -1,0 +1,58 @@
+{
+  "name": "Configuracao",
+  "type": "object",
+  "properties": {
+    "nomeOrganizacao": {
+      "type": "string",
+      "description": "Nome da organiza\u00e7\u00e3o"
+    },
+    "empresas": {
+      "type": "string",
+      "description": "Empresas separadas por v\u00edrgula"
+    },
+    "moeda": {
+      "type": "string",
+      "default": "BRL",
+      "description": "Moeda padr\u00e3o (ISO 4217)"
+    },
+    "emailPMO": {
+      "type": "string",
+      "description": "E-mail do PMO (tamb\u00e9m usado como aprovador da fase 2 do Aumento de Custo)"
+    },
+    "email_gerencia": {
+      "type": "string",
+      "description": "E-mail do aprovador da Ger\u00eancia (fase 3 do Aumento de Custo)"
+    },
+    "email_diretoria": {
+      "type": "string",
+      "description": "E-mail do aprovador da Diretoria (fase 4 do Aumento de Custo)"
+    },
+    "email_diretor_geral": {
+      "type": "string",
+      "description": "E-mail do Diretor Geral (fase 5 do Aumento de Custo)"
+    },
+    "limiteVerdePrazo": {
+      "type": "number",
+      "default": -5,
+      "description": "Delta (p.p.) at\u00e9 qual o farol de prazo fica verde"
+    },
+    "limiteAmareloPrazo": {
+      "type": "number",
+      "default": -15,
+      "description": "Delta (p.p.) at\u00e9 qual o farol de prazo fica amarelo"
+    },
+    "limiteVerdeCusto": {
+      "type": "number",
+      "default": 2,
+      "description": "% de estouro at\u00e9 qual o farol de custo fica verde"
+    },
+    "limiteAmareloCusto": {
+      "type": "number",
+      "default": 10,
+      "description": "% de estouro at\u00e9 qual o farol de custo fica amarelo"
+    }
+  },
+  "required": [
+    "nomeOrganizacao"
+  ]
+}

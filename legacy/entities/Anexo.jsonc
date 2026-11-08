@@ -1,0 +1,48 @@
+{
+  "name": "Anexo",
+  "type": "object",
+  "properties": {
+    "projeto_id": {
+      "type": "string",
+      "description": "Refer\u00eancia ao Projeto (Projeto.id)"
+    },
+    "tipo": {
+      "type": "string",
+      "enum": [
+        "cronograma",
+        "documento"
+      ],
+      "description": "Tipo de anexo"
+    },
+    "nome": {
+      "type": "string",
+      "description": "Nome do arquivo"
+    },
+    "tamanho": {
+      "type": "number",
+      "description": "Tamanho em bytes"
+    },
+    "data": {
+      "type": "string",
+      "description": "Data do anexo (pt-BR)"
+    },
+    "importado": {
+      "type": "boolean",
+      "default": false,
+      "description": "Se foi importado (ex.: Excel de cronograma)"
+    },
+    "qtdAtividades": {
+      "type": "number",
+      "description": "Qtd de atividades importadas (quando tipo=cronograma)"
+    },
+    "file_url": {
+      "type": "string",
+      "description": "URL do arquivo armazenado (via UploadFile)"
+    }
+  },
+  "required": [
+    "projeto_id",
+    "tipo",
+    "nome"
+  ]
+}

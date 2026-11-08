@@ -1,0 +1,42 @@
+{
+  "name": "Documento",
+  "type": "object",
+  "properties": {
+    "projeto_id": {
+      "type": "string",
+      "description": "Refer\u00eancia ao Projeto (Projeto.id)"
+    },
+    "template_id": {
+      "type": "string",
+      "description": "Refer\u00eancia ao DocumentoTemplate (DocumentoTemplate.id)"
+    },
+    "templateNome": {
+      "type": "string",
+      "description": "Nome do template (cache/denormaliza\u00e7\u00e3o)"
+    },
+    "templateCodigo": {
+      "type": "string",
+      "description": "C\u00f3digo do template (cache)"
+    },
+    "valores": {
+      "type": "object",
+      "description": "Mapa label\u2192valor dos campos preenchidos"
+    },
+    "criadoPor": {
+      "type": "string",
+      "description": "Nome do autor (User)"
+    },
+    "criadoPor_email": {
+      "type": "string",
+      "description": "E-mail do autor (refer\u00eancia ao User)"
+    },
+    "dataCriacao": {
+      "type": "string",
+      "description": "Data de cria\u00e7\u00e3o (pt-BR)"
+    }
+  },
+  "required": [
+    "projeto_id",
+    "template_id"
+  ]
+}

@@ -1,0 +1,181 @@
+{
+  "name": "SolicitacaoAumentoCusto",
+  "type": "object",
+  "properties": {
+    "projeto_id": {
+      "type": "string",
+      "description": "Refer\u00eancia ao Projeto (Projeto.id)"
+    },
+    "numero": {
+      "type": "number",
+      "description": "N\u00famero sequencial da solicita\u00e7\u00e3o dentro do projeto"
+    },
+    "area_solicitante": {
+      "type": "string",
+      "description": "\u00c1rea solicitante"
+    },
+    "solicitante": {
+      "type": "string",
+      "description": "Nome do solicitante (auto: usu\u00e1rio logado)"
+    },
+    "solicitante_email": {
+      "type": "string",
+      "description": "E-mail do solicitante (auto: usu\u00e1rio logado)"
+    },
+    "data_solicitacao": {
+      "type": "string",
+      "description": "Data da solicita\u00e7\u00e3o (auto, pt-BR)"
+    },
+    "contemplado_no_tap": {
+      "type": "string",
+      "enum": [
+        "Sim",
+        "N\u00e3o"
+      ],
+      "description": "Se o item est\u00e1 contemplado no TAP"
+    },
+    "item_ja_comprado": {
+      "type": "string",
+      "enum": [
+        "Sim",
+        "N\u00e3o"
+      ],
+      "description": "Se o item j\u00e1 foi comprado (quando contemplado no TAP)"
+    },
+    "onde_previsto_custo_original": {
+      "type": "string",
+      "description": "Onde estava previsto no custo original (quando n\u00e3o comprado)"
+    },
+    "houve_mudanca_escopo": {
+      "type": "string",
+      "enum": [
+        "Sim",
+        "N\u00e3o"
+      ],
+      "description": "Se houve mudan\u00e7a de escopo"
+    },
+    "descricao_mudanca": {
+      "type": "string",
+      "description": "Descri\u00e7\u00e3o da mudan\u00e7a de escopo"
+    },
+    "natureza_recurso": {
+      "type": "string",
+      "enum": [
+        "M\u00e3o de obra externa (terceirizada)",
+        "Somente material",
+        "Ambos"
+      ],
+      "description": "Natureza do recurso"
+    },
+    "contempla_totalidade": {
+      "type": "string",
+      "enum": [
+        "Contempla integralmente",
+        "H\u00e1 risco de custo adicional futuro"
+      ],
+      "description": "Se contempla a totalidade do custo"
+    },
+    "estimativa_adicional": {
+      "type": "string",
+      "description": "Estimativa de custo adicional futuro"
+    },
+    "justificativa": {
+      "type": "string",
+      "description": "Justificativa do aumento de custo (obrigat\u00f3rio)"
+    },
+    "valor_original_aprovado": {
+      "type": "number",
+      "default": 0,
+      "description": "Valor original aprovado (R$)"
+    },
+    "valor_adicional_solicitado": {
+      "type": "number",
+      "default": 0,
+      "description": "Valor adicional solicitado (R$)"
+    },
+    "novo_valor_total": {
+      "type": "number",
+      "default": 0,
+      "description": "Novo valor total = original + adicional (calculado)"
+    },
+    "fase_atual": {
+      "type": "number",
+      "minimum": 1,
+      "maximum": 5,
+      "default": 1,
+      "description": "Fase atual do fluxo (1 a 5)"
+    },
+    "status": {
+      "type": "string",
+      "default": "Rascunho",
+      "description": "Status do fluxo"
+    },
+    "fase2_por": {
+      "type": "string",
+      "description": "Quem agiu na fase 2"
+    },
+    "fase2_data": {
+      "type": "string",
+      "description": "Data/hora da a\u00e7\u00e3o na fase 2"
+    },
+    "fase2_comentario": {
+      "type": "string",
+      "description": "Coment\u00e1rio da fase 2"
+    },
+    "fase2_acao": {
+      "type": "string",
+      "description": "A\u00e7\u00e3o executada na fase 2"
+    },
+    "fase3_por": {
+      "type": "string",
+      "description": "Quem agiu na fase 3"
+    },
+    "fase3_data": {
+      "type": "string",
+      "description": "Data/hora da a\u00e7\u00e3o na fase 3"
+    },
+    "fase3_comentario": {
+      "type": "string",
+      "description": "Coment\u00e1rio da fase 3"
+    },
+    "fase3_acao": {
+      "type": "string",
+      "description": "A\u00e7\u00e3o executada na fase 3"
+    },
+    "fase4_por": {
+      "type": "string",
+      "description": "Quem agiu na fase 4"
+    },
+    "fase4_data": {
+      "type": "string",
+      "description": "Data/hora da a\u00e7\u00e3o na fase 4"
+    },
+    "fase4_comentario": {
+      "type": "string",
+      "description": "Coment\u00e1rio da fase 4"
+    },
+    "fase4_acao": {
+      "type": "string",
+      "description": "A\u00e7\u00e3o executada na fase 4"
+    },
+    "fase5_por": {
+      "type": "string",
+      "description": "Quem agiu na fase 5"
+    },
+    "fase5_data": {
+      "type": "string",
+      "description": "Data/hora da a\u00e7\u00e3o na fase 5"
+    },
+    "fase5_comentario": {
+      "type": "string",
+      "description": "Coment\u00e1rio da fase 5"
+    },
+    "fase5_acao": {
+      "type": "string",
+      "description": "A\u00e7\u00e3o executada na fase 5"
+    }
+  },
+  "required": [
+    "projeto_id"
+  ]
+}

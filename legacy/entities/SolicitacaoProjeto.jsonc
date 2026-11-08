@@ -1,0 +1,136 @@
+{
+  "name": "SolicitacaoProjeto",
+  "type": "object",
+  "properties": {
+    "nome": {
+      "type": "string",
+      "description": "Nome do projeto solicitado"
+    },
+    "empresa": {
+      "type": "string",
+      "description": "Empresa"
+    },
+    "tipoProjeto": {
+      "type": "string",
+      "enum": [
+        "NEGOCIO",
+        "TI"
+      ],
+      "description": "Tipo/unidade do projeto"
+    },
+    "solicitanteNome": {
+      "type": "string",
+      "description": "Nome do solicitante"
+    },
+    "solicitanteEmail": {
+      "type": "string",
+      "description": "E-mail do solicitante"
+    },
+    "areaSolicitante": {
+      "type": "string",
+      "description": "\u00c1rea solicitante"
+    },
+    "objetivo": {
+      "type": "string",
+      "description": "Objetivo do projeto"
+    },
+    "escopo": {
+      "type": "string",
+      "description": "Escopo"
+    },
+    "foraEscopo": {
+      "type": "string",
+      "description": "Fora do escopo"
+    },
+    "justificativa": {
+      "type": "string",
+      "description": "Justificativa / problema"
+    },
+    "criterios": {
+      "type": "string",
+      "description": "Crit\u00e9rios de aceita\u00e7\u00e3o"
+    },
+    "areasImpactadas": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "\u00c1reas impactadas"
+    },
+    "recursos": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "nome": {
+            "type": "string"
+          },
+          "qtd": {
+            "type": "number"
+          },
+          "valorUnit": {
+            "type": "number"
+          }
+        }
+      },
+      "description": "Recursos/itens de custo estimado"
+    },
+    "custoEstimadoTotal": {
+      "type": "number",
+      "description": "Total estimado dos recursos"
+    },
+    "dataAbertura": {
+      "type": "string",
+      "description": "Data de abertura da solicita\u00e7\u00e3o (pt-BR)"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "pendente",
+        "aprovado",
+        "reprovado",
+        "aberto"
+      ],
+      "default": "pendente",
+      "description": "Status do fluxo: pendente\u2192aprovado\u2192aberto (ou reprovado)"
+    },
+    "aprovador": {
+      "type": "string",
+      "description": "Nome de quem aprovou a solicita\u00e7\u00e3o"
+    },
+    "dataAprovacao": {
+      "type": "string",
+      "description": "Data de aprova\u00e7\u00e3o"
+    },
+    "pmoAprovador": {
+      "type": "string",
+      "description": "Nome do PMO que abriu o projeto"
+    },
+    "codigoAtribuido": {
+      "type": "string",
+      "description": "C\u00f3digo atribu\u00eddo na abertura"
+    },
+    "criticidade": {
+      "type": "number",
+      "description": "Score de criticidade calculado"
+    },
+    "criticidadeLabel": {
+      "type": "string",
+      "enum": [
+        "Baixa",
+        "M\u00e9dia",
+        "Alta"
+      ],
+      "description": "Classifica\u00e7\u00e3o de criticidade"
+    },
+    "projeto_id": {
+      "type": "string",
+      "description": "Refer\u00eancia ao Projeto criado ap\u00f3s abertura"
+    }
+  },
+  "required": [
+    "nome",
+    "tipoProjeto",
+    "status"
+  ]
+}

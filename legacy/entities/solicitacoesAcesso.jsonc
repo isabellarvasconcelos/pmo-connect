@@ -1,0 +1,31 @@
+{
+  "name": "solicitacoesAcesso",
+  "type": "object",
+  "properties": {
+    "nome": {
+      "type": "string",
+      "description": "Nome do solicitante"
+    },
+    "email": {
+      "type": "string",
+      "description": "E-mail do solicitante (lowercase)"
+    },
+    "data": {
+      "type": "string",
+      "description": "Data da solicita\u00e7\u00e3o (pt-BR)"
+    },
+    "aprovado": {
+      "type": "boolean",
+      "default": false,
+      "description": "Se o acesso foi aprovado pelo admin"
+    },
+    "bloqueado": {
+      "type": "boolean",
+      "default": false,
+      "description": "Se o acesso foi bloqueado/removido pelo admin"
+    }
+  },
+  "required": [
+    "email"
+  ]
+}

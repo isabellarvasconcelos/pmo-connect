@@ -1,0 +1,29 @@
+{
+  "name": "CondicaoPagamento",
+  "type": "object",
+  "properties": {
+    "projeto_id": {
+      "type": "string",
+      "description": "Refer\u00eancia ao Projeto (Projeto.id)"
+    },
+    "fornecedor": {
+      "type": "string",
+      "description": "Nome do fornecedor"
+    },
+    "pct": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 100,
+      "default": 0,
+      "description": "Percentual do custo previsto (%)"
+    },
+    "dataPrevista": {
+      "type": "string",
+      "format": "date",
+      "description": "Data prevista de pagamento (ISO)"
+    }
+  },
+  "required": [
+    "projeto_id"
+  ]
+}

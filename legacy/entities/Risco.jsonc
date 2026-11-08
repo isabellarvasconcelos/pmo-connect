@@ -1,0 +1,81 @@
+{
+  "name": "Risco",
+  "type": "object",
+  "properties": {
+    "projeto_id": {
+      "type": "string",
+      "description": "Refer\u00eancia ao Projeto (Projeto.id)"
+    },
+    "descricao": {
+      "type": "string",
+      "description": "Descri\u00e7\u00e3o do risco/issue/oportunidade"
+    },
+    "tipo": {
+      "type": "string",
+      "enum": [
+        "Risco",
+        "Issue",
+        "Oportunidade"
+      ],
+      "default": "Risco",
+      "description": "Tipo do registro"
+    },
+    "consequencia": {
+      "type": "string",
+      "description": "Consequ\u00eancia se ocorrer"
+    },
+    "nivel": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 5,
+      "default": 1,
+      "description": "N\u00edvel de impacto (1=Muito Baixo a 5=Muito Alto)"
+    },
+    "probabilidade": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 5,
+      "default": 1,
+      "description": "Probabilidade (1=Muito Baixa a 5=Muito Alta)"
+    },
+    "medida": {
+      "type": "string",
+      "enum": [
+        "Mitigar",
+        "Compartilhar",
+        "Transferir",
+        "Eliminar",
+        "Justificar"
+      ],
+      "default": "Mitigar",
+      "description": "Medida de resposta"
+    },
+    "plano": {
+      "type": "string",
+      "description": "Plano de a\u00e7\u00e3o"
+    },
+    "custo": {
+      "type": "number",
+      "default": 0,
+      "description": "Custo de mitiga\u00e7\u00e3o (R$)"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "Aberto",
+        "Conclu\u00eddo",
+        "Cancelado"
+      ],
+      "default": "Aberto",
+      "description": "Status do registro"
+    },
+    "obs": {
+      "type": "string",
+      "description": "Observa\u00e7\u00f5es"
+    }
+  },
+  "required": [
+    "projeto_id",
+    "descricao"
+  ]
+}
