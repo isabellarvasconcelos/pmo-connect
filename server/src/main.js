@@ -29,7 +29,8 @@ if (!mongoUri) {
   process.once('SIGTERM', stop);
 }
 
-await mongoose.connect(mongoUri);
+// O nome do banco vem de MONGODB_DB (padrão: pmo-connect), mesmo que o endereço não traga nenhum.
+await mongoose.connect(mongoUri, { dbName: process.env.MONGODB_DB || 'pmo-connect' });
 await createAuthIndexes();
 
 if (!config.googleClientId) console.warn('Aviso: GOOGLE_CLIENT_ID não configurado. O login com Google não vai funcionar.');
