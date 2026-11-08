@@ -1,77 +1,74 @@
-# plataforma antiga Project
+# PMO Connect
 
-Use this repository to run and edit the app locally, then publish changes back through plataforma antiga.
+Sistema de escritório de projetos (PMO): portfólio, cronograma, riscos, custos, documentos e controle de acesso.
 
-Any change pushed to the repo will also be reflected in the plataforma antiga Builder.
+O código veio da plataforma antiga e hoje roda com backend próprio:
 
-## Prerequisites
+| Parte | Tecnologia | Pasta |
+|---|---|---|
+| Frontend | React + Vite + Tailwind | `src/` |
+| API | Node.js + Express + MongoDB (Mongoose) | `server/` |
+| Esquemas das tabelas | JSON, um arquivo por entidade | `server/entities/` |
 
-1. Clone the repository using the project's Git URL.
-2. Navigate to the project directory.
-3. Install dependencies: `npm install`.
-4. Install the plataforma antiga CLI: `npm install -g legacy@latest`.
+## Rodar localmente
 
-See the [plataforma antiga CLI docs](https://docs.legacy.example.com/developers/references/cli/get-started/overview) if you want to run plataforma antiga commands directly.
-
-## Run Locally
-
-Run the full local development environment from the project root:
+Requer Node.js 22 ou superior.
 
 ```bash
-legacy dev
+npm install                 # dependências do frontend
+npm --prefix server install # dependências da API
 ```
 
-`legacy dev` starts the local plataforma antiga development backend and, when this app is configured for it, also starts the frontend dev server for you. Use the frontend URL printed by the command.
-
-For example, when the plataforma antiga project config includes a `serveCommand`, `legacy dev` can launch the frontend too:
-
-```json5
-{
-  "site": {
-    "serveCommand": "npm run dev"
-  }
-}
-```
-
-In a plataforma antiga project this lives in `legacy/config.jsonc`.
-
-## Run Only The Frontend
-
-If you only want to work on the frontend against the hosted plataforma antiga backend, run:
+Em dois terminais:
 
 ```bash
-npm run dev
+npm run dev:server   # API em http://localhost:3001
+npm run dev          # frontend em http://localhost:5173
 ```
 
-Open the local URL printed by Vite.
+Sem configurar banco, a API sobe um MongoDB local cujos dados ficam em `server/.data`. Esse banco é só de desenvolvimento e não vai para o git.
 
-## Use The Hosted Backend
+## Login
 
-For frontend-only development, create or update `.env.local` in the project root:
+O login é igual ao do Kroma: **só com Google**, sem senha. Funciona assim:
+
+1. A tela pede um desafio à API (`GET /api/auth/challenge`), que devolve um `nonce` e um token CSRF.
+2. O botão oficial do Google devolve um token assinado que contém esse `nonce`.
+3. A API confere o token com o Google (`POST /api/auth/google`) e cria a sessão num cookie HttpOnly, que o JavaScript não consegue ler.
+4. Toda requisição que altera dados precisa vir do endereço do frontend e trazer o cabeçalho `X-CSRF-Token`.
+
+A sessão vale 7 dias, fica guardada como hash na coleção `credentials` e é apagada no logout.
+
+**Primeiro acesso:** a primeira pessoa que entrar vira administradora. As seguintes entram como usuárias comuns e pedem acesso pela própria tela. Quando o admin aprova, o papel definido por ele fica valendo no e-mail da pessoa.
+
+### Configurar o Google (uma vez)
+
+1. No [Google Cloud Console](https://console.cloud.google.com/apis/credentials), crie um **ID do cliente OAuth** do tipo "Aplicativo da Web".
+2. Em "Origens JavaScript autorizadas", adicione `http://localhost:5173` (e o endereço de produção, quando houver).
+3. Copie o ID (termina em `.apps.googleusercontent.com`) para:
+   - `.env.local` na raiz → `VITE_GOOGLE_CLIENT_ID=...` (veja `.env.example`)
+   - `server/.env` → `GOOGLE_CLIENT_ID=...` (veja `server/.env.example`)
+4. Reinicie a API e o frontend.
+
+## Configuração
+
+Em produção (`NODE_ENV=production`), `MONGODB_URI`, `SESSION_SIGNING_SECRET`, `APP_URL` e `GOOGLE_CLIENT_ID` são obrigatórias.
+
+## Testes
 
 ```bash
-VITE_LEGACY_APP_ID=your_app_id
-VITE_LEGACY_APP_BASE_URL=https://your-app.legacy.app
+npm run test:server  # testes da API, com MongoDB temporário em memória
+npm run lint
+npm run build
 ```
 
-`VITE_LEGACY_APP_ID` identifies the plataforma antiga app.
+## Como o frontend fala com a API
 
-`VITE_LEGACY_APP_BASE_URL` tells the plataforma antiga Vite plugin where to send local `/api` requests. Point it at your deployed plataforma antiga app URL when you want the local frontend to use the hosted backend.
+`src/api/client.js` expõe `api.entities.<Entidade>.list/filter/get/create/update/delete`, `api.auth.*` (sessão, desafio, login com Google, logout) e `api.users.inviteUser`, com a mesma forma do antigo SDK da plataforma antiga. Em desenvolvimento, o Vite repassa `/api` para a porta 3001.
 
-When you use `legacy dev`, the command injects the local plataforma antiga values for you, so `.env.local` is mainly needed for frontend-only workflows.
+Para criar uma tabela nova, adicione um `.jsonc` em `server/entities/` e reinicie a API. As rotas `/api/entities/<Nome>` passam a existir automaticamente.
 
-## Publish Your Changes
+## Ainda não migrado
 
-After pushing your changes to git, open the plataforma antiga dashboard and publish the app:
-
-```bash
-legacy dashboard open
-```
-
-## Docs & Support
-
-Documentation: [https://docs.legacy.example.com/Integrations/Using-GitHub](https://docs.legacy.example.com/Integrations/Using-GitHub)
-
-plataforma antiga CLI command reference: [https://docs.legacy.example.com/developers/references/cli/commands/introduction](https://docs.legacy.example.com/developers/references/cli/commands/introduction)
-
-Support: [https://app.legacy.example.com/support](https://app.legacy.example.com/support)
+- MFA: as telas da plataforma antiga não tinham rota e foram removidas.
+- Upload de arquivos: hoje os anexos guardam só nome e tamanho, como já acontecia na plataforma antiga.

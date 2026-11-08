@@ -1,4 +1,4 @@
-import { legacy } from '@/api/legacyClient';
+import { api } from '@/api/client';
 import { parseExcelCronograma } from '@/lib/pmo-excel-import';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
@@ -129,7 +129,7 @@ let currentUser = null;
 
 async function loadCurrentUser(){
   try{
-    const me = await legacy.auth.me();
+    const me = await api.auth.me();
     let name = me.full_name || '';
     const handle = (me.email||'').split('@')[0];
     if(!name || name===me.email || name===handle){ try{ const pn=localStorage.getItem('pmo_pending_name_'+(me.email||'').toLowerCase().trim()); if(pn) name=pn; }catch(e){} }
@@ -209,9 +209,9 @@ function renderUserBox(){
 }
 
 /* ===================== DATA LAYER (banco via entidades) ===================== */
-async function safeList(name){ try{ return await legacy.entities[name].list(); }catch(e){ return []; } }
+async function safeList(name){ try{ return await api.entities[name].list(); }catch(e){ return []; } }
 function indexByProjeto(records){ const m={}; records.forEach(r=>{ const pid=r.projeto_id; if(!m[pid]) m[pid]=[]; m[pid].push(r); }); return m; }
-async function seedTemplatesDB(){ for(const t of SEED_TEMPLATES){ try{ await legacy.entities.DocumentoTemplate.create({nome:t.nome, codigo:t.codigo, descricao:t.descricao, campos:t.campos, ativo:true}); }catch(e){} } }
+async function seedTemplatesDB(){ for(const t of SEED_TEMPLATES){ try{ await api.entities.DocumentoTemplate.create({nome:t.nome, codigo:t.codigo, descricao:t.descricao, campos:t.campos, ativo:true}); }catch(e){} } }
 
 async function loadData(){
   portfolio = await safeList('Projeto');
@@ -231,7 +231,7 @@ async function loadData(){
   const allDocAcessos = await safeList('AcessoDocumento');
   portfolio.forEach(p=>{ p.equipe = allEquipe.filter(e=>e.projeto_id===p.id).map(e=>e.email); p.docAcessos = allDocAcessos.filter(d=>d.projeto_id===p.id).map(d=>d.email); });
   templates = await safeList('DocumentoTemplate'); if(!templates.length){ await seedTemplatesDB(); templates = await safeList('DocumentoTemplate'); }
-  const configs = await safeList('Configuracao'); siteConfig = configs[0] || SEED_CONFIG; if(!configs.length){ try{ const c=await legacy.entities.Configuracao.create(SEED_CONFIG); siteConfig=c; }catch(e){} }
+  const configs = await safeList('Configuracao'); siteConfig = configs[0] || SEED_CONFIG; if(!configs.length){ try{ const c=await api.entities.Configuracao.create(SEED_CONFIG); siteConfig=c; }catch(e){} }
   solicitacoesAcesso = await safeList('solicitacoesAcesso');
   equipes = await safeList('Equipe');
   await loadAumentoSolicitacoes();
@@ -244,7 +244,7 @@ const savePortfolio=async()=>{}; const savePendentes=async()=>{}; const saveApro
 const saveDiarios=async()=>{}; const saveCronogramas=async()=>{}; const saveCustosOI=async()=>{};
 const saveCondPagamento=async()=>{}; const saveAnexos=async()=>{}; const saveDocAnexos=async()=>{};
 const saveRegistroRiscos=async()=>{}; const saveTemplates=async()=>{}; const saveDocumentos=async()=>{}; const saveConfig=async()=>{};
-async function reloadSolicitacoes(){ try{ solicitacoesAcesso = await legacy.entities.solicitacoesAcesso.list(); }catch(e){ solicitacoesAcesso = []; } }
+async function reloadSolicitacoes(){ try{ solicitacoesAcesso = await api.entities.solicitacoesAcesso.list(); }catch(e){ solicitacoesAcesso = []; } }
 async function reloadEquipes(){ equipes = await safeList('Equipe'); const allM=await safeList('EquipeMembro'); equipeMembros={}; allM.forEach(m=>{(equipeMembros[m.equipe_id]=equipeMembros[m.equipe_id]||[]).push((m.email||'').toLowerCase().trim());}); }
 function getEquipesForUser(email){ email=(email||'').toLowerCase().trim(); const ids=[]; Object.keys(equipeMembros).forEach(eid=>{ if(equipeMembros[eid].includes(email)) ids.push(eid); }); return ids; }
 function getRealName(u){
@@ -378,17 +378,17 @@ function guid(){ if(typeof crypto !== 'undefined' && crypto.randomUUID) return c
 async function importarExcelCronograma(pid, file){
   const novas = await parseExcelCronograma(file);
   if(!novas.length) throw new Error('Nenhuma atividade encontrada no arquivo.');
-  for(const a of (cronogramas[pid]||[])){ try{ await legacy.entities.CronogramaAtividade.delete(a.id); }catch(e){} }
+  for(const a of (cronogramas[pid]||[])){ try{ await api.entities.CronogramaAtividade.delete(a.id); }catch(e){} }
   const idMap={}; const created=[];
   for(const a of novas){
     const {id:oldId, ...rest} = a;
-    try{ const rec=await legacy.entities.CronogramaAtividade.create({...rest, projeto_id:pid}); idMap[oldId]=rec.id; created.push(rec); }
+    try{ const rec=await api.entities.CronogramaAtividade.create({...rest, projeto_id:pid}); idMap[oldId]=rec.id; created.push(rec); }
     catch(e){ idMap[oldId]=oldId; created.push({...rest, projeto_id:pid, id:oldId}); }
   }
-  for(const rec of created){ if(rec.pred && idMap[rec.pred] && idMap[rec.pred]!==rec.pred){ try{ await legacy.entities.CronogramaAtividade.update(rec.id,{pred:idMap[rec.pred]}); rec.pred=idMap[rec.pred]; }catch(e){} } }
+  for(const rec of created){ if(rec.pred && idMap[rec.pred] && idMap[rec.pred]!==rec.pred){ try{ await api.entities.CronogramaAtividade.update(rec.id,{pred:idMap[rec.pred]}); rec.pred=idMap[rec.pred]; }catch(e){} } }
   cronogramas[pid] = created;
-  if(anexos[pid]){ try{ await legacy.entities.Anexo.delete(anexos[pid].id); }catch(e){} }
-  try{ anexos[pid]=await legacy.entities.Anexo.create({projeto_id:pid, tipo:'cronograma', nome:file.name, tamanho:file.size, data:new Date().toLocaleDateString('pt-BR'), importado:true, qtdAtividades:novas.length}); }
+  if(anexos[pid]){ try{ await api.entities.Anexo.delete(anexos[pid].id); }catch(e){} }
+  try{ anexos[pid]=await api.entities.Anexo.create({projeto_id:pid, tipo:'cronograma', nome:file.name, tamanho:file.size, data:new Date().toLocaleDateString('pt-BR'), importado:true, qtdAtividades:novas.length}); }
   catch(e){ anexos[pid]={projeto_id:pid, tipo:'cronograma', nome:file.name, tamanho:file.size, data:new Date().toLocaleDateString('pt-BR'), importado:true, qtdAtividades:novas.length}; }
   return novas.length;
 }
@@ -515,10 +515,10 @@ async function ensureCronogramaDB(pid){
   const idMap={}; const created=[];
   for(const a of list){
     const {_seeded, id:oldId, inicioCalc, fimCalc, prevista, ...rest} = a;
-    try{ const rec=await legacy.entities.CronogramaAtividade.create({...rest, projeto_id:pid}); idMap[oldId]=rec.id; created.push(rec); }
+    try{ const rec=await api.entities.CronogramaAtividade.create({...rest, projeto_id:pid}); idMap[oldId]=rec.id; created.push(rec); }
     catch(e){ idMap[oldId]=oldId; created.push({...rest, projeto_id:pid, id:oldId}); }
   }
-  for(const rec of created){ if(rec.pred && idMap[rec.pred] && idMap[rec.pred]!==rec.pred){ try{ await legacy.entities.CronogramaAtividade.update(rec.id,{pred:idMap[rec.pred]}); rec.pred=idMap[rec.pred]; }catch(e){} } }
+  for(const rec of created){ if(rec.pred && idMap[rec.pred] && idMap[rec.pred]!==rec.pred){ try{ await api.entities.CronogramaAtividade.update(rec.id,{pred:idMap[rec.pred]}); rec.pred=idMap[rec.pred]; }catch(e){} } }
   cronogramas[pid] = created;
 }
 function seedCronograma(p){
@@ -1016,7 +1016,7 @@ function viewArtefatos(){
   `;
 }
 
-async function loadUsers(){ try{ usersList = await legacy.entities.User.list(); }catch(e){ usersList = []; } }
+async function loadUsers(){ try{ usersList = await api.entities.User.list(); }catch(e){ usersList = []; } }
 
 function viewEquipes(){
   if(!isAdmin()) return '<div class="empty">Acesso restrito a administradores.</div>';
@@ -1637,7 +1637,7 @@ function render(){
       const recursos = formRecursos.map(r=>({nome:r.nome,qtd:parseFloat(r.qtd)||1,valorUnit:parseFloat(r.valorUnit)||0,valor:parseFloat(r.qtd||1)*parseFloat(r.valorUnit||0)})).filter(r=>r.nome&&r.nome.trim());
       const total = recursos.reduce((s,r)=>s+r.qtd*r.valorUnit,0);
       try{
-        const rec = await legacy.entities.SolicitacaoProjeto.create({nome:fd.get('nome'), empresa:fd.get('empresa'), tipoProjeto:fd.get('tipoProjeto'), solicitanteNome:fd.get('solicitanteNome'), solicitanteEmail:fd.get('solicitanteEmail'), areaSolicitante:fd.get('areaSolicitante'), objetivo:fd.get('objetivo'), escopo:fd.get('escopo'), foraEscopo:fd.get('foraEscopo'), justificativa:fd.get('justificativa'), criterios:fd.get('criterios'), areasImpactadas:fd.getAll('areasImpactadas'), recursos, custoEstimadoTotal:total, dataAbertura:new Date().toLocaleDateString('pt-BR'), status:'pendente'});
+        const rec = await api.entities.SolicitacaoProjeto.create({nome:fd.get('nome'), empresa:fd.get('empresa'), tipoProjeto:fd.get('tipoProjeto'), solicitanteNome:fd.get('solicitanteNome'), solicitanteEmail:fd.get('solicitanteEmail'), areaSolicitante:fd.get('areaSolicitante'), objetivo:fd.get('objetivo'), escopo:fd.get('escopo'), foraEscopo:fd.get('foraEscopo'), justificativa:fd.get('justificativa'), criterios:fd.get('criterios'), areasImpactadas:fd.getAll('areasImpactadas'), recursos, custoEstimadoTotal:total, dataAbertura:new Date().toLocaleDateString('pt-BR'), status:'pendente'});
         pendentes.push(rec);
         formSolicitarDraft=null; formRecursos=[{nome:'',qtd:1,valorUnit:0}];
         toast('Solicitação enviada para aprovação.'); currentView='aprovar';
@@ -1660,11 +1660,11 @@ function render(){
       const areasArr = fd.getAll('areasImpactadas')||[];
       const crit = calcularCriticidade({prazo:criarState.prazo||1, custo:bandaCustoAuto(total), areas:bandaAreasAuto(areasArr.length), impacto:criarState.impacto||1, aquisicao:criarState.aquisicao||1});
       try{
-        const np=await legacy.entities.Projeto.create({codigo:criarState.codigo, nome:fd.get('nome'), unidade:fd.get('tipoProjeto')||'NEGOCIO', empresa:fd.get('empresa')||'Empresa A', responsavel:fd.get('solicitanteNome')||'a definir', status:criarState.status||'Backlog', farol:'cinza', faseAtual:'Iniciação', dataInicio:'a definir', dataFim:'a definir', kickoff:'a definir', golive:'a definir', custoPrevisto:total||null, prazoPrevisto:null, prazoRealizado:null, objetivo:fd.get('objetivo'), justificativa:fd.get('justificativa'), escopo:fd.get('escopo'), foraEscopo:fd.get('foraEscopo'), criterios:fd.get('criterios'), areaSolicitante:fd.get('areaSolicitante'), solicitanteNome:fd.get('solicitanteNome'), solicitanteEmail:fd.get('solicitanteEmail'), areasImpactadas:areasArr, recursos, criticidade:crit.score, criticidadeLabel:crit.label, equipe_id:criarState.equipe_id||'', pmoAprovador:criarState.pmoAprovador, dataAberturaPMO:new Date().toLocaleDateString('pt-BR'), proximas:[], atrasadas:[], curva:[]});
+        const np=await api.entities.Projeto.create({codigo:criarState.codigo, nome:fd.get('nome'), unidade:fd.get('tipoProjeto')||'NEGOCIO', empresa:fd.get('empresa')||'Empresa A', responsavel:fd.get('solicitanteNome')||'a definir', status:criarState.status||'Backlog', farol:'cinza', faseAtual:'Iniciação', dataInicio:'a definir', dataFim:'a definir', kickoff:'a definir', golive:'a definir', custoPrevisto:total||null, prazoPrevisto:null, prazoRealizado:null, objetivo:fd.get('objetivo'), justificativa:fd.get('justificativa'), escopo:fd.get('escopo'), foraEscopo:fd.get('foraEscopo'), criterios:fd.get('criterios'), areaSolicitante:fd.get('areaSolicitante'), solicitanteNome:fd.get('solicitanteNome'), solicitanteEmail:fd.get('solicitanteEmail'), areasImpactadas:areasArr, recursos, criticidade:crit.score, criticidadeLabel:crit.label, equipe_id:criarState.equipe_id||'', pmoAprovador:criarState.pmoAprovador, dataAberturaPMO:new Date().toLocaleDateString('pt-BR'), proximas:[], atrasadas:[], curva:[]});
         const novoId=np.id;
         portfolio.push({...np, emp:np.empresa, equipe:[], docAcessos:[]});
-        if(fd.get('solicitanteEmail')){ try{ await legacy.entities.EquipeProjeto.create({projeto_id:novoId, email:String(fd.get('solicitanteEmail')).toLowerCase(), papel:'Solicitante'}); portfolio[portfolio.length-1].equipe.push(String(fd.get('solicitanteEmail')).toLowerCase()); }catch(e){} }
-        if(total){ try{ const oi=await legacy.entities.CustoOI.create({projeto_id:novoId, tipoCusto:'PC', numero:'', controladoPMO:'Não', status:'Aberta', tap:total, atual:total, realizado:0}); custosOI[novoId]=[oi]; }catch(e){} }
+        if(fd.get('solicitanteEmail')){ try{ await api.entities.EquipeProjeto.create({projeto_id:novoId, email:String(fd.get('solicitanteEmail')).toLowerCase(), papel:'Solicitante'}); portfolio[portfolio.length-1].equipe.push(String(fd.get('solicitanteEmail')).toLowerCase()); }catch(e){} }
+        if(total){ try{ const oi=await api.entities.CustoOI.create({projeto_id:novoId, tipoCusto:'PC', numero:'', controladoPMO:'Não', status:'Aberta', tap:total, atual:total, realizado:0}); custosOI[novoId]=[oi]; }catch(e){} }
         toast('Projeto criado: '+criarState.codigo);
         formSolicitarDraft=null; formRecursos=[{nome:'',qtd:1,valorUnit:0}]; criarState={codigo:'',pmoAprovador:'',prazo:1,impacto:1,aquisicao:1,equipe_id:'',status:'Backlog'};
         currentView='detalhe'; currentProjectId=novoId; currentTab='informacao';
@@ -1724,15 +1724,15 @@ export function initPMOApp() {
       const nomeAprovador=(document.getElementById('aprovador-'+r.id)||{}).value||'';
       if(!nomeAprovador){ toast('Informe o nome do aprovador.'); return; }
       try{
-        await legacy.entities.SolicitacaoProjeto.update(r.id, {status:'aprovado', aprovador:nomeAprovador, dataAprovacao:new Date().toLocaleDateString('pt-BR')});
+        await api.entities.SolicitacaoProjeto.update(r.id, {status:'aprovado', aprovador:nomeAprovador, dataAprovacao:new Date().toLocaleDateString('pt-BR')});
         aprovados.push({...r, status:'aprovado', aprovador:nomeAprovador, dataAprovacao:new Date().toLocaleDateString('pt-BR')});
         pendentes=pendentes.filter(x=>x.id!==el.dataset.id);
         toast('Solicitação aprovada — aguardando Abertura pelo PMO.');
       }catch(e){ toast('Erro: '+(e.message||e)); }
       render();
     }
-    else if(action==='reprovar'){ if(!confirm('Reprovar esta solicitação?')) return; try{ await legacy.entities.SolicitacaoProjeto.update(el.dataset.id, {status:'reprovado'}); }catch(e){ toast('Erro: '+(e.message||e)); } pendentes=pendentes.filter(x=>x.id!==el.dataset.id); toast('Solicitação reprovada.'); render(); }
-    else if(action==='reprovar-aprovado'){ if(!confirm('Reprovar este projeto aprovado?')) return; try{ await legacy.entities.SolicitacaoProjeto.update(el.dataset.id, {status:'reprovado'}); }catch(e){ toast('Erro: '+(e.message||e)); } aprovados=aprovados.filter(x=>x.id!==el.dataset.id); delete aberturaState[el.dataset.id]; toast('Projeto reprovado antes da abertura.'); render(); }
+    else if(action==='reprovar'){ if(!confirm('Reprovar esta solicitação?')) return; try{ await api.entities.SolicitacaoProjeto.update(el.dataset.id, {status:'reprovado'}); }catch(e){ toast('Erro: '+(e.message||e)); } pendentes=pendentes.filter(x=>x.id!==el.dataset.id); toast('Solicitação reprovada.'); render(); }
+    else if(action==='reprovar-aprovado'){ if(!confirm('Reprovar este projeto aprovado?')) return; try{ await api.entities.SolicitacaoProjeto.update(el.dataset.id, {status:'reprovado'}); }catch(e){ toast('Erro: '+(e.message||e)); } aprovados=aprovados.filter(x=>x.id!==el.dataset.id); delete aberturaState[el.dataset.id]; toast('Projeto reprovado antes da abertura.'); render(); }
     else if(action==='abrir-projeto'){
       const r=aprovados.find(x=>x.id===el.dataset.id); if(!r) return;
       const st=aberturaState[r.id]||{};
@@ -1742,58 +1742,58 @@ export function initPMOApp() {
       const custoTotal=getCustoTotal(r);
       const crit=calcularCriticidade({prazo:st.prazo||1, custo:bandaCustoAuto(custoTotal), areas:bandaAreasAuto((r.areasImpactadas||[]).length), impacto:st.impacto||1, aquisicao:st.aquisicao||1});
       try{
-        const np=await legacy.entities.Projeto.create({codigo:st.codigo, nome:r.nome, unidade:r.tipoProjeto||'NEGOCIO', empresa:r.empresa||'Empresa A', responsavel:r.solicitanteNome||'a definir', status:st.status||'Backlog', farol:'cinza', faseAtual:'Iniciação', dataInicio:'a definir', dataFim:'a definir', kickoff:'a definir', golive:'a definir', custoPrevisto:custoTotal||null, prazoPrevisto:null, prazoRealizado:null, objetivo:r.objetivo, justificativa:r.justificativa, escopo:r.escopo, foraEscopo:r.foraEscopo, criterios:r.criterios, areaSolicitante:r.areaSolicitante, solicitanteNome:r.solicitanteNome, solicitanteEmail:r.solicitanteEmail, areasImpactadas:r.areasImpactadas||[], recursos:r.recursos||[], criticidade:crit.score, criticidadeLabel:crit.label, equipe_id:st.equipe_id||'', aprovadorSolicitacao:r.aprovador, dataAprovacaoSolicitacao:r.dataAprovacao, pmoAprovador:st.pmoAprovador, dataAberturaPMO:new Date().toLocaleDateString('pt-BR'), proximas:[], atrasadas:[], curva:[]});
+        const np=await api.entities.Projeto.create({codigo:st.codigo, nome:r.nome, unidade:r.tipoProjeto||'NEGOCIO', empresa:r.empresa||'Empresa A', responsavel:r.solicitanteNome||'a definir', status:st.status||'Backlog', farol:'cinza', faseAtual:'Iniciação', dataInicio:'a definir', dataFim:'a definir', kickoff:'a definir', golive:'a definir', custoPrevisto:custoTotal||null, prazoPrevisto:null, prazoRealizado:null, objetivo:r.objetivo, justificativa:r.justificativa, escopo:r.escopo, foraEscopo:r.foraEscopo, criterios:r.criterios, areaSolicitante:r.areaSolicitante, solicitanteNome:r.solicitanteNome, solicitanteEmail:r.solicitanteEmail, areasImpactadas:r.areasImpactadas||[], recursos:r.recursos||[], criticidade:crit.score, criticidadeLabel:crit.label, equipe_id:st.equipe_id||'', aprovadorSolicitacao:r.aprovador, dataAprovacaoSolicitacao:r.dataAprovacao, pmoAprovador:st.pmoAprovador, dataAberturaPMO:new Date().toLocaleDateString('pt-BR'), proximas:[], atrasadas:[], curva:[]});
         const novoId=np.id;
         portfolio.push({...np, emp:np.empresa, equipe:[], docAcessos:[]});
-        if(r.solicitanteEmail){ try{ await legacy.entities.EquipeProjeto.create({projeto_id:novoId, email:r.solicitanteEmail.toLowerCase().trim(), papel:'Solicitante'}); portfolio[portfolio.length-1].equipe.push(r.solicitanteEmail.toLowerCase().trim()); }catch(e){} }
-        if(custoTotal){ try{ const oi=await legacy.entities.CustoOI.create({projeto_id:novoId, tipoCusto:'PC', numero:'', controladoPMO:'Não', status:'Aberta', tap:custoTotal, atual:custoTotal, realizado:0}); custosOI[novoId]=[oi]; }catch(e){} }
-        await legacy.entities.SolicitacaoProjeto.update(r.id, {status:'aberto', projeto_id:novoId, codigoAtribuido:st.codigo, criticidade:crit.score, criticidadeLabel:crit.label, pmoAprovador:st.pmoAprovador});
+        if(r.solicitanteEmail){ try{ await api.entities.EquipeProjeto.create({projeto_id:novoId, email:r.solicitanteEmail.toLowerCase().trim(), papel:'Solicitante'}); portfolio[portfolio.length-1].equipe.push(r.solicitanteEmail.toLowerCase().trim()); }catch(e){} }
+        if(custoTotal){ try{ const oi=await api.entities.CustoOI.create({projeto_id:novoId, tipoCusto:'PC', numero:'', controladoPMO:'Não', status:'Aberta', tap:custoTotal, atual:custoTotal, realizado:0}); custosOI[novoId]=[oi]; }catch(e){} }
+        await api.entities.SolicitacaoProjeto.update(r.id, {status:'aberto', projeto_id:novoId, codigoAtribuido:st.codigo, criticidade:crit.score, criticidadeLabel:crit.label, pmoAprovador:st.pmoAprovador});
         aprovados=aprovados.filter(x=>x.id!==r.id); delete aberturaState[r.id];
         toast('Projeto aberto: '+st.codigo); currentView='detalhe'; currentProjectId=novoId; currentTab='informacao';
       }catch(e){ toast('Erro ao abrir projeto: '+(e.message||e)); }
       render();
     }
-    else if(action==='calcular-projeto'){ const p=portfolio.find(x=>x.id===el.dataset.id); if(!p) return; const m=calcularMetricas(p); p._metricas=m; p.farol=m.farolGeral; try{ await legacy.entities.Projeto.update(p.id, {farol:m.farolGeral, custoPrevisto:m.tapTotal, custoRealizado:m.realTotal, prazoPrevisto:m.prevPond, prazoRealizado:m.realPond}); }catch(e){} toast('Farol: '+STATUS_LABEL[m.farolGeral]); render(); }
-    else if(action==='salvar-dados-projeto'){ const p=portfolio.find(x=>x.id===el.dataset.id); if(!p) return; const codEl=document.getElementById('editCodigo-'+p.id); const newCode=(codEl?codEl.value:'').trim(); if(!newCode){ toast('Informe o Código.'); return; } if(portfolio.some(x=>x.id!==p.id && (x.codigo||'').trim().toLowerCase()===newCode.toLowerCase())){ toast('Código de projeto já existente'); return; } try{ await legacy.entities.Projeto.update(p.id, {codigo:newCode}); p.codigo=newCode; toast('Código do projeto salvo.'); }catch(e){ toast('Erro: '+(e.message||e)); } render(); }
+    else if(action==='calcular-projeto'){ const p=portfolio.find(x=>x.id===el.dataset.id); if(!p) return; const m=calcularMetricas(p); p._metricas=m; p.farol=m.farolGeral; try{ await api.entities.Projeto.update(p.id, {farol:m.farolGeral, custoPrevisto:m.tapTotal, custoRealizado:m.realTotal, prazoPrevisto:m.prevPond, prazoRealizado:m.realPond}); }catch(e){} toast('Farol: '+STATUS_LABEL[m.farolGeral]); render(); }
+    else if(action==='salvar-dados-projeto'){ const p=portfolio.find(x=>x.id===el.dataset.id); if(!p) return; const codEl=document.getElementById('editCodigo-'+p.id); const newCode=(codEl?codEl.value:'').trim(); if(!newCode){ toast('Informe o Código.'); return; } if(portfolio.some(x=>x.id!==p.id && (x.codigo||'').trim().toLowerCase()===newCode.toLowerCase())){ toast('Código de projeto já existente'); return; } try{ await api.entities.Projeto.update(p.id, {codigo:newCode}); p.codigo=newCode; toast('Código do projeto salvo.'); }catch(e){ toast('Erro: '+(e.message||e)); } render(); }
     else if(action==='exportar-pdf'){ const p=portfolio.find(x=>x.id===el.dataset.id); if(p) await exportarStatusReportPDF(p); }
     else if(action==='exportar-tap'){ const p=portfolio.find(x=>x.id===el.dataset.id); if(p) exportarTAPPDF(p); }
-    else if(action==='add-diario'){ const txt=(document.getElementById('diarioTexto')||{}).value||''; if(!txt.trim()) return; const pid=el.dataset.id; try{ const rec=await legacy.entities.DiarioBordo.create({projeto_id:pid, autor:currentUser?currentUser.name:'Usuário', autor_email:currentUser?currentUser.email:'', texto:txt, data:new Date().toLocaleDateString('pt-BR')}); diarios[pid]=diarios[pid]||[]; diarios[pid].push(rec); toast('Apontamento registrado.'); }catch(e){ toast('Erro: '+(e.message||e)); } render(); }
-    else if(action==='add-atividade'){ const pid=el.dataset.id; const list=cronogramas[pid]||[]; const last=list[list.length-1]; try{ const rec=await legacy.entities.CronogramaAtividade.create({projeto_id:pid, nome:'Nova Atividade', pred:last?last.id:'', inicioManual:toISO(new Date()), duracao:5, responsavel:'', progresso:0}); list.push(rec); }catch(e){ list.push({id:guid(), projeto_id:pid, nome:'Nova Atividade', pred:last?last.id:'', inicioManual:toISO(new Date()), duracao:5, responsavel:'', progresso:0}); } cronogramas[pid]=list; render(); }
-    else if(action==='del-atividade'){ const pid=el.dataset.id, aid=el.dataset.aid; const list=cronogramas[pid]||[]; try{ await legacy.entities.CronogramaAtividade.delete(aid); }catch(e){} const affected=list.filter(a=>a.pred===aid); for(const a of affected){ try{ await legacy.entities.CronogramaAtividade.update(a.id,{pred:''}); }catch(e){} } cronogramas[pid]=list.filter(a=>a.id!==aid).map(a=>a.pred===aid?{...a,pred:''}:a); toast('Atividade removida.'); render(); }
-    else if(action==='remover-anexo'){ const pid=el.dataset.id; if(anexos[pid]){ try{ await legacy.entities.Anexo.delete(anexos[pid].id); }catch(e){} } delete anexos[pid]; toast('Anexo removido.'); render(); }
-    else if(action==='add-equipe'){ const pid=el.dataset.id, p=portfolio.find(x=>x.id===pid); if(!p) return; const input=document.getElementById('novaEquipe-'+pid); const email=input?input.value.trim().toLowerCase():''; if(!email||!email.includes('@')){ toast('E-mail inválido.'); return; } p.equipe=p.equipe||[]; if(p.equipe.includes(email)){ toast('E-mail já na equipe.'); return; } try{ await legacy.entities.EquipeProjeto.create({projeto_id:pid, email}); p.equipe.push(email); toast(email+' adicionado à equipe.'); }catch(e){ toast('Erro: '+(e.message||e)); } render(); }
-    else if(action==='del-equipe'){ const pid=el.dataset.id, email=el.dataset.email, p=portfolio.find(x=>x.id===pid); if(!p) return; try{ const recs=await legacy.entities.EquipeProjeto.filter({projeto_id:pid, email}); for(const r of recs){ await legacy.entities.EquipeProjeto.delete(r.id); } }catch(e){} p.equipe=(p.equipe||[]).filter(e=>e!==email); toast('Participante removido.'); render(); }
-    else if(action==='add-doc-acesso'){ const pid=el.dataset.id, p=portfolio.find(x=>x.id===pid); if(!p) return; const input=document.getElementById('novaDocAcesso-'+pid); const email=input?input.value.trim().toLowerCase():''; if(!email||!email.includes('@')){ toast('E-mail inválido.'); return; } p.docAcessos=p.docAcessos||[]; if(p.docAcessos.includes(email)){ toast('E-mail já tem acesso.'); return; } try{ await legacy.entities.AcessoDocumento.create({projeto_id:pid, email}); p.docAcessos.push(email); toast(email+' adicionado ao acesso de documentos.'); }catch(e){ toast('Erro: '+(e.message||e)); } render(); }
-    else if(action==='del-doc-acesso'){ const pid=el.dataset.id, email=el.dataset.email, p=portfolio.find(x=>x.id===pid); if(!p) return; try{ const recs=await legacy.entities.AcessoDocumento.filter({projeto_id:pid, email}); for(const r of recs){ await legacy.entities.AcessoDocumento.delete(r.id); } }catch(e){} p.docAcessos=(p.docAcessos||[]).filter(e=>e!==email); toast('Acesso removido.'); render(); }
-    else if(action==='logout'){ try{ await legacy.auth.logout('/login'); }catch(e){ window.location.href='/login'; } }
-    else if(action==='salvar-config'){ const form=document.getElementById('formConfig'); if(!form) return; const fd=new FormData(form); siteConfig={nomeOrganizacao:fd.get('nomeOrganizacao'), empresas:fd.get('empresas'), moeda:fd.get('moeda'), emailPMO:fd.get('emailPMO'), email_gerencia:fd.get('email_gerencia'), email_diretoria:fd.get('email_diretoria'), email_diretor_geral:fd.get('email_diretor_geral'), limiteVerdePrazo:-5, limiteAmareloPrazo:-15, limiteVerdeCusto:2, limiteAmareloCusto:10}; try{ if(siteConfig.id){ await legacy.entities.Configuracao.update(siteConfig.id, siteConfig); } else { const rec=await legacy.entities.Configuracao.create(siteConfig); siteConfig=rec; } toast('Configuração salva.'); }catch(e){ toast('Erro: '+(e.message||e)); } render(); }
-    else if(action==='add-solicitacao'){ const form=document.getElementById('formSolicitarAcesso'); if(!form) return; const fd=new FormData(form); const nome=(fd.get('nome')||'').toString().trim(), email=(fd.get('email')||'').toString().trim().toLowerCase(); if(!email||!email.includes('@')){ toast('E-mail inválido.'); return; } if(solicitacoesAcesso.some(s=>s.email===email)){ toast('Já existe solicitação para este e-mail.'); return; } try{ await legacy.entities.solicitacoesAcesso.create({nome,email,data:new Date().toLocaleDateString('pt-BR'),aprovado:false,bloqueado:false}); await reloadSolicitacoes(); toast('Solicitação registrada.'); }catch(e){ toast('Erro: '+(e.message||e)); } render(); }
+    else if(action==='add-diario'){ const txt=(document.getElementById('diarioTexto')||{}).value||''; if(!txt.trim()) return; const pid=el.dataset.id; try{ const rec=await api.entities.DiarioBordo.create({projeto_id:pid, autor:currentUser?currentUser.name:'Usuário', autor_email:currentUser?currentUser.email:'', texto:txt, data:new Date().toLocaleDateString('pt-BR')}); diarios[pid]=diarios[pid]||[]; diarios[pid].push(rec); toast('Apontamento registrado.'); }catch(e){ toast('Erro: '+(e.message||e)); } render(); }
+    else if(action==='add-atividade'){ const pid=el.dataset.id; const list=cronogramas[pid]||[]; const last=list[list.length-1]; try{ const rec=await api.entities.CronogramaAtividade.create({projeto_id:pid, nome:'Nova Atividade', pred:last?last.id:'', inicioManual:toISO(new Date()), duracao:5, responsavel:'', progresso:0}); list.push(rec); }catch(e){ list.push({id:guid(), projeto_id:pid, nome:'Nova Atividade', pred:last?last.id:'', inicioManual:toISO(new Date()), duracao:5, responsavel:'', progresso:0}); } cronogramas[pid]=list; render(); }
+    else if(action==='del-atividade'){ const pid=el.dataset.id, aid=el.dataset.aid; const list=cronogramas[pid]||[]; try{ await api.entities.CronogramaAtividade.delete(aid); }catch(e){} const affected=list.filter(a=>a.pred===aid); for(const a of affected){ try{ await api.entities.CronogramaAtividade.update(a.id,{pred:''}); }catch(e){} } cronogramas[pid]=list.filter(a=>a.id!==aid).map(a=>a.pred===aid?{...a,pred:''}:a); toast('Atividade removida.'); render(); }
+    else if(action==='remover-anexo'){ const pid=el.dataset.id; if(anexos[pid]){ try{ await api.entities.Anexo.delete(anexos[pid].id); }catch(e){} } delete anexos[pid]; toast('Anexo removido.'); render(); }
+    else if(action==='add-equipe'){ const pid=el.dataset.id, p=portfolio.find(x=>x.id===pid); if(!p) return; const input=document.getElementById('novaEquipe-'+pid); const email=input?input.value.trim().toLowerCase():''; if(!email||!email.includes('@')){ toast('E-mail inválido.'); return; } p.equipe=p.equipe||[]; if(p.equipe.includes(email)){ toast('E-mail já na equipe.'); return; } try{ await api.entities.EquipeProjeto.create({projeto_id:pid, email}); p.equipe.push(email); toast(email+' adicionado à equipe.'); }catch(e){ toast('Erro: '+(e.message||e)); } render(); }
+    else if(action==='del-equipe'){ const pid=el.dataset.id, email=el.dataset.email, p=portfolio.find(x=>x.id===pid); if(!p) return; try{ const recs=await api.entities.EquipeProjeto.filter({projeto_id:pid, email}); for(const r of recs){ await api.entities.EquipeProjeto.delete(r.id); } }catch(e){} p.equipe=(p.equipe||[]).filter(e=>e!==email); toast('Participante removido.'); render(); }
+    else if(action==='add-doc-acesso'){ const pid=el.dataset.id, p=portfolio.find(x=>x.id===pid); if(!p) return; const input=document.getElementById('novaDocAcesso-'+pid); const email=input?input.value.trim().toLowerCase():''; if(!email||!email.includes('@')){ toast('E-mail inválido.'); return; } p.docAcessos=p.docAcessos||[]; if(p.docAcessos.includes(email)){ toast('E-mail já tem acesso.'); return; } try{ await api.entities.AcessoDocumento.create({projeto_id:pid, email}); p.docAcessos.push(email); toast(email+' adicionado ao acesso de documentos.'); }catch(e){ toast('Erro: '+(e.message||e)); } render(); }
+    else if(action==='del-doc-acesso'){ const pid=el.dataset.id, email=el.dataset.email, p=portfolio.find(x=>x.id===pid); if(!p) return; try{ const recs=await api.entities.AcessoDocumento.filter({projeto_id:pid, email}); for(const r of recs){ await api.entities.AcessoDocumento.delete(r.id); } }catch(e){} p.docAcessos=(p.docAcessos||[]).filter(e=>e!==email); toast('Acesso removido.'); render(); }
+    else if(action==='logout'){ try{ await api.auth.logout('/login'); }catch(e){ window.location.href='/login'; } }
+    else if(action==='salvar-config'){ const form=document.getElementById('formConfig'); if(!form) return; const fd=new FormData(form); siteConfig={nomeOrganizacao:fd.get('nomeOrganizacao'), empresas:fd.get('empresas'), moeda:fd.get('moeda'), emailPMO:fd.get('emailPMO'), email_gerencia:fd.get('email_gerencia'), email_diretoria:fd.get('email_diretoria'), email_diretor_geral:fd.get('email_diretor_geral'), limiteVerdePrazo:-5, limiteAmareloPrazo:-15, limiteVerdeCusto:2, limiteAmareloCusto:10}; try{ if(siteConfig.id){ await api.entities.Configuracao.update(siteConfig.id, siteConfig); } else { const rec=await api.entities.Configuracao.create(siteConfig); siteConfig=rec; } toast('Configuração salva.'); }catch(e){ toast('Erro: '+(e.message||e)); } render(); }
+    else if(action==='add-solicitacao'){ const form=document.getElementById('formSolicitarAcesso'); if(!form) return; const fd=new FormData(form); const nome=(fd.get('nome')||'').toString().trim(), email=(fd.get('email')||'').toString().trim().toLowerCase(); if(!email||!email.includes('@')){ toast('E-mail inválido.'); return; } if(solicitacoesAcesso.some(s=>s.email===email)){ toast('Já existe solicitação para este e-mail.'); return; } try{ await api.entities.solicitacoesAcesso.create({nome,email,data:new Date().toLocaleDateString('pt-BR'),aprovado:false,bloqueado:false}); await reloadSolicitacoes(); toast('Solicitação registrada.'); }catch(e){ toast('Erro: '+(e.message||e)); } render(); }
     else if(action==='aprovar-solicitacao'){
       const email=el.dataset.email;
       const roleSel=document.querySelector('[data-aprovar-role="'+CSS.escape(email)+'"]');
       const eqSel=document.querySelector('[data-aprovar-equipe="'+CSS.escape(email)+'"]');
       const role=roleSel?roleSel.value:'user';
       const equipeId=eqSel?eqSel.value:'';
-      try{ await legacy.users.inviteUser(email, role); }catch(e){ console.warn('inviteUser:', e.message||e); }
+      try{ await api.users.inviteUser(email, role); }catch(e){ console.warn('inviteUser:', e.message||e); }
       const existUser=usersList.find(u=>(u.email||'').toLowerCase().trim()===email.toLowerCase().trim());
-      if(existUser){ try{ await legacy.entities.User.update(existUser.id, {role}); }catch(e){ console.warn('User.update role:', e.message||e); } }
-      if(equipeId){ try{ await legacy.entities.EquipeMembro.create({equipe_id:equipeId, email:email.toLowerCase().trim()}); (equipeMembros[equipeId]=equipeMembros[equipeId]||[]).push(email.toLowerCase().trim()); }catch(e){ console.warn('EquipeMembro:', e.message||e); } }
+      if(existUser){ try{ await api.entities.User.update(existUser.id, {role}); }catch(e){ console.warn('User.update role:', e.message||e); } }
+      if(equipeId){ try{ await api.entities.EquipeMembro.create({equipe_id:equipeId, email:email.toLowerCase().trim()}); (equipeMembros[equipeId]=equipeMembros[equipeId]||[]).push(email.toLowerCase().trim()); }catch(e){ console.warn('EquipeMembro:', e.message||e); } }
       try{
         const rec = solicitacoesAcesso.find(s=>s.email===email);
-        if(rec) await legacy.entities.solicitacoesAcesso.update(rec.id, {aprovado:true, bloqueado:false});
-        else await legacy.entities.solicitacoesAcesso.create({email, aprovado:true, bloqueado:false, data:new Date().toLocaleDateString('pt-BR')});
+        if(rec) await api.entities.solicitacoesAcesso.update(rec.id, {aprovado:true, bloqueado:false});
+        else await api.entities.solicitacoesAcesso.create({email, aprovado:true, bloqueado:false, data:new Date().toLocaleDateString('pt-BR')});
         await reloadSolicitacoes(); toast('Acesso aprovado para '+email+' ('+(role==='admin'?'Administrador':'Usuário Comum')+(equipeId?', equipe vinculada':'')+').'); if(isAdmin()) await loadUsers();
       }catch(e){ toast('Erro: '+(e.message||e)); }
       render();
     }
-    else if(action==='rejeitar-solicitacao'){ const email=el.dataset.email; const rec=solicitacoesAcesso.find(s=>s.email===email); if(rec) try{ await legacy.entities.solicitacoesAcesso.delete(rec.id); await reloadSolicitacoes(); }catch(e){ toast('Erro: '+(e.message||e)); } toast('Solicitação rejeitada.'); render(); }
+    else if(action==='rejeitar-solicitacao'){ const email=el.dataset.email; const rec=solicitacoesAcesso.find(s=>s.email===email); if(rec) try{ await api.entities.solicitacoesAcesso.delete(rec.id); await reloadSolicitacoes(); }catch(e){ toast('Erro: '+(e.message||e)); } toast('Solicitação rejeitada.'); render(); }
     else if(action==='bloquear-usuario'){
       const email=(el.dataset.email||'').toLowerCase().trim();
       if(!confirm('Remover acesso de '+email+'? O usuário não conseguirá mais acessar o sistema.')) return;
       try{
         const rec = solicitacoesAcesso.find(s=>s.email===email);
-        if(rec) await legacy.entities.solicitacoesAcesso.update(rec.id, {aprovado:false, bloqueado:true});
-        else await legacy.entities.solicitacoesAcesso.create({email, aprovado:false, bloqueado:true, data:new Date().toLocaleDateString('pt-BR')});
+        if(rec) await api.entities.solicitacoesAcesso.update(rec.id, {aprovado:false, bloqueado:true});
+        else await api.entities.solicitacoesAcesso.create({email, aprovado:false, bloqueado:true, data:new Date().toLocaleDateString('pt-BR')});
         await reloadSolicitacoes(); toast('Acesso removido de '+email+'.');
       }catch(e){ toast('Erro: '+(e.message||e)); }
       render();
@@ -1802,7 +1802,7 @@ export function initPMOApp() {
       const email=(el.dataset.email||'').toLowerCase().trim();
       try{
         const rec = solicitacoesAcesso.find(s=>s.email===email);
-        if(rec) await legacy.entities.solicitacoesAcesso.update(rec.id, {bloqueado:false, aprovado:true});
+        if(rec) await api.entities.solicitacoesAcesso.update(rec.id, {bloqueado:false, aprovado:true});
         await reloadSolicitacoes(); toast('Acesso reativado para '+email+'.');
       }catch(e){ toast('Erro: '+(e.message||e)); }
       render();
@@ -1820,7 +1820,7 @@ export function initPMOApp() {
       const updateData = {verProjetosEquipe:verEquipe, abasVisiveis:abas};
       if(newRole && newRole !== u.role) updateData.role = newRole;
       try{
-        await legacy.entities.User.update(u.id, updateData);
+        await api.entities.User.update(u.id, updateData);
         u.verProjetosEquipe = verEquipe; u.abasVisiveis = abas;
         if(newRole) u.role = newRole;
         if(currentUser && (currentUser.email||'').toLowerCase().trim()===email){ currentUser.verProjetosEquipe=verEquipe; currentUser.abasVisiveis=abas; if(newRole) currentUser.role=newRole; }
@@ -1832,12 +1832,12 @@ export function initPMOApp() {
       const form=document.getElementById('formEquipe'); if(!form) return;
       const fd=new FormData(form); const nome=(fd.get('nome')||'').toString().trim();
       if(!nome){ toast('Informe o nome da equipe.'); return; }
-      try{ const rec=await legacy.entities.Equipe.create({nome, descricao:(fd.get('descricao')||'').toString()}); equipes.push(rec); toast('Equipe criada.'); }catch(e){ toast('Erro: '+(e.message||e)); }
+      try{ const rec=await api.entities.Equipe.create({nome, descricao:(fd.get('descricao')||'').toString()}); equipes.push(rec); toast('Equipe criada.'); }catch(e){ toast('Erro: '+(e.message||e)); }
       render();
     }
     else if(action==='del-equipe'){
       const eid=el.dataset.eid; if(!confirm('Excluir esta equipe? Membros serão removidos.')) return;
-      try{ const recs=await legacy.entities.EquipeMembro.filter({equipe_id:eid}); for(const r of recs){ await legacy.entities.EquipeMembro.delete(r.id); } await legacy.entities.Equipe.delete(eid); }catch(e){}
+      try{ const recs=await api.entities.EquipeMembro.filter({equipe_id:eid}); for(const r of recs){ await api.entities.EquipeMembro.delete(r.id); } await api.entities.Equipe.delete(eid); }catch(e){}
       equipes=equipes.filter(e=>e.id!==eid); delete equipeMembros[eid]; toast('Equipe excluída.'); render();
     }
     else if(action==='add-membro-equipe'){
@@ -1845,12 +1845,12 @@ export function initPMOApp() {
       const email=(input?input.value:'').trim().toLowerCase();
       if(!email||!email.includes('@')){ toast('E-mail inválido.'); return; }
       if(equipeMembros[eid]&&equipeMembros[eid].includes(email)){ toast('Membro já na equipe.'); return; }
-      try{ await legacy.entities.EquipeMembro.create({equipe_id:eid, email}); (equipeMembros[eid]=equipeMembros[eid]||[]).push(email); toast(email+' adicionado.'); }catch(e){ toast('Erro: '+(e.message||e)); }
+      try{ await api.entities.EquipeMembro.create({equipe_id:eid, email}); (equipeMembros[eid]=equipeMembros[eid]||[]).push(email); toast(email+' adicionado.'); }catch(e){ toast('Erro: '+(e.message||e)); }
       render();
     }
     else if(action==='del-membro-equipe'){
       const eid=el.dataset.eid, email=(el.dataset.email||'').toLowerCase().trim();
-      try{ const recs=await legacy.entities.EquipeMembro.filter({equipe_id:eid, email}); for(const r of recs){ await legacy.entities.EquipeMembro.delete(r.id); } }catch(e){}
+      try{ const recs=await api.entities.EquipeMembro.filter({equipe_id:eid, email}); for(const r of recs){ await api.entities.EquipeMembro.delete(r.id); } }catch(e){}
       equipeMembros[eid]=(equipeMembros[eid]||[]).filter(e=>e!==email); toast('Membro removido.'); render();
     }
     else if(action==='solicitar-acesso-auto'){
@@ -1859,29 +1859,29 @@ export function initPMOApp() {
       if(jasolicitou){ toast('Solicitação já enviada.'); return; }
       const nome=currentUser.name||'';
       if(!nome||nome===currentUser.email){ toast('Nome não disponível.'); return; }
-      try{ await legacy.entities.solicitacoesAcesso.create({nome, email:currentUser.email, data:new Date().toLocaleDateString('pt-BR'), aprovado:false, bloqueado:false}); try{localStorage.removeItem('pmo_pending_name_'+currentUser.email);}catch(e){} await reloadSolicitacoes(); toast('Solicitação enviada ao administrador!'); }catch(e){ toast('Erro: '+(e.message||e)); }
+      try{ await api.entities.solicitacoesAcesso.create({nome, email:currentUser.email, data:new Date().toLocaleDateString('pt-BR'), aprovado:false, bloqueado:false}); try{localStorage.removeItem('pmo_pending_name_'+currentUser.email);}catch(e){} await reloadSolicitacoes(); toast('Solicitação enviada ao administrador!'); }catch(e){ toast('Erro: '+(e.message||e)); }
       render();
     }
     else if(action==='salvar-cronograma'){ toast('Cronograma salvo.'); }
     else if(action==='exportar-cronograma'){ const p=portfolio.find(x=>x.id===el.dataset.id); if(p) try{ await exportarCronogramaExcel(p); }catch(e){ toast('Erro: '+(e.message||e)); } }
-    else if(action==='add-risco'){ const pid=el.dataset.id, list=registroRiscos[pid]||[]; try{ const rec=await legacy.entities.Risco.create({projeto_id:pid, descricao:'', tipo:'Risco', consequencia:'', nivel:1, probabilidade:1, medida:'Mitigar', plano:'', custo:0, status:'Aberto', obs:''}); list.push(rec); }catch(e){ list.push({id:'r_'+Date.now(), projeto_id:pid, descricao:'', tipo:'Risco', consequencia:'', nivel:1, probabilidade:1, medida:'Mitigar', plano:'', custo:0, status:'Aberto', obs:''}); } registroRiscos[pid]=list; render(); }
-    else if(action==='del-risco'){ const pid=el.dataset.id, rid=el.dataset.rid; try{ await legacy.entities.Risco.delete(rid); }catch(e){} registroRiscos[pid]=(registroRiscos[pid]||[]).filter(r=>r.id!==rid); toast('Risco removido.'); render(); }
+    else if(action==='add-risco'){ const pid=el.dataset.id, list=registroRiscos[pid]||[]; try{ const rec=await api.entities.Risco.create({projeto_id:pid, descricao:'', tipo:'Risco', consequencia:'', nivel:1, probabilidade:1, medida:'Mitigar', plano:'', custo:0, status:'Aberto', obs:''}); list.push(rec); }catch(e){ list.push({id:'r_'+Date.now(), projeto_id:pid, descricao:'', tipo:'Risco', consequencia:'', nivel:1, probabilidade:1, medida:'Mitigar', plano:'', custo:0, status:'Aberto', obs:''}); } registroRiscos[pid]=list; render(); }
+    else if(action==='del-risco'){ const pid=el.dataset.id, rid=el.dataset.rid; try{ await api.entities.Risco.delete(rid); }catch(e){} registroRiscos[pid]=(registroRiscos[pid]||[]).filter(r=>r.id!==rid); toast('Risco removido.'); render(); }
     else if(action==='criar-doc'){ docTemplateAtivo=el.dataset.tpl; docViewId=null; render(); }
     else if(action==='cancelar-doc'){ docTemplateAtivo=null; render(); }
     else if(action==='salvar-doc'){
       const pid=el.dataset.id, tplId=el.dataset.tpl, tpl=templates.find(t=>t.id===tplId); if(!tpl) return;
       const form=document.getElementById('formDoc'); const valores={};
       tpl.campos.forEach((c,i)=>{ const inp=form?form.querySelector('[data-docfield="'+i+'"]'):null; valores[c.label]=inp?inp.value:''; });
-      try{ const rec=await legacy.entities.Documento.create({projeto_id:pid, template_id:tpl.id, templateNome:tpl.nome, templateCodigo:tpl.codigo, valores, dataCriacao:new Date().toLocaleDateString('pt-BR'), criadoPor:currentUser?currentUser.name:'', criadoPor_email:currentUser?currentUser.email:''}); documentos[pid]=documentos[pid]||[]; documentos[pid].push(rec); toast('Documento "'+tpl.nome+'" criado.'); }catch(e){ toast('Erro: '+(e.message||e)); } docTemplateAtivo=null; render();
+      try{ const rec=await api.entities.Documento.create({projeto_id:pid, template_id:tpl.id, templateNome:tpl.nome, templateCodigo:tpl.codigo, valores, dataCriacao:new Date().toLocaleDateString('pt-BR'), criadoPor:currentUser?currentUser.name:'', criadoPor_email:currentUser?currentUser.email:''}); documentos[pid]=documentos[pid]||[]; documentos[pid].push(rec); toast('Documento "'+tpl.nome+'" criado.'); }catch(e){ toast('Erro: '+(e.message||e)); } docTemplateAtivo=null; render();
     }
     else if(action==='ver-doc'){ docViewId=el.dataset.doc; render(); }
     else if(action==='fechar-doc'){ docViewId=null; render(); }
-    else if(action==='del-doc'){ const pid=el.dataset.id, did=el.dataset.doc; try{ await legacy.entities.Documento.delete(did); }catch(e){} documentos[pid]=(documentos[pid]||[]).filter(d=>d.id!==did); if(docViewId===did) docViewId=null; toast('Documento removido.'); render(); }
-    else if(action==='del-doc-anexo'){ const pid=el.dataset.id, aid=el.dataset.aid; try{ await legacy.entities.Anexo.delete(aid); }catch(e){} docAnexos[pid]=(docAnexos[pid]||[]).filter(a=>a.id!==aid); toast('Anexo removido.'); render(); }
-    else if(action==='add-oi'){ const pid=el.dataset.id, list=custosOI[pid]||[]; try{ const rec=await legacy.entities.CustoOI.create({projeto_id:pid, tipoCusto:'OI', numero:'', controladoPMO:'Sim', status:'Aberta', tap:0, atual:0, realizado:0}); list.push(rec); }catch(e){ list.push({id:'oi_'+Date.now(), projeto_id:pid, tipoCusto:'OI', numero:'', controladoPMO:'Sim', status:'Aberta', tap:0, atual:0, realizado:0}); } custosOI[pid]=list; render(); }
-    else if(action==='del-oi'){ const pid=el.dataset.id, oid=el.dataset.oid; try{ await legacy.entities.CustoOI.delete(oid); }catch(e){} custosOI[pid]=(custosOI[pid]||[]).filter(o=>o.id!==oid); toast('Custo removido.'); render(); }
-    else if(action==='add-cond'){ const pid=el.dataset.id, list=condPagamento[pid]||[]; try{ const rec=await legacy.entities.CondicaoPagamento.create({projeto_id:pid, fornecedor:'', pct:0, dataPrevista:''}); list.push(rec); }catch(e){ list.push({id:'cp_'+Date.now(), projeto_id:pid, fornecedor:'', pct:0, dataPrevista:''}); } condPagamento[pid]=list; render(); }
-    else if(action==='del-cond'){ const pid=el.dataset.id, cid=el.dataset.condid; try{ await legacy.entities.CondicaoPagamento.delete(cid); }catch(e){} condPagamento[pid]=(condPagamento[pid]||[]).filter(c=>c.id!==cid); toast('Condição removida.'); render(); }
+    else if(action==='del-doc'){ const pid=el.dataset.id, did=el.dataset.doc; try{ await api.entities.Documento.delete(did); }catch(e){} documentos[pid]=(documentos[pid]||[]).filter(d=>d.id!==did); if(docViewId===did) docViewId=null; toast('Documento removido.'); render(); }
+    else if(action==='del-doc-anexo'){ const pid=el.dataset.id, aid=el.dataset.aid; try{ await api.entities.Anexo.delete(aid); }catch(e){} docAnexos[pid]=(docAnexos[pid]||[]).filter(a=>a.id!==aid); toast('Anexo removido.'); render(); }
+    else if(action==='add-oi'){ const pid=el.dataset.id, list=custosOI[pid]||[]; try{ const rec=await api.entities.CustoOI.create({projeto_id:pid, tipoCusto:'OI', numero:'', controladoPMO:'Sim', status:'Aberta', tap:0, atual:0, realizado:0}); list.push(rec); }catch(e){ list.push({id:'oi_'+Date.now(), projeto_id:pid, tipoCusto:'OI', numero:'', controladoPMO:'Sim', status:'Aberta', tap:0, atual:0, realizado:0}); } custosOI[pid]=list; render(); }
+    else if(action==='del-oi'){ const pid=el.dataset.id, oid=el.dataset.oid; try{ await api.entities.CustoOI.delete(oid); }catch(e){} custosOI[pid]=(custosOI[pid]||[]).filter(o=>o.id!==oid); toast('Custo removido.'); render(); }
+    else if(action==='add-cond'){ const pid=el.dataset.id, list=condPagamento[pid]||[]; try{ const rec=await api.entities.CondicaoPagamento.create({projeto_id:pid, fornecedor:'', pct:0, dataPrevista:''}); list.push(rec); }catch(e){ list.push({id:'cp_'+Date.now(), projeto_id:pid, fornecedor:'', pct:0, dataPrevista:''}); } condPagamento[pid]=list; render(); }
+    else if(action==='del-cond'){ const pid=el.dataset.id, cid=el.dataset.condid; try{ await api.entities.CondicaoPagamento.delete(cid); }catch(e){} condPagamento[pid]=(condPagamento[pid]||[]).filter(c=>c.id!==cid); toast('Condição removida.'); render(); }
   };
 
   changeHandler = async (ev)=>{
@@ -1897,13 +1897,13 @@ export function initPMOApp() {
       } else if(fileEl.dataset.actionFile==='anexar-doc'){
         const allFiles = fileEl.files;
         docAnexos[pid] = docAnexos[pid] || [];
-        for(const f of allFiles){ try{ const ax=await legacy.entities.Anexo.create({projeto_id:pid, tipo:'documento', nome:f.name, tamanho:f.size, data:new Date().toLocaleDateString('pt-BR')}); docAnexos[pid].push(ax); }catch(e){ docAnexos[pid].push({id:'da_'+Date.now(), projeto_id:pid, tipo:'documento', nome:f.name, tamanho:f.size, data:new Date().toLocaleDateString('pt-BR')}); } }
+        for(const f of allFiles){ try{ const ax=await api.entities.Anexo.create({projeto_id:pid, tipo:'documento', nome:f.name, tamanho:f.size, data:new Date().toLocaleDateString('pt-BR')}); docAnexos[pid].push(ax); }catch(e){ docAnexos[pid].push({id:'da_'+Date.now(), projeto_id:pid, tipo:'documento', nome:f.name, tamanho:f.size, data:new Date().toLocaleDateString('pt-BR')}); } }
         toast(allFiles.length+' arquivo(s) anexado(s).'); render();
       }
       return;
     }
     const statusSel = ev.target.closest('[data-action="alterar-status"]');
-    if(statusSel){ const p=portfolio.find(x=>x.id===statusSel.dataset.id); if(p){ const ns=statusSel.value; try{ await legacy.entities.Projeto.update(p.id, {status:ns}); p.status=ns; toast('Status atualizado: '+ns); }catch(e){ toast('Erro: '+(e.message||e)); } render(); } return; }
+    if(statusSel){ const p=portfolio.find(x=>x.id===statusSel.dataset.id); if(p){ const ns=statusSel.value; try{ await api.entities.Projeto.update(p.id, {status:ns}); p.status=ns; toast('Status atualizado: '+ns); }catch(e){ toast('Erro: '+(e.message||e)); } render(); } return; }
     if(ev.target.closest&&ev.target.closest('#formCriar')) captureFormDraft();
     const criarEl = ev.target.closest('[data-criar-field]');
     if(criarEl){ const field=criarEl.dataset.criarField; if(['prazo','impacto','aquisicao'].includes(field)) criarState[field]=parseInt(criarEl.value); else criarState[field]=criarEl.value; render(); return; }
@@ -1922,25 +1922,25 @@ export function initPMOApp() {
       else if(field==='inicioManual'){ act.inicioManual=el.value; if(act.pred){act.pred='';act.predecessoras='';} }
       else if(field==='predecessoras'){ act.predecessoras=el.value; const m=el.value.match(/(\d+)/); if(m){const pi=parseInt(m[1])-1; if(list[pi]&&list[pi].id!==act.id) act.pred=list[pi].id; else act.pred='';}else act.pred=''; }
       else act[field]=el.value;
-      try{ await legacy.entities.CronogramaAtividade.update(act.id, {nome:act.nome, pred:act.pred, predecessoras:act.predecessoras, inicioManual:act.inicioManual, duracao:act.duracao, responsavel:act.responsavel, progresso:act.progresso, inicioLB:act.inicioLB, terminoLB:act.terminoLB}); }catch(e){}
+      try{ await api.entities.CronogramaAtividade.update(act.id, {nome:act.nome, pred:act.pred, predecessoras:act.predecessoras, inicioManual:act.inicioManual, duracao:act.duracao, responsavel:act.responsavel, progresso:act.progresso, inicioLB:act.inicioLB, terminoLB:act.terminoLB}); }catch(e){}
       render();
     } else if(el.dataset.oid){
       const list=custosOI[pid]; if(!list) return;
       const row=list.find(o=>o.id===el.dataset.oid); if(!row) return;
       if(['tap','atual','realizado'].includes(field)) row[field]=parseFloat(el.value)||0; else row[field]=el.value;
-      try{ const u={}; u[field]=row[field]; await legacy.entities.CustoOI.update(row.id, u); }catch(e){}
+      try{ const u={}; u[field]=row[field]; await api.entities.CustoOI.update(row.id, u); }catch(e){}
       render();
     } else if(el.dataset.rid){
       const list=registroRiscos[pid]; if(!list) return;
       const item=list.find(r=>r.id===el.dataset.rid); if(!item) return;
       if(['nivel','probabilidade'].includes(field)) item[field]=parseInt(el.value)||1; else if(field==='custo') item[field]=parseFloat(el.value)||0; else item[field]=el.value;
-      try{ const u={}; u[field]=item[field]; await legacy.entities.Risco.update(item.id, u); }catch(e){}
+      try{ const u={}; u[field]=item[field]; await api.entities.Risco.update(item.id, u); }catch(e){}
       render();
     } else if(el.dataset.condid){
       const list=condPagamento[pid]; if(!list) return;
       const item=list.find(c=>c.id===el.dataset.condid); if(!item) return;
       if(field==='pct') item[field]=parseFloat(el.value)||0; else item[field]=el.value;
-      try{ const u={}; u[field]=item[field]; await legacy.entities.CondicaoPagamento.update(item.id, u); }catch(e){}
+      try{ const u={}; u[field]=item[field]; await api.entities.CondicaoPagamento.update(item.id, u); }catch(e){}
       render();
     }
   };

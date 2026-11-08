@@ -30,3 +30,7 @@ dist-ssr
 .env
 .vite
 legacy/.app.jsonc
+
+# Banco MongoDB local de desenvolvimento
+server/.data
+!.env.example

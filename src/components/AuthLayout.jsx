@@ -6,7 +6,7 @@ export default function AuthLayout({ icon: Icon, title, subtitle, footer, childr
       <div className="w-full max-w-md">
         <div className="text-center mb-10">
           <img
-            src="https://media.legacy.example.com/images/public/6a4fd04ecc366b54123d73d5/bfe692ef1_6af789ae6_generated_image.png"
+            src="/logo.jpg"
             alt="PMC — Escritório de Projetos"
             className="h-20 mx-auto mb-4 rounded-xl"
           />
