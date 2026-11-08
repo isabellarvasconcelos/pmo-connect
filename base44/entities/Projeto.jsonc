@@ -1,0 +1,247 @@
+{
+  "name": "Projeto",
+  "type": "object",
+  "properties": {
+    "codigo": {
+      "type": "string",
+      "description": "C\u00f3digo \u00fanico do projeto (ex.: PRJ-SEG-2026-01)"
+    },
+    "nome": {
+      "type": "string",
+      "description": "Nome do projeto"
+    },
+    "unidade": {
+      "type": "string",
+      "enum": [
+        "NEGOCIO",
+        "TI"
+      ],
+      "description": "Unidade de neg\u00f3cio"
+    },
+    "empresa": {
+      "type": "string",
+      "description": "Empresa executora"
+    },
+    "responsavel": {
+      "type": "string",
+      "description": "Respons\u00e1vel pelo projeto"
+    },
+    "equipe_id": {
+      "type": "string",
+      "description": "Equipe vinculada (Equipe.id) \u2014 membros da equipe veem o projeto"
+    },
+    "farol": {
+      "type": "string",
+      "enum": [
+        "verde",
+        "amarelo",
+        "vermelho",
+        "cinza"
+      ],
+      "default": "cinza",
+      "description": "Status geral do projeto"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "Backlog",
+        "Em andamento",
+        "Conclu\u00eddo",
+        "Cancelado"
+      ],
+      "default": "Backlog",
+      "description": "Status do projeto (ciclo de vida)"
+    },
+    "faseAtual": {
+      "type": "string",
+      "description": "Fase atual no ciclo de vida"
+    },
+    "dataInicio": {
+      "type": "string",
+      "description": "Data de in\u00edcio (pt-BR ou ISO)"
+    },
+    "dataFim": {
+      "type": "string",
+      "description": "Data de t\u00e9rmino (pt-BR ou ISO)"
+    },
+    "kickoff": {
+      "type": "string",
+      "description": "Data do Kick Off"
+    },
+    "golive": {
+      "type": "string",
+      "description": "Data de Go-Live"
+    },
+    "objetivo": {
+      "type": "string",
+      "description": "Objetivo do projeto"
+    },
+    "justificativa": {
+      "type": "string",
+      "description": "Justificativa / problema a resolver"
+    },
+    "escopo": {
+      "type": "string",
+      "description": "Escopo do projeto"
+    },
+    "foraEscopo": {
+      "type": "string",
+      "description": "Itens fora do escopo"
+    },
+    "criterios": {
+      "type": "string",
+      "description": "Crit\u00e9rios de aceita\u00e7\u00e3o"
+    },
+    "areaSolicitante": {
+      "type": "string",
+      "description": "\u00c1rea solicitante"
+    },
+    "solicitanteNome": {
+      "type": "string",
+      "description": "Nome do solicitante"
+    },
+    "solicitanteEmail": {
+      "type": "string",
+      "description": "E-mail do solicitante"
+    },
+    "areasImpactadas": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Lista de \u00e1reas impactadas"
+    },
+    "recursos": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "nome": {
+            "type": "string"
+          },
+          "qtd": {
+            "type": "number"
+          },
+          "valorUnit": {
+            "type": "number"
+          }
+        }
+      },
+      "description": "Recursos/itens de custo estimado (TAP)"
+    },
+    "criticidade": {
+      "type": "number",
+      "description": "Score de criticidade (1.00 a 3.00)"
+    },
+    "criticidadeLabel": {
+      "type": "string",
+      "enum": [
+        "Baixa",
+        "M\u00e9dia",
+        "Alta"
+      ],
+      "description": "Classifica\u00e7\u00e3o de criticidade"
+    },
+    "aprovadorSolicitacao": {
+      "type": "string",
+      "description": "Nome de quem aprovou a solicita\u00e7\u00e3o"
+    },
+    "dataAprovacaoSolicitacao": {
+      "type": "string",
+      "description": "Data de aprova\u00e7\u00e3o da solicita\u00e7\u00e3o"
+    },
+    "pmoAprovador": {
+      "type": "string",
+      "description": "Nome do PMO que abriu o projeto"
+    },
+    "dataAberturaPMO": {
+      "type": "string",
+      "description": "Data de abertura pelo PMO"
+    },
+    "custoPrevisto": {
+      "type": "number",
+      "description": "Custo previsto total (cache do TAP)"
+    },
+    "custoRealizado": {
+      "type": "number",
+      "description": "Custo realizado (cache)"
+    },
+    "prazoPrevisto": {
+      "type": "number",
+      "description": "% previsto ponderado (cache)"
+    },
+    "prazoRealizado": {
+      "type": "number",
+      "description": "% realizado ponderado (cache)"
+    },
+    "proximas": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "a": {
+            "type": "string"
+          },
+          "d": {
+            "type": "string"
+          },
+          "resp": {
+            "type": "string"
+          }
+        }
+      },
+      "description": "Pr\u00f3ximas atividades (resumo do status report)"
+    },
+    "atrasadas": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "a": {
+            "type": "string"
+          },
+          "d": {
+            "type": "string"
+          },
+          "resp": {
+            "type": "string"
+          }
+        }
+      },
+      "description": "Atividades atrasadas (resumo do status report)"
+    },
+    "curva": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "m": {
+            "type": "string"
+          },
+          "pp": {
+            "type": "number"
+          },
+          "pr": {
+            "type": "number"
+          },
+          "cp": {
+            "type": "number"
+          },
+          "cr": {
+            "type": "number"
+          }
+        }
+      },
+      "description": "Pontos da Curva S (prazo previsto/realizado, custo previsto/realizado)"
+    },
+    "solicitacao_id": {
+      "type": "string",
+      "description": "Refer\u00eancia \u00e0 SolicitacaoProjeto de origem"
+    }
+  },
+  "required": [
+    "codigo",
+    "nome",
+    "unidade"
+  ]
+}

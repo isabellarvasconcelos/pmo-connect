@@ -1,0 +1,52 @@
+{
+  "name": "DocumentoTemplate",
+  "type": "object",
+  "properties": {
+    "nome": {
+      "type": "string",
+      "description": "Nome do template (ex.: Termo de Abertura do Projeto)"
+    },
+    "codigo": {
+      "type": "string",
+      "description": "C\u00f3digo do template (ex.: DOC-001)"
+    },
+    "descricao": {
+      "type": "string",
+      "description": "Descri\u00e7\u00e3o do template"
+    },
+    "campos": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "tipo": {
+            "type": "string",
+            "enum": [
+              "texto",
+              "textarea",
+              "numero",
+              "data"
+            ]
+          }
+        },
+        "required": [
+          "label",
+          "tipo"
+        ]
+      },
+      "description": "Defini\u00e7\u00e3o dos campos do formul\u00e1rio do template"
+    },
+    "ativo": {
+      "type": "boolean",
+      "default": true,
+      "description": "Se o template est\u00e1 ativo para uso"
+    }
+  },
+  "required": [
+    "nome",
+    "codigo"
+  ]
+}

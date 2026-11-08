@@ -1,0 +1,22 @@
+{
+  "name": "EquipeMembro",
+  "type": "object",
+  "properties": {
+    "equipe_id": {
+      "type": "string",
+      "description": "Refer\u00eancia \u00e0 Equipe (Equipe.id)"
+    },
+    "email": {
+      "type": "string",
+      "description": "E-mail do membro (refer\u00eancia ao User)"
+    },
+    "papel": {
+      "type": "string",
+      "description": "Papel na equipe (ex.: L\u00edder, Membro)"
+    }
+  },
+  "required": [
+    "equipe_id",
+    "email"
+  ]
+}
