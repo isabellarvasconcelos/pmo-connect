@@ -1,0 +1,24 @@
+{
+  "name": "pmo-connect-server",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "node --watch --env-file-if-exists=.env src/main.js",
+    "start": "node --env-file-if-exists=.env src/main.js",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "cookie-parser": "^1.4.7",
+    "express": "^5.1.0",
+    "express-rate-limit": "^7.5.0",
+    "google-auth-library": "^11.3.3",
+    "helmet": "^8.1.0",
+    "mongoose": "^8.20.0"
+  },
+  "devDependencies": {
+    "mongodb-memory-server": "^10.2.0",
+    "supertest": "^7.1.0",
+    "vitest": "^3.2.4"
+  }
+}

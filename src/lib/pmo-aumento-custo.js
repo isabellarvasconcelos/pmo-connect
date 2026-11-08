@@ -1,4 +1,4 @@
-import { base44 } from '@/api/base44Client';
+import { api } from '@/api/client';
 
 /* ===================== AUMENTO DE CUSTO — aba de projeto ===================== */
 // Fluxo sequencial de 5 fases. Sem novos papéis: a ação em cada fase (2-5) é
@@ -50,7 +50,7 @@ function isFinal(s){ return s && (s.status==='Aprovada' || s.status==='Reprovada
 /* ---------- data ---------- */
 export async function loadAumentoSolicitacoes(){
   try{
-    const all = await base44.entities.SolicitacaoAumentoCusto.list();
+    const all = await api.entities.SolicitacaoAumentoCusto.list();
     const m = {};
     all.forEach(s => { (m[s.projeto_id] = m[s.projeto_id] || []).push(s); });
     aumentoSolicitacoes = m;
@@ -276,7 +276,7 @@ async function submitAumento(sid, mode, ctx){
       fase_atual: mode === 'enviar' ? 2 : 1, status: mode === 'enviar' ? 'Aguardando PMO' : 'Rascunho',
     };
     try{
-      const created = await base44.entities.SolicitacaoAumentoCusto.create(rec);
+      const created = await api.entities.SolicitacaoAumentoCusto.create(rec);
       (aumentoSolicitacoes[pid] = aumentoSolicitacoes[pid] || []).push(created);
       ctx.toast(mode === 'enviar' ? 'Solicitação enviada para o PMO.' : 'Rascunho salvo.');
       aumentoViewId = mode === 'enviar' ? null : created.id;
@@ -297,7 +297,7 @@ async function submitAumento(sid, mode, ctx){
   if(mode === 'enviar'){ upd.fase_atual = 2; upd.status = 'Aguardando PMO'; }
   else { upd.status = 'Rascunho'; }
   try{
-    const u = await base44.entities.SolicitacaoAumentoCusto.update(sid, upd);
+    const u = await api.entities.SolicitacaoAumentoCusto.update(sid, upd);
     Object.assign(s, u || upd);
     ctx.toast(mode === 'enviar' ? 'Solicitação reenviada para o PMO.' : 'Rascunho salvo.');
     if(mode === 'enviar') aumentoViewId = null;
@@ -327,7 +327,7 @@ async function acaoFase(el, ctx){
   };
   if(status !== 'Reprovada' && prox != null) upd.fase_atual = prox;
   try{
-    const u = await base44.entities.SolicitacaoAumentoCusto.update(sid, upd);
+    const u = await api.entities.SolicitacaoAumentoCusto.update(sid, upd);
     Object.assign(s, u || upd);
     ctx.toast('Ação registrada: ' + acao);
   }catch(err){ ctx.toast('Erro: ' + (err.message || err)); }

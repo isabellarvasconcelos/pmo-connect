@@ -1,34 +1,21 @@
 # AGENTS.md
 
-## Project Context
+## Contexto
 
-This is a Base44 app repository. Treat it as user-owned application code, keep changes focused on the user's request, and preserve existing project conventions.
+App PMO Connect, extraído do Base44 e migrado para backend próprio. Não há mais dependência do Base44 (SDK, plugin do Vite ou CLI). Comece pelo `README.md`.
 
-Start with `README.md` for local setup, environment variables, and publish workflow.
+## Arquivos-chave
 
-## Base44 References
+- `src/`: frontend React. A lógica principal está em `src/lib/pmo-app.js`.
+- `src/api/client.js`: único ponto de acesso à API. Use `api.entities.X`, `api.auth`, `api.users`.
+- `server/src/`: API Express. `entities.js` (CRUD genérico), `auth.js` (login só com Google, sessão em cookie + CSRF, convite), `google.js` (verificação do token).
+- `server/entities/*.jsonc`: esquemas das tabelas. Uma entidade nova é só um arquivo novo aqui.
+- `server/.env`: configuração local. Nunca versionar nem exibir valores.
 
-- CLI overview: https://docs.base44.com/developers/references/cli/get-started/overview.md
-- Agent skills: https://docs.base44.com/developers/backend/overview/skills.md
+## Regras de trabalho
 
-If your agent supports Agent Skills, install or update Base44 skills before Base44-specific work:
-
-```bash
-npx skills add base44/skills
-```
-
-## Key Files
-
-- `src/`: frontend application source.
-- `src/api/base44Client.js`: frontend Base44 SDK client.
-- `vite.config.js`: Vite config and Base44 Vite plugin setup.
-- `.env.local`: local-only environment values; never commit secrets.
-
-## Working Notes
-
-- Use `base44 dev` as the default local development command when you need the local Base44 backend. It can run the backend and frontend together.
-- When docs or code mention the frontend being started automatically, that usually means the Base44 project config includes `site.serveCommand`, for example `"serveCommand": "npm run dev"` in `base44/config.jsonc`.
-- Use `npm run dev` only for frontend-only work against the hosted Base44 backend.
-- Prefer the existing Base44 CLI workflow over adding new npm scripts for Base44-specific tasks.
-- Reuse the existing SDK client and Vite plugin patterns before adding new Base44 integration paths.
-- Run the relevant checks from `package.json` before finishing code changes.
+- Textos de interface e mensagens de erro da API em português.
+- Antes de concluir mudanças, rode `npm run lint`, `npm run build` e `npm run test:server`.
+- Mudanças na API precisam de teste em `server/test/`.
+- O login segue o do Kroma (`~/Documents/dev/kroma-crm`, módulo identity). Não reintroduzir senha nem token em localStorage.
+- O filtro de entidades aceita só igualdade de valores simples. Não abra operadores do MongoDB para o cliente.

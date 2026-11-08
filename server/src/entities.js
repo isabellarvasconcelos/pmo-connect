@@ -1,0 +1,164 @@
+import { Router } from 'express';
+import mongoose from 'mongoose';
+import { HttpError, toClient } from './http.js';
+import { validate, applyDefaults } from './schemas.js';
+import { users, publicUser } from './auth.js';
+
+// Campos controlados pelo servidor, ignorados se vierem da tela.
+const SYSTEM_FIELDS = ['id', '_id', 'created_date', 'updated_date', 'created_by'];
+// Campos de User que o administrador pode alterar.
+const USER_ADMIN_EDITABLE = ['role', 'full_name', 'verProjetosEquipe', 'abasVisiveis'];
+const MAX_LIMIT = 5000;
+
+function objectId(id) {
+  if (!mongoose.isValidObjectId(id)) throw new HttpError(404, 'Registro não encontrado');
+  return new mongoose.Types.ObjectId(id);
+}
+
+function cleanBody(body) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Corpo da requisição inválido');
+  const data = { ...body };
+  for (const field of SYSTEM_FIELDS) delete data[field];
+  for (const key of Object.keys(data)) {
+    if (key.startsWith('$') || key.includes('.')) throw new HttpError(400, `Nome de campo inválido: ${key}`);
+  }
+  return data;
+}
+
+// "-created_date" → { created_date: -1 }. Sem ordem informada, mantém a ordem de criação.
+function parseSort(sort) {
+  if (typeof sort !== 'string' || !sort) return { _id: 1 };
+  const desc = sort.startsWith('-');
+  const field = desc ? sort.slice(1) : sort;
+  if (!/^[A-Za-z_][\w]*$/.test(field)) throw new HttpError(400, 'Ordenação inválida');
+  return { [field === 'id' ? '_id' : field]: desc ? -1 : 1 };
+}
+
+function parseLimit(limit) {
+  const n = Number(limit);
+  return Number.isInteger(n) && n > 0 ? Math.min(n, MAX_LIMIT) : MAX_LIMIT;
+}
+
+// Filtro só por igualdade de valores simples, para impedir operadores do MongoDB vindos da tela.
+function parseQuery(raw) {
+  let query = raw;
+  if (typeof raw === 'string') {
+    try {
+      query = JSON.parse(raw);
+    } catch {
+      throw new HttpError(400, 'Filtro inválido');
+    }
+  }
+  if (query === undefined || query === null) return {};
+  if (typeof query !== 'object' || Array.isArray(query)) throw new HttpError(400, 'Filtro inválido');
+  const out = {};
+  for (const [key, value] of Object.entries(query)) {
+    if (!/^[A-Za-z_][\w]*$/.test(key)) throw new HttpError(400, `Campo de filtro inválido: ${key}`);
+    if (value !== null && typeof value === 'object') throw new HttpError(400, `Valor de filtro inválido: ${key}`);
+    if (key === 'id') out._id = objectId(value);
+    else out[key] = value;
+  }
+  return out;
+}
+
+export function createEntitiesRouter({ schemas, requireAuth, requireAdmin }) {
+  const router = Router();
+  router.use(requireAuth);
+
+  // ---- User: guardado na coleção "users", com regras próprias ----
+  router.get('/User', requireAdmin, async (req, res) => {
+    const docs = await users().find(parseQuery(req.query.q)).sort(parseSort(req.query.sort)).limit(parseLimit(req.query.limit)).toArray();
+    res.json(docs.map(publicUser));
+  });
+
+  router.get('/User/:id', async (req, res) => {
+    const _id = objectId(req.params.id);
+    if (req.user.role !== 'admin' && !req.user._id.equals(_id)) throw new HttpError(403, 'Sem permissão');
+    const doc = await users().findOne({ _id });
+    if (!doc) throw new HttpError(404, 'Registro não encontrado');
+    res.json(publicUser(doc));
+  });
+
+  router.put('/User/:id', requireAdmin, async (req, res) => {
+    const _id = objectId(req.params.id);
+    const body = cleanBody(req.body);
+    const changes = {};
+    for (const field of USER_ADMIN_EDITABLE) if (field in body) changes[field] = body[field];
+    const errors = validate(schemas.User, changes, { partial: true });
+    if (errors.length) throw new HttpError(400, errors.join('; '));
+    changes.updated_date = new Date();
+    const doc = await users().findOneAndUpdate({ _id }, { $set: changes }, { returnDocument: 'after' });
+    if (!doc) throw new HttpError(404, 'Registro não encontrado');
+    res.json(publicUser(doc));
+  });
+
+  router.all('/User{/*rest}', () => {
+    throw new HttpError(405, 'Usuários são criados por cadastro ou convite');
+  });
+
+  // ---- Demais entidades: CRUD genérico a partir do esquema ----
+  router.param('entity', (req, _res, next, name) => {
+    const schema = Object.hasOwn(schemas, name) ? schemas[name] : null;
+    if (!schema) return next(new HttpError(404, `Entidade desconhecida: ${name}`));
+    req.schema = schema;
+    req.collection = mongoose.connection.collection(name);
+    next();
+  });
+
+  router.get('/:entity', async (req, res) => {
+    const docs = await req.collection
+      .find(parseQuery(req.query.q))
+      .sort(parseSort(req.query.sort))
+      .limit(parseLimit(req.query.limit))
+      .toArray();
+    res.json(docs.map(toClient));
+  });
+
+  router.get('/:entity/:id', async (req, res) => {
+    const doc = await req.collection.findOne({ _id: objectId(req.params.id) });
+    if (!doc) throw new HttpError(404, 'Registro não encontrado');
+    res.json(toClient(doc));
+  });
+
+  async function insert(req, body) {
+    const data = applyDefaults(req.schema, cleanBody(body));
+    const errors = validate(req.schema, data, { partial: false });
+    if (errors.length) throw new HttpError(400, errors.join('; '));
+    const now = new Date();
+    const doc = { ...data, created_date: now, updated_date: now, created_by: req.user.email };
+    const { insertedId } = await req.collection.insertOne(doc);
+    return toClient({ ...doc, _id: insertedId });
+  }
+
+  router.post('/:entity', async (req, res) => {
+    res.status(201).json(await insert(req, req.body));
+  });
+
+  router.post('/:entity/bulk', async (req, res) => {
+    if (!Array.isArray(req.body)) throw new HttpError(400, 'Envie uma lista de registros');
+    const created = [];
+    for (const item of req.body) created.push(await insert(req, item));
+    res.status(201).json(created);
+  });
+
+  router.put('/:entity/:id', async (req, res) => {
+    const data = cleanBody(req.body);
+    const errors = validate(req.schema, data, { partial: true });
+    if (errors.length) throw new HttpError(400, errors.join('; '));
+    const doc = await req.collection.findOneAndUpdate(
+      { _id: objectId(req.params.id) },
+      { $set: { ...data, updated_date: new Date() } },
+      { returnDocument: 'after' },
+    );
+    if (!doc) throw new HttpError(404, 'Registro não encontrado');
+    res.json(toClient(doc));
+  });
+
+  router.delete('/:entity/:id', async (req, res) => {
+    const { deletedCount } = await req.collection.deleteOne({ _id: objectId(req.params.id) });
+    if (!deletedCount) throw new HttpError(404, 'Registro não encontrado');
+    res.json({ success: true });
+  });
+
+  return router;
+}

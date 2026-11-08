@@ -1,5 +1,5 @@
 {
-  "name": "base44-app",
+  "name": "pmo-connect",
   "private": true,
   "version": "0.0.0",
   "type": "module",
@@ -9,11 +9,13 @@
     "lint": "eslint . --quiet",
     "lint:fix": "eslint . --fix",
     "typecheck": "tsc -p ./jsconfig.json",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "dev:server": "npm --prefix server run dev",
+    "test:server": "npm --prefix server test",
+    "build:all": "npm install --include=dev && npm --prefix server install --omit=dev && npm run build",
+    "start": "npm --prefix server start"
   },
   "dependencies": {
-    "@base44/sdk": "^0.8.59",
-    "@base44/vite-plugin": "^1.0.52",
     "@hello-pangea/dnd": "^17.0.0",
     "@hookform/resolvers": "^4.1.2",
     "@radix-ui/react-accordion": "^1.2.3",
@@ -98,5 +100,8 @@
     "tailwindcss": "^3.4.17",
     "typescript": "^5.8.2",
     "vite": "^6.1.0"
+  },
+  "engines": {
+    "node": ">=22"
   }
 }
