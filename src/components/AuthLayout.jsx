@@ -6,9 +6,9 @@ export default function AuthLayout({ icon: Icon, title, subtitle, footer, childr
       <div className="w-full max-w-md">
         <div className="text-center mb-10">
           <img
-            src="/logo.jpg"
-            alt="PMC — Escritório de Projetos"
-            className="h-20 mx-auto mb-4 rounded-xl"
+            src="/logo-bordo.png"
+            alt="PMO — Escritório de Projetos"
+            className="h-16 w-auto mx-auto mb-6"
           />
           <h1 className="text-3xl font-bold tracking-tight text-foreground">{title}</h1>
           {subtitle && <p className="text-muted-foreground mt-2">{subtitle}</p>}

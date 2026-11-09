@@ -204,8 +204,8 @@ function renderUserBox(){
     return;
   }
   const initials = (currentUser.name||'?').split(/\s+/).map(w=>w[0]).slice(0,2).join('').toUpperCase();
-  const roleLabel = currentUser.role==='admin' ? 'Administrador · PMO' : 'Participante';
-  el.innerHTML = `<div class="avatar">${initials}</div><div><div class="name">${currentUser.name}${currentUser.role==='admin'?' • Admin':''}</div><div class="role">${roleLabel} · ${currentUser.email}</div></div>`;
+  const roleLabel = currentUser.role==='admin' ? 'Administrador do PMO' : 'Participante';
+  el.innerHTML = `<div class="avatar">${initials}</div><div style="min-width:0"><div class="name">${escapeHtml(currentUser.name)}</div><div class="role">${roleLabel}</div><div class="role" title="${escapeHtml(currentUser.email)}">${escapeHtml(currentUser.email)}</div></div>`;
 }
 
 /* ===================== DATA LAYER (banco via entidades) ===================== */
@@ -603,7 +603,7 @@ function renderNav(){
   const collapsed = sidebarCollapsed;
 
   const sidebar = document.getElementById('sidebar');
-  if(sidebar){ sidebar.style.width = collapsed ? '56px' : '264px'; }
+  if(sidebar){ sidebar.style.width = ''; sidebar.classList.toggle('collapsed', collapsed); }
 
   // Oculta brand e userBox quando recolhido
   const brandArea = document.getElementById('brandArea');
@@ -646,11 +646,11 @@ function renderNav(){
     <div class="nav-item ${currentView==='dashboard'?'active':''}" data-action="goto" data-view="dashboard">${svgIcon('dashboard')} Dashboard</div>
     <div class="nav-item" data-action="toggle-tree" style="cursor:pointer;">${svgIcon('folder')} Portfólio de Projetos</div>
     <div class="tree">
-      <div class="tree-group" data-action="toggle-group" data-group="ATIVOS">${treeOpen.ATIVOS?'▾':'▸'} Projetos Ativos (${emAndamento.length})</div>
+      <div class="tree-group" data-action="toggle-group" data-group="ATIVOS">${treeOpen.ATIVOS?'▾':'▸'} Projetos ativos (${emAndamento.length})</div>
       ${treeOpen.ATIVOS ? emAndamento.map(treeItem).join('') : ''}
-      <div class="tree-group" data-action="toggle-group" data-group="BACKLOG">${treeOpen.BACKLOG?'▾':'▸'} Projetos em Backlog (${backlog.length})</div>
+      <div class="tree-group" data-action="toggle-group" data-group="BACKLOG">${treeOpen.BACKLOG?'▾':'▸'} Projetos em backlog (${backlog.length})</div>
       ${treeOpen.BACKLOG ? backlog.map(treeItem).join('') : ''}
-      <div class="tree-group" data-action="toggle-group" data-group="ENCERRADOS">${treeOpen.ENCERRADOS?'▾':'▸'} Projetos Encerrados (${encerrados.length})</div>
+      <div class="tree-group" data-action="toggle-group" data-group="ENCERRADOS">${treeOpen.ENCERRADOS?'▾':'▸'} Projetos encerrados (${encerrados.length})</div>
       ${treeOpen.ENCERRADOS ? encerrados.map(treeItem).join('') : ''}
     </div>
     <div class="nav-item ${currentView==='solicitar'?'active':''}" data-action="goto" data-view="solicitar">${svgIcon('plus')} Solicitar Criação de Projeto</div>
@@ -1569,11 +1569,22 @@ function viewDetalhe(){
     tabContent = renderAumentoCustoTab(p, {isAdmin:isAdmin(), currentUser, siteConfig, currentProjectId, toast});
   }
 
+  // Farol de três luzes: só a luz do status atual acende (cinza = todas apagadas).
+  const farolCor = {vermelho:'var(--color-status-bad)', amarelo:'var(--color-status-warn)', verde:'var(--color-status-ok)'}[p.farol] || 'var(--color-status-none)';
+  const farol = `<div class="farol" role="img" aria-label="Farol: ${STATUS_LABEL[p.farol]||'A Definir'}">${['vermelho','amarelo','verde'].map(c=>`<span class="${p.farol===c?'on '+c:''}"></span>`).join('')}</div>`;
+  const faseAtual = SR_FASES.indexOf(p.faseAtual);
+  const fases = `<ol class="fases" aria-label="Fases do projeto">${SR_FASES.map((f,i)=>`<li class="${i<faseAtual?'feita':i===faseAtual?'atual':''}"${i===faseAtual?' aria-current="step"':''}>${f}</li>`).join('')}</ol>`;
+  const temResponsavel = p.responsavel && p.responsavel!=='a definir';
+
   return `
-    <div class="detail-head">
-      <div><div class="view-title">${p.nome}</div><div class="codigo">${p.codigo}</div></div>
-      <div class="gauge-wrap">${gaugeSVG(p.farol,84)}<div class="g-label" style="color:var(--${p.farol==='cinza'?'ink-soft':p.farol})">${STATUS_LABEL[p.farol]}</div></div>
-    </div>
+    <header class="proj-head">
+      ${farol}
+      <div class="titulo">
+        <h1 class="view-title">${escapeHtml(p.nome)}</h1>
+        <div class="resumo"><span class="farol-txt" style="color:${farolCor}">${STATUS_LABEL[p.farol]||'A Definir'}</span>. ${escapeHtml(p.codigo||'Sem código')}${temResponsavel ? `, sob responsabilidade de ${escapeHtml(p.responsavel)}` : ''}.</div>
+      </div>
+    </header>
+    ${fases}
     <div class="panel">
       <div class="tabs">
         ${tabs.map(t=>`<div class="tab ${currentTab===t?'active':''}" data-action="switch-tab" data-tab="${t}">${tabLabels[t]}</div>`).join('')}

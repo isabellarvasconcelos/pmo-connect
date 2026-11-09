@@ -15,6 +15,7 @@ App PMO Connect, extraído da plataforma antiga e migrado para backend próprio.
 ## Regras de trabalho
 
 - Textos de interface e mensagens de erro da API em português.
+- Antes de criar ou mudar uma tela, leia `docs/design-system.md` (direção Farol). Use só os tokens semânticos de `src/index.css`, sem cores ou tamanhos soltos.
 - Antes de concluir mudanças, rode `npm run lint`, `npm run build` e `npm run test:server`.
 - Mudanças na API precisam de teste em `server/test/`.
 - O login segue o do Kroma (`~/Documents/dev/kroma-crm`, módulo identity). Não reintroduzir senha nem token em localStorage.

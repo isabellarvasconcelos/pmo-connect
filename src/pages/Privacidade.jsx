@@ -9,9 +9,9 @@ export default function Privacidade() {
     <div className="min-h-screen bg-background px-4 py-12">
       <article className="mx-auto max-w-2xl space-y-6 text-foreground">
         <header className="space-y-2">
-          <img src="/logo.jpg" alt="PMO Connect" className="h-14 rounded-lg" />
+          <img src="/logo-bordo.png" alt="PMO — Escritório de Projetos" className="h-12 w-auto" />
           <h1 className="text-3xl font-bold tracking-tight">Política de privacidade</h1>
-          <p className="text-sm text-muted-foreground">PMO Connect · atualizada em 8 de novembro de 2026</p>
+          <p className="text-sm text-muted-foreground">Atualizada em 8 de novembro de 2026.</p>
         </header>
 
         <section className="space-y-2">

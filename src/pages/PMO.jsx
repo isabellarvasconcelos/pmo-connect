@@ -48,7 +48,7 @@ export default function PMO() {
       <div id="app">
         <aside id="sidebar">
           <div className="brand" id="brandArea">
-            <img src="/logo.jpg" alt="PMC — Escritório de Projetos" className="brand-logo" id="brandLogo" />
+            <img src="/logo-bordo.png" alt="PMO — Escritório de Projetos" className="brand-logo" id="brandLogo" />
           </div>
           <div className="user-box" id="userBox">
             <div className="avatar">··</div>
