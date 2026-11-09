@@ -73,6 +73,12 @@
     --text-label: 500 0.8125rem/1.4 var(--font-sans);    /* 13px: rótulos de campo e de dado */
     --text-small: 400 0.75rem/1.4 var(--font-sans);      /* 12px: metadados */
 
+    /* Só o tamanho, para quando o peso vem do componente */
+    --font-size-small: 0.75rem;   /* 12px */
+    --font-size-label: 0.8125rem; /* 13px */
+    --font-size-body: 0.875rem;   /* 14px */
+    --font-size-number: 1.875rem; /* 30px: número grande de indicador */
+
     /* Espaçamento: base de 4px */
     --space-1: 4px;
     --space-2: 8px;
