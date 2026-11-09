@@ -672,22 +672,18 @@ function farolDonut(){
   const counts = {vermelho:0, amarelo:0, verde:0, cinza:0};
   vis.forEach(p=>{ counts[p.farol] = (counts[p.farol]||0)+1; });
   const total = vis.length || 1;
-  const colorVar = {vermelho:'var(--vermelho)', amarelo:'var(--amarelo)', verde:'var(--verde)', cinza:'var(--cinza)'};
+  const colorVar = {vermelho:'var(--color-status-bad)', amarelo:'var(--color-status-warn)', verde:'var(--color-status-ok)', cinza:'var(--color-border-control)'};
   let acc=0; const stops=[];
   ['vermelho','amarelo','verde','cinza'].forEach(k=>{ if(counts[k]>0){ const start=acc/total*360; acc+=counts[k]; const end=acc/total*360; stops.push(`${colorVar[k]} ${start}deg ${end}deg`); } });
-  return `<div style="display:flex;align-items:center;gap:30px;flex-wrap:wrap;">
-    <div style="width:150px;height:150px;border-radius:50%;background:conic-gradient(${stops.join(', ')});position:relative;flex-shrink:0;">
-      <div style="position:absolute;inset:24px;background:#fff;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-direction:column;">
-        <div style="font-size:24px;font-weight:bold;">${vis.length}</div><div style="font-size:9.5px;color:var(--ink-soft);text-transform:uppercase;letter-spacing:.03em;">projetos</div>
-      </div>
+  const fundo = stops.length ? `conic-gradient(${stops.join(', ')})` : 'var(--color-track)';
+  return `<div class="donut-wrap">
+    <div class="donut" style="background:${fundo}" role="img" aria-label="${vis.length} projetos no portfólio">
+      <div class="donut-hole"><span class="donut-num">${vis.length}</span><span class="donut-lbl">${vis.length===1?'projeto':'projetos'}</span></div>
     </div>
-    <div style="display:flex;flex-direction:column;gap:11px;">
+    <ul class="legend">
       ${['vermelho','amarelo','verde','cinza'].map(k=>`
-        <div style="display:flex;align-items:center;gap:9px;font-size:12.5px;">
-          <span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:${colorVar[k]};"></span>
-          <b>${counts[k]}</b><span>${STATUS_LABEL[k]}</span><span style="color:var(--ink-soft);">(${Math.round(counts[k]/total*100)}%)</span>
-        </div>`).join('')}
-    </div>
+        <li><span class="dot ${k}"></span><b>${counts[k]}</b> ${STATUS_LABEL[k]} <span class="muted">${Math.round(counts[k]/total*100)}%</span></li>`).join('')}
+    </ul>
   </div>`;
 }
 function custosGeralPanel(){
@@ -700,20 +696,20 @@ function custosGeralPanel(){
 function viewDashboard(){
   const atencao = getVisiblePortfolio().filter(p=>p.farol==='vermelho'||p.farol==='amarelo');
   return `
-    <div class="view-title">Dashboard</div>
-    <div class="view-sub">Visão geral do portfólio de projetos</div>
+    <h1 class="view-title">Dashboard</h1>
+    <div class="view-sub">Como está o portfólio de projetos hoje.</div>
     <div class="row2">
-      <div class="panel"><h3>Faróis do Portfólio</h3>${farolDonut()}</div>
-      <div class="panel"><h3>Custos — Visão Geral do Portfólio</h3>${custosGeralPanel()}</div>
+      <section class="panel"><h3>Faróis do portfólio</h3>${farolDonut()}</section>
+      <section class="panel"><h3>Custos do portfólio</h3>${custosGeralPanel()}</section>
     </div>
-    <div class="panel">
-      <h3>Pontos de Atenção</h3>
+    <section class="panel">
+      <h3>Pontos de atenção</h3>
       ${atencao.length ? atencao.map(p=>`
-        <div class="doc-row clickable" data-action="goto-project" data-id="${p.id}">
-          <div><span class="doc-name">${p.nome}</span><br><span class="doc-meta">${p.justificativa}</span></div>
+        <div class="doc-row clickable" data-action="goto-project" data-id="${p.id}" tabindex="0" role="link">
+          <div><span class="doc-name">${escapeHtml(p.nome)}</span>${p.justificativa ? `<div class="doc-meta">${escapeHtml(p.justificativa)}</div>` : ''}</div>
           <span class="farol-pill ${p.farol}"><span class="dot ${p.farol}"></span>${STATUS_LABEL[p.farol]}</span>
-        </div>`).join('') : '<div class="empty">Nenhum ponto de atenção no momento.</div>'}
-    </div>
+        </div>`).join('') : '<div class="empty">Nenhum projeto em atenção ou atrasado. Os que precisarem de ação aparecem aqui.</div>'}
+    </section>
   `;
 }
 
@@ -1959,6 +1955,25 @@ export function initPMOApp() {
   document.addEventListener('click', clickHandler);
   document.addEventListener('change', changeHandler);
 
+  // Acesso pelo teclado: itens clicáveis feitos com <div data-action> ganham foco e respondem a Enter/Espaço.
+  const NATIVOS = 'a,button,input,select,textarea,label,option';
+  const tornarFocaveis = (raiz) => raiz.querySelectorAll('[data-action]:not([tabindex])').forEach(el => {
+    if(el.matches(NATIVOS)) return;
+    el.tabIndex = 0;
+    if(!el.hasAttribute('role')) el.setAttribute('role', 'button');
+  });
+  const pmoRoot = document.querySelector('.pmo-root');
+  const observer = new MutationObserver(() => pmoRoot && tornarFocaveis(pmoRoot));
+  if(pmoRoot){ tornarFocaveis(pmoRoot); observer.observe(pmoRoot, {childList:true, subtree:true}); }
+  const keyHandler = (ev) => {
+    if(ev.key!=='Enter' && ev.key!==' ') return;
+    const el = ev.target.closest && ev.target.closest('[data-action]');
+    if(!el || el !== ev.target || el.matches(NATIVOS)) return;
+    ev.preventDefault();
+    el.click();
+  };
+  document.addEventListener('keydown', keyHandler);
+
   (async () => {
     await loadCurrentUser();
     await loadData();
@@ -1967,6 +1982,8 @@ export function initPMOApp() {
   return () => {
     document.removeEventListener('click', clickHandler);
     document.removeEventListener('change', changeHandler);
+    document.removeEventListener('keydown', keyHandler);
+    observer.disconnect();
     delete window.__updRecurso;
     delete window.__aplicarFiltrosProjetos;
     delete window.__limparFiltrosProjetos;
