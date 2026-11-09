@@ -6,27 +6,40 @@ Leia antes de criar ou mudar uma tela do PMO Connect. Os tokens ficam em `src/in
 
 O PMO Connect é o sistema do escritório de projetos. A equipe do PMO cadastra e acompanha projetos, os gerentes atualizam os seus e a diretoria acompanha faróis, custos e status report.
 
-A identidade vem do próprio vocabulário do PMO: **farol, fases e status**. O bordô da marca (`#7C1D1F`) é fixo e aparece só onde importa: ação principal, item selecionado e fase atual. O resto é claro e calmo, porque as pessoas voltam a essas telas todo dia.
+A identidade vem do próprio vocabulário do PMO: **farol, fases e status**. O azul-aço da marca (`#24476B`) aparece só onde importa: ação principal, item selecionado e fase atual. Um azul mais claro (`#6B8FB0`) é a segunda cor, usada nos gráficos para o custo previsto. O resto é claro e calmo, porque as pessoas voltam a essas telas todo dia.
 
 - **Elemento-assinatura:** o farol de três luzes no cabeçalho do projeto (`.farol`). Só a luz do status atual acende. Ele é o único elemento escuro da tela, então não crie outro destaque escuro.
 - **Layout previsível:** menu lateral claro, conteúdo em painéis com borda (sem sombra), uma ação principal por tela.
 - **Tipografia:** uma família, Schibsted Grotesk, instalada pelo pacote `@fontsource/schibsted-grotesk` (nunca pelo Google Fonts, que a política de segurança de produção bloqueia).
 
+## Logo
+
+Símbolo das fases (um quadrado azul-aço com as fases do projeto subindo até a atual, em destaque) ao lado de "PMO Connect" em Schibsted Grotesk Bold, com o texto já convertido em desenho.
+
+| Arquivo | Uso |
+| :--- | :--- |
+| `public/logo.svg` | Logo horizontal em fundo claro (menu, login, páginas públicas). |
+| `public/logo-branco.svg` | Logo horizontal em fundo azul-aço ou escuro. |
+| `public/icone.svg`, `favicon-32.png`, `apple-touch-icon.png`, `icone-192.png`, `icone-512.png` | Ícone da aba, da tela inicial do celular e do `manifest.json`. |
+
+Não estique, não troque a cor por outra que não seja o azul-aço da marca ou branco e mantenha ao redor um respiro de pelo menos metade da altura do símbolo. No menu lateral o logo tem 36px de altura; na barra do celular, 28px.
+
 ## Tokens
 
 Três camadas em `src/index.css`:
 
-1. **Primitivos** (`--bordo-700`, `--cinza-600`, `--lampada-verde`…): valores crus. Só os semânticos usam.
+1. **Primitivos** (`--marca-700`, `--cinza-600`, `--lampada-verde`…): valores crus. Só os semânticos usam.
 2. **Semânticos** (`--color-*`, `--text-*`, `--space-*`, `--radius-*`, `--motion-*`): é o que telas e componentes usam.
 3. **Compatibilidade com Tailwind/shadcn** (`--primary`, `--background`…): os mesmos valores em HSL, para as telas em React (login, privacidade, `components/ui`).
 
 Regras:
 
 - Componente e tela nunca usam hex, rgb ou px de cor ou fonte soltos. Se faltar um valor, crie um token semântico.
-- Nomes antigos (`--bordo`, `--ink-soft`, `--verde`…) existem só dentro de `.pmo-root`, como apelidos para os semânticos, porque o `pmo-app.js` ainda os usa. Código novo usa os nomes `--color-*`.
+- Nomes antigos (`--ink-soft`, `--verde`…) existem só dentro de `.pmo-root`, como apelidos para os semânticos, porque o `pmo-app.js` ainda os usa. Código novo usa os nomes `--color-*`.
 - Espaçamento: sempre a escala `--space-1` a `--space-10` (base de 4px).
 - Raio cresce com a hierarquia: campo e aba `--radius-control` (6px), botão `--radius-button` (8px), painel `--radius-panel` (10px), cabeçalho do projeto `--radius-header` (12px), etiqueta `--radius-pill`.
 - Sombra só no que flutua (toast, menus): `--shadow-overlay`. Painéis usam borda.
+- Gráficos de custo: orçamento TAP em `--color-chart-budget` (cinza), custo previsto em `--color-chart-forecast` (azul claro) e realizado em `--color-chart-actual` (cor da marca).
 
 ### Status
 
@@ -39,10 +52,25 @@ Regras:
 
 As cores "luz" são vivas e servem só para pontos e para o farol. Para texto, use as cores de status, que passam no contraste mínimo (4,5:1).
 
+## Modo escuro
+
+- **Como liga:** segue o sistema da pessoa (`prefers-color-scheme`). O botão de sol/lua no rodapé do menu troca o tema e guarda a escolha neste navegador (`localStorage` `pmo_tema`). A escolha vence o sistema e fica no `<html data-theme="dark|light">`. Um script em `index.html` aplica a escolha antes da página aparecer, para a tela não piscar em claro.
+- **Como funciona:** só os tokens semânticos (`--color-*`) e os de compatibilidade com Tailwind trocam de valor, em `src/index.css`. Os valores vêm dos primitivos `--noite-*` (fundos e textos em azul-acinzentado, nunca preto puro) e `--marca-noite-*` (azul-aço clareado para ler sobre o escuro). Telas e componentes não mudam: quem usa token já funciona nos dois temas.
+- **Marca no escuro:** o azul-aço vira `#8FB3D6`, e o texto em cima dele fica escuro (`--color-on-primary`). Botões primários ficam claros com texto escuro.
+- **Lâmpadas do farol** não mudam: são luzes e continuam iguais nos dois temas.
+- **Logo:** no escuro entra `logo-branco.svg`. As duas imagens ficam no HTML com as classes `logo-claro` e `logo-escuro`, e o CSS mostra a certa.
+- **Gantt:** as variáveis `--g-*` do Frappe Gantt apontam para os tokens, em `.pmo-root`.
+- **PDF:** a exportação troca para o tema claro durante a captura, para o documento sair sempre em fundo branco.
+- **Regra:** nunca use cor fixa (`#hex`, `white`, `bg-white`, `text-slate-*`) nem primitivo direto em tela. Se faltar um token, crie o semântico com valor para os dois temas.
+- **Contraste medido no escuro:** texto 13,9:1; texto secundário 7,2:1; marca sobre painel 7,7:1; verde, âmbar e vermelho sobre o fundo de status de 5,4 a 6,7:1.
+
 ## Componentes
 
 | Componente | Classe | Quando usar |
 | :--- | :--- | :--- |
+| Menu lateral | `#sidebar`, `.nav-item`, `.nav-grupo`, `.tree-item`, `.nav-badge` | Grupos: projetos ativos, entrada de projetos e administração. Fixo na altura da tela; recolhido mostra só ícones, com o nome ao passar o mouse. Busca de projetos a partir de 9 ativos. Contadores na cor da marca. Usuário e "Sair" no rodapé. |
+| Indicador (KPI) | `.kpis`, `.kpi`, `.kpi-num`, `.kpi-det` | Número grande com rótulo e uma linha de leitura colorida pelo status (`.bom`, `.alerta`, `.ruim`). Só vira botão quando leva a outra tela. `.destaque` (fundo da marca) só para o que pede ação da pessoa. 4 por linha no computador, 2 abaixo de 1100px. |
+| Leitura pronta | `.dash-leitura` (`.ok`, `.alerta`, `.nd`) | Frase que traduz um gráfico (ex.: "previsto +10% acima do orçamento"). Vai embaixo do gráfico, nunca no lugar dele. |
 | Cabeçalho do projeto | `.proj-head` + `.farol` | Só no topo da tela de um projeto. |
 | Fases | `ol.fases` com `li.feita` / `li.atual` | Logo abaixo do cabeçalho do projeto. |
 | Painel | `.panel` + `h3` | Agrupar um assunto. Título em frase normal ("Riscos abertos"), nunca em maiúsculas. |
@@ -55,7 +83,7 @@ As cores "luz" são vivas e servem só para pontos e para o farol. Para texto, u
 
 Utilitários (em `pmo-styles.js`, só valores da escala): `.flush`, `.num`, `.strong`, `.muted`, `.t-label`, `.t-small`, `.mt-2` a `.mt-5`, `.mb-2`, `.mb-4`, `.hstack`, `.spread`, `.grow`, `.scroll-x`, `.section-title`, `.check-row`, e larguras de campo em tabela (`.in-money`, `.in-pct`, `.in-date`, `.in-code`). Use-os no lugar de `style="..."`. Estilo inline só para valor calculado na hora, como a largura de uma barra.
 
-Estados: todo controle tem `:hover`, `:focus-visible` (contorno bordô de 2px), desabilitado e, quando se aplica, selecionado (`.active`). Ao criar um componente, desenhe todos esses estados.
+Estados: todo controle tem `:hover`, `:focus-visible` (contorno de 2px na cor da marca), desabilitado e, quando se aplica, selecionado (`.active`). Ao criar um componente, desenhe todos esses estados.
 
 - **Faça:** uma etiqueta de farol por linha de tabela.
 - **Não faça:** colorir o texto inteiro da linha pelo status.

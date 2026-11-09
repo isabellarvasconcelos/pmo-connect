@@ -123,7 +123,13 @@ let criarState = {codigo:'', pmoAprovador:'', prazo:1, impacto:1, aquisicao:1, e
 let currentView = 'dashboard';
 let currentProjectId = null;
 let currentTab = 'informacao';
-let treeOpen = {ATIVOS:true, BACKLOG:true, ENCERRADOS:false};
+let treeOpen = {BACKLOG:false, ENCERRADOS:false};
+let navGrupos = {projetos:true, entrada:true, admin:true};
+let navBusca = '';
+let dashEmpresa = '';   // filtro de empresa do dashboard
+let dashFarol = '';     // farol escolhido na legenda do dashboard
+let navTodos = false;
+const NAV_LIMITE = 8;
 let sidebarCollapsed = false;
 let currentUser = null;
 
@@ -157,7 +163,7 @@ function renderPendingApproval(){
     <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:60vh;text-align:center;padding:40px;">
       <div style="background:#fff;border:1px solid var(--border);border-radius:10px;padding:48px 40px;max-width:480px;width:100%;">
         <div class="pending-icon">
-          <svg viewBox="0 0 24 24" fill="none" stroke="var(--bordo)" stroke-width="2" width="32" height="32"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>
+          <svg viewBox="0 0 24 24" fill="none" stroke="var(--color-primary)" stroke-width="2" width="32" height="32"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>
         </div>
         <h2 style="font-size:20px;font-weight:bold;margin:0 0 12px;color:var(--ink);">Acesso Pendente de Aprovação</h2>
         <p style="font-size:13.5px;color:var(--ink-soft);line-height:1.6;margin:0 0 28px;">
@@ -196,16 +202,30 @@ function canViewDocs(p){
   if(isAdmin()) return true;
   return (p.docAcessos||[]).includes(currentUser && currentUser.email);
 }
+/* ===================== TEMA (claro / escuro) ===================== */
+// Sem escolha salva, segue o sistema. A escolha fica só neste navegador.
+const temaEscuroSistema = () => typeof window!=='undefined' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+function temaAtual(){ const t=document.documentElement.dataset.theme; return t==='dark'||t==='light' ? t : (temaEscuroSistema()?'dark':'light'); }
+function alternarTema(){
+  const novo = temaAtual()==='dark' ? 'light' : 'dark';
+  document.documentElement.dataset.theme = novo;
+  try{ localStorage.setItem('pmo_tema', novo); }catch(e){}
+  renderUserBox();
+  const b=document.querySelector('[data-action="alternar-tema"]'); if(b) b.focus();
+}
+function botaoTema(){
+  const escuro = temaAtual()==='dark';
+  const rot = escuro ? 'Usar modo claro' : 'Usar modo escuro';
+  return `<button type="button" class="icone-btn" data-action="alternar-tema" aria-label="${rot}" title="${rot}">${svgIcon(escuro?'sol':'lua')}</button>`;
+}
 function renderUserBox(){
   const el = document.getElementById('userBox');
   if(!el) return;
-  if(!currentUser){
-    el.innerHTML = `<div class="avatar">··</div><div><div class="name">Carregando…</div></div>`;
-    return;
-  }
+  const sair = `<button type="button" class="icone-btn" data-action="logout" aria-label="Sair" title="Sair">${svgIcon('logout')}</button>`;
+  if(!currentUser){ el.innerHTML = `<div class="avatar" aria-hidden="true">··</div><div class="quem"><div class="name">Carregando…</div></div>${botaoTema()}`; return; }
   const initials = (currentUser.name||'?').split(/\s+/).map(w=>w[0]).slice(0,2).join('').toUpperCase();
   const roleLabel = currentUser.role==='admin' ? 'Administrador do PMO' : 'Participante';
-  el.innerHTML = `<div class="avatar">${initials}</div><div style="min-width:0"><div class="name">${escapeHtml(currentUser.name)}</div><div class="role">${roleLabel}</div><div class="role" title="${escapeHtml(currentUser.email)}">${escapeHtml(currentUser.email)}</div></div>`;
+  el.innerHTML = `<div class="avatar" aria-hidden="true" title="${escapeHtml(currentUser.email)}">${initials}</div><div class="quem"><div class="name" title="${escapeHtml(currentUser.email)}">${escapeHtml(currentUser.name)}</div><div class="role">${roleLabel}</div></div>${botaoTema()}${sair}`;
 }
 
 /* ===================== DATA LAYER (banco via entidades) ===================== */
@@ -268,19 +288,27 @@ function toast(msg){
   setTimeout(()=>t.classList.remove('show'), 2600);
 }
 function svgIcon(name){
-  const icons = {
-    dashboard:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>',
-    folder:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6z"/></svg>',
-    plus:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>',
-    check:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.5l2.3 2.3L16 9.5"/></svg>',
-    doc:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h9l3 3v15H6z"/><path d="M14 3v4h4"/></svg>',
-    users:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.6"/><path d="M15 20c0-2.8 1.7-5 4-5.5"/></svg>',
-    logout:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 12H4M8 8l-4 4 4 4M14 4h5a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-5"/></svg>',
-    menu:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h18M3 6h18M3 18h18"/></svg>',
-    list:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M8 10h8M8 14h5"/></svg>',
-    groups:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3 2.7-5 6-5s6 2 6 5"/><circle cx="17" cy="9" r="2.5"/><path d="M15 20c0-2.5 1.5-4 3.5-4.5"/></svg>',
+  const P = {
+    dashboard:'<path d="M3 3h7v9H3zM14 3h7v5h-7zM14 12h7v9h-7zM3 16h7v5H3z"/>',
+    list:'<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
+    solicitar:'<path d="M12 3v12M6 9l6-6 6 6"/><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/>',
+    aprovar:'<circle cx="12" cy="12" r="9"/><path d="M8.5 12.5l2.3 2.3L16 9.5"/>',
+    abrir:'<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v1H3z"/><path d="M3 10h18l-2 9H5z"/>',
+    criar:'<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M12 12v6M9 15h6"/>',
+    users:'<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M16 3.5a3 3 0 0 1 0 6M21 20c0-2.5-1.5-4.6-3.6-5.5"/>',
+    groups:'<circle cx="12" cy="7" r="3"/><circle cx="5" cy="15" r="2.5"/><circle cx="19" cy="15" r="2.5"/><path d="M8 21c0-2.2 1.8-4 4-4s4 1.8 4 4"/>',
+    artefatos:'<path d="M4 4h16v4H4zM5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8M10 12h4"/>',
+    config:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1"/>',
+    folder:'<path d="M3 6a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6z"/>',
+    lua:'<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
+    sol:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+    logout:'<path d="M15 12H4M8 8l-4 4 4 4M14 4h5a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-5"/>',
+    busca:'<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>',
+    seta:'<path d="M6 9l6 6 6-6"/>',
+    recolher:'<path d="M11 17l-5-5 5-5M18 17l-5-5 5-5"/>',
   };
-  return icons[name]||'';
+  if(!P[name]) return '';
+  return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[name]}</svg>`;
 }
 function gaugeSVG(status, size){
   size = size||96;
@@ -417,7 +445,12 @@ async function exportarStatusReportPDF(p){
   if(!src){ toast('Conteúdo do Status Report não encontrado.'); return; }
   toast('Gerando PDF... aguarde.');
   try{
-    const canvas = await html2canvas(src, { scale: 2, backgroundColor: '#ffffff', useCORS: true });
+    // O PDF sai sempre no tema claro, mesmo com a tela no escuro.
+    const raizTema = document.documentElement, temaAntes = raizTema.dataset.theme;
+    raizTema.dataset.theme = 'light';
+    let canvas;
+    try{ canvas = await html2canvas(src, { scale: 2, backgroundColor: '#ffffff', useCORS: true }); }
+    finally{ if(temaAntes) raizTema.dataset.theme = temaAntes; else delete raizTema.dataset.theme; }
     const imgData = canvas.toDataURL('image/png');
     const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
     const pageW = pdf.internal.pageSize.getWidth(), pageH = pdf.internal.pageSize.getHeight(), margin = 8;
@@ -611,104 +644,208 @@ function renderNav(){
   const backlog = vis.filter(p=>!p.status || p.status==='Backlog');
   const encerrados = vis.filter(p=>p.status==='Concluído' || p.status==='Cancelado');
   const collapsed = sidebarCollapsed;
+  const admin = isAdmin();
 
   const sidebar = document.getElementById('sidebar');
-  if(sidebar){ sidebar.style.width = ''; sidebar.classList.toggle('collapsed', collapsed); }
+  if(sidebar){ sidebar.style.width=''; sidebar.classList.toggle('collapsed', collapsed); }
+  const btn = document.querySelector('[data-action="toggle-sidebar"].recolher-btn');
+  if(btn){ btn.setAttribute('aria-label', collapsed?'Expandir menu':'Recolher menu'); btn.title = btn.getAttribute('aria-label'); btn.setAttribute('aria-expanded', String(!collapsed)); }
 
-  // Oculta brand e userBox quando recolhido
-  const brandArea = document.getElementById('brandArea');
-  const userBox = document.getElementById('userBox');
-  if(brandArea) brandArea.style.display = collapsed ? 'none' : '';
-  if(userBox) userBox.style.display = collapsed ? 'none' : '';
+  const item = (view, icone, nome, cont) => {
+    const ativo = currentView===view;
+    return `<button type="button" class="nav-item ${ativo?'active':''}" data-action="goto" data-view="${view}" data-nome="${nome}"${ativo?' aria-current="page"':''}>${svgIcon(icone)}<span class="rot">${nome}</span>${cont?`<span class="nav-badge" aria-label="${cont} pendente${cont>1?'s':''}">${cont}</span>`:''}</button>`;
+  };
+  const grupo = (id, titulo, corpo) => corpo ? `<div class="nav-grupo grupo-${id}${navGrupos[id]?'':' fechado'}"><button type="button" class="nav-grupo-tit" data-action="toggle-nav-grupo" data-grupo="${id}" aria-expanded="${navGrupos[id]}"><span>${titulo}</span>${svgIcon('seta')}</button><div class="nav-grupo-corpo">${corpo}</div></div>` : '';
+  const projItem = (p) => { const ativo = currentView==='detalhe'&&currentProjectId===p.id; return `<button type="button" class="tree-item ${ativo?'active':''}" data-action="goto-project" data-id="${p.id}" title="${escapeHtml(p.nome)}"${ativo?' aria-current="page"':''}><span class="dot ${p.farol||'cinza'}"></span><span class="nome">${escapeHtml(p.nome)}</span></button>`; };
 
-  if(collapsed){
-    nav.innerHTML = `
-      <div class="nav-icon-btn" data-action="toggle-sidebar" title="Expandir menu">${svgIcon('menu')}</div>
-      <div class="nav-icon-btn ${currentView==='dashboard'?'active':''}" data-action="goto" data-view="dashboard" title="Dashboard">${svgIcon('dashboard')}</div>
-      <div class="nav-icon-btn ${currentView==='solicitar'?'active':''}" data-action="goto" data-view="solicitar" title="Solicitar Projeto">${svgIcon('plus')}</div>
-      ${isAdmin() ? `<div class="nav-icon-btn ${currentView==='criar'?'active':''}" data-action="goto" data-view="criar" title="Criar Projeto">${svgIcon('list')}</div>` : ''}
-      ${isAdmin() ? `<div class="nav-icon-btn ${currentView==='projetos-lista'?'active':''}" data-action="goto" data-view="projetos-lista" title="Lista de Projetos">${svgIcon('folder')}</div>` : ''}
-      ${isAdmin() ? `<div class="nav-icon-btn ${currentView==='artefatos'?'active':''}" data-action="goto" data-view="artefatos" title="Artefatos">${svgIcon('doc')}</div>` : ''}
-      ${isAdmin() ? `<div class="nav-icon-btn ${currentView==='usuarios'?'active':''}" data-action="goto" data-view="usuarios" title="Usuários">${svgIcon('users')}</div>` : ''}
-      ${isAdmin() ? `<div class="nav-icon-btn ${currentView==='equipes'?'active':''}" data-action="goto" data-view="equipes" title="Equipes">${svgIcon('groups')}</div>` : ''}
-      <div class="nav-icon-btn" data-action="logout" title="Sair">${svgIcon('logout')}</div>
-    `;
-    return;
-  }
+  // Projetos ativos: busca aparece quando passam de NAV_LIMITE; sem busca, mostra NAV_LIMITE e "ver todos".
+  const comBusca = emAndamento.length > NAV_LIMITE;
+  const termo = navBusca.trim().toLowerCase();
+  const filtrados = termo ? emAndamento.filter(p=>(p.nome||'').toLowerCase().includes(termo) || (p.codigo||'').toLowerCase().includes(termo)) : emAndamento;
+  const mostrar = comBusca && !navTodos && !termo ? filtrados.slice(0, NAV_LIMITE) : filtrados;
+  const extra = (chave, rotulo, lista) => lista.length ? `<button type="button" class="nav-sub" data-action="toggle-group" data-group="${chave}" aria-expanded="${!!treeOpen[chave]}">${rotulo} (${lista.length})</button>${treeOpen[chave] ? `<div class="nav-sub-lista">${lista.map(projItem).join('')}</div>` : ''}` : '';
+  const projetos = `
+    ${comBusca ? `<div class="nav-busca">${svgIcon('busca')}<input type="search" id="navBusca" placeholder="Buscar projeto" aria-label="Buscar projeto" value="${escapeHtml(navBusca)}" autocomplete="off"></div>` : ''}
+    ${mostrar.map(projItem).join('')}
+    ${!emAndamento.length ? '<div class="nav-vazio">Nenhum projeto ativo.</div>' : ''}
+    ${termo && !filtrados.length ? '<div class="nav-vazio">Nenhum projeto com esse nome.</div>' : ''}
+    ${comBusca && !navTodos && !termo ? `<button type="button" class="nav-mais" data-action="nav-ver-todos">Ver todos os ${emAndamento.length} ativos</button>` : ''}
+    <div class="nav-subs">${extra('BACKLOG','Backlog',backlog)}${extra('ENCERRADOS','Encerrados',encerrados)}</div>`;
 
-  // Mesmo farol do cabeçalho do projeto (p.farol, recalculado em recalcularFarois).
-  function projetoDotClass(p){ return p.farol || 'cinza'; }
-  function treeItem(p){ return `<div class="tree-item ${currentView==='detalhe'&&currentProjectId===p.id?'active':''}" data-action="goto-project" data-id="${p.id}"><span class="dot ${projetoDotClass(p)}"></span>${p.nome}</div>`; }
+  const pendSolic = solicitacoesAcesso.filter(s=>!s.aprovado&&!s.bloqueado).length;
+  let html = item('dashboard','dashboard','Dashboard');
+  if(admin) html += item('projetos-lista','list','Lista de projetos');
+  // Recolhido, quem não é admin abre os projetos expandindo o menu.
+  if(collapsed && !admin) html += `<button type="button" class="nav-item" data-action="toggle-sidebar" data-nome="Meus projetos">${svgIcon('folder')}<span class="rot">Meus projetos</span></button>`;
+  html += grupo('projetos', `Projetos ativos (${emAndamento.length})`, projetos);
+  html += grupo('entrada', 'Entrada de projetos',
+    item('solicitar','solicitar','Solicitar projeto') +
+    (admin ? item('aprovar','aprovar','Aprovar solicitações', pendentes.length) + item('abertura','abrir','Abrir projetos', aprovados.length) + item('criar','criar','Criar projeto') : ''));
+  if(admin) html += grupo('admin', 'Administração',
+    item('usuarios','users','Usuários e acessos', pendSolic) + item('equipes','groups','Equipes') + item('artefatos','artefatos','Artefatos') + item('configuracao','config','Configuração'));
 
-  nav.innerHTML = `
-    <div class="nav-item" data-action="toggle-sidebar" style="cursor:pointer;justify-content:space-between;">${svgIcon('menu')} <span style="font-size:10px;opacity:.6;">Recolher</span></div>
-    <div class="nav-item ${currentView==='dashboard'?'active':''}" data-action="goto" data-view="dashboard">${svgIcon('dashboard')} Dashboard</div>
-    <div class="nav-item" data-action="toggle-tree">${svgIcon('folder')} Portfólio de projetos</div>
-    <div class="tree">
-      <div class="tree-group" data-action="toggle-group" data-group="ATIVOS">${treeOpen.ATIVOS?'▾':'▸'} Projetos ativos (${emAndamento.length})</div>
-      ${treeOpen.ATIVOS ? emAndamento.map(treeItem).join('') : ''}
-      <div class="tree-group" data-action="toggle-group" data-group="BACKLOG">${treeOpen.BACKLOG?'▾':'▸'} Projetos em backlog (${backlog.length})</div>
-      ${treeOpen.BACKLOG ? backlog.map(treeItem).join('') : ''}
-      <div class="tree-group" data-action="toggle-group" data-group="ENCERRADOS">${treeOpen.ENCERRADOS?'▾':'▸'} Projetos encerrados (${encerrados.length})</div>
-      ${treeOpen.ENCERRADOS ? encerrados.map(treeItem).join('') : ''}
-    </div>
-    <div class="nav-item ${currentView==='solicitar'?'active':''}" data-action="goto" data-view="solicitar">${svgIcon('plus')} Solicitar criação de projeto</div>
-    ${isAdmin() ? `<div class="nav-item ${currentView==='aprovar'?'active':''}" data-action="goto" data-view="aprovar">${svgIcon('check')} Aprovar criação de projeto ${pendentes.length ? `<span class="nav-badge">${pendentes.length}</span>` : ''}</div>` : ''}
-    ${isAdmin() ? `<div class="nav-item ${currentView==='abertura'?'active':''}" data-action="goto" data-view="abertura">${svgIcon('folder')} Abertura de projeto (PMO) ${aprovados.length ? `<span class="nav-badge">${aprovados.length}</span>` : ''}</div>` : ''}
-    ${isAdmin() ? `<div class="nav-item ${currentView==='criar'?'active':''}" data-action="goto" data-view="criar">${svgIcon('plus')} Criar projeto</div>` : ''}
-    ${isAdmin() ? `<div class="nav-item ${currentView==='projetos-lista'?'active':''}" data-action="goto" data-view="projetos-lista">${svgIcon('list')} Lista de projetos</div>` : ''}
-    ${isAdmin() ? `<div class="nav-item ${currentView==='artefatos'?'active':''}" data-action="goto" data-view="artefatos">${svgIcon('doc')} Artefatos</div>` : ''}
-    ${isAdmin() ? `<div class="nav-item ${currentView==='usuarios'?'active':''}" data-action="goto" data-view="usuarios">${svgIcon('users')} Usuários e acessos${solicitacoesAcesso.filter(s=>!s.aprovado&&!s.bloqueado).length?`<span class="nav-badge">${solicitacoesAcesso.filter(s=>!s.aprovado&&!s.bloqueado).length}</span>`:''}</div>` : ''}
-    ${isAdmin() ? `<div class="nav-item ${currentView==='equipes'?'active':''}" data-action="goto" data-view="equipes">${svgIcon('groups')} Equipes</div>` : ''}
-    ${isAdmin() ? `<div class="nav-item ${currentView==='configuracao'?'active':''}" data-action="goto" data-view="configuracao">${svgIcon('doc')} Configuração</div>` : ''}
-    <div class="nav-item" data-action="logout">${svgIcon('logout')} Sair</div>
-  `;
+  const focado = document.activeElement && document.activeElement.id==='navBusca';
+  nav.innerHTML = html;
+  if(focado){ const f=document.getElementById('navBusca'); if(f){ f.focus(); f.setSelectionRange(f.value.length, f.value.length); } }
 }
 
 /* ===================== VIEWS — DASHBOARD ===================== */
-function farolDonut(){
-  const vis = getVisiblePortfolio();
+// Valor curto para números grandes do dashboard: "R$ 3,43 mi", "R$ 155 mil".
+function brlCurto(v){
+  const n = Math.abs(v)||0, sinal = v<0?'-':'';
+  if(n>=1e6) return sinal+'R$ '+(n/1e6).toLocaleString('pt-BR',{maximumFractionDigits:2})+' mi';
+  if(n>=1e3) return sinal+'R$ '+Math.round(n/1e3).toLocaleString('pt-BR')+' mil';
+  return sinal+'R$ '+Math.round(n).toLocaleString('pt-BR');
+}
+const pctSinal = v => (v>0?'+':'')+Math.round(v)+'%';
+const FAROIS = ['vermelho','amarelo','verde','cinza'];
+
+// Projetos que o dashboard considera: os visíveis para a pessoa, sem os encerrados, filtrados pela empresa escolhida.
+function dashBase(){
+  return getVisiblePortfolio().filter(p=>p.status!=='Concluído' && p.status!=='Cancelado' && (!dashEmpresa || (p.emp||p.empresa)===dashEmpresa));
+}
+function dashKpis(lista){
+  const admin = isAdmin();
+  const ativos = lista.filter(p=>p.status==='Em andamento');
+  const comFarol = lista.filter(p=>p.farol && p.farol!=='cinza');
+  const noPrazo = comFarol.filter(p=>p.farol==='verde').length;
+  const atrasados = comFarol.filter(p=>p.farol==='vermelho').length;
+  // Desvio só entre projetos que já têm custo previsto lançado, para não comparar com zero.
+  const comCusto = lista.filter(p=>p._metricas && p._metricas.estouroPct!==null);
+  const tap = comCusto.reduce((s,p)=>s+p._metricas.tapTotal,0), prev = comCusto.reduce((s,p)=>s+p._metricas.atualTotal,0);
+  const desvio = tap ? (prev/tap-1)*100 : null;
+  const card = (rot, num, det, clsDet='', acao='', extra='') => {
+    const corpo = `<span class="kpi-rot">${rot}</span><span class="kpi-num">${num}</span><span class="kpi-det ${clsDet}">${det}</span>`;
+    return acao ? `<button type="button" class="kpi ${extra}" ${acao}>${corpo}</button>` : `<div class="kpi ${extra}">${corpo}</div>`;
+  };
+  const backlog = lista.length-ativos.length;
+  let html = card('Projetos ativos', ativos.length, backlog ? `+${backlog} no backlog` : 'Nenhum no backlog', '', admin ? 'data-action="goto" data-view="projetos-lista"' : '');
+  html += comFarol.length
+    ? card('No prazo', Math.round(noPrazo/comFarol.length*100)+'%', `${noPrazo} de ${comFarol.length}${atrasados?` · ${atrasados} atrasado${atrasados>1?'s':''}`:''}`, atrasados?'ruim':'bom')
+    : card('No prazo', '—', 'Nenhum projeto com farol calculado');
+  html += desvio===null
+    ? card('Custo previsto', '—', 'Sem custos lançados ainda')
+    : card('Custo previsto', brlCurto(prev), desvio>2 ? `${pctSinal(desvio)} sobre o orçamento` : 'Dentro do orçamento', desvio>10?'ruim':desvio>2?'alerta':'bom');
+  if(admin){
+    const total = pendentes.length+aprovados.length;
+    const destino = pendentes.length ? 'aprovar' : 'abertura';
+    html += card('Aguardando você', total, total ? `${pendentes.length} para aprovar · ${aprovados.length} para abrir` : 'Nada pendente', '', total ? `data-action="goto" data-view="${destino}"` : '', total ? 'destaque' : '');
+  } else {
+    html += card('Entregas em 30 dias', proximasEntregas(lista).length, 'Kickoffs e go-lives');
+  }
+  return `<div class="kpis">${html}</div>`;
+}
+function farolDonut(lista){
   const counts = {vermelho:0, amarelo:0, verde:0, cinza:0};
-  vis.forEach(p=>{ counts[p.farol] = (counts[p.farol]||0)+1; });
-  const total = vis.length || 1;
+  lista.forEach(p=>{ counts[p.farol||'cinza'] = (counts[p.farol||'cinza']||0)+1; });
+  const total = lista.length || 1;
   const colorVar = {vermelho:'var(--color-status-bad)', amarelo:'var(--color-status-warn)', verde:'var(--color-status-ok)', cinza:'var(--color-border-control)'};
   let acc=0; const stops=[];
-  ['vermelho','amarelo','verde','cinza'].forEach(k=>{ if(counts[k]>0){ const start=acc/total*360; acc+=counts[k]; const end=acc/total*360; stops.push(`${colorVar[k]} ${start}deg ${end}deg`); } });
+  FAROIS.forEach(k=>{ if(counts[k]>0){ const start=acc/total*360; acc+=counts[k]; const end=acc/total*360; stops.push(`${colorVar[k]} ${start}deg ${end}deg`); } });
   const fundo = stops.length ? `conic-gradient(${stops.join(', ')})` : 'var(--color-track)';
   return `<div class="donut-wrap">
-    <div class="donut" style="background:${fundo}" role="img" aria-label="${vis.length} projetos no portfólio">
-      <div class="donut-hole"><span class="donut-num">${vis.length}</span><span class="donut-lbl">${vis.length===1?'projeto':'projetos'}</span></div>
+    <div class="donut" style="background:${fundo}" role="img" aria-label="${lista.length} projetos no portfólio">
+      <div class="donut-hole"><span class="donut-num">${lista.length}</span><span class="donut-lbl">${lista.length===1?'projeto':'projetos'}</span></div>
     </div>
-    <ul class="legend">
-      ${['vermelho','amarelo','verde','cinza'].map(k=>`
-        <li><span class="dot ${k}"></span><b>${counts[k]}</b> ${STATUS_LABEL[k]} <span class="muted">${Math.round(counts[k]/total*100)}%</span></li>`).join('')}
+    <ul class="legend legend-filtro">
+      ${FAROIS.map(k=>`<li><button type="button" data-action="dash-farol" data-farol="${k}" aria-pressed="${dashFarol===k}"><span class="dot ${k}"></span><b>${counts[k]}</b> ${STATUS_LABEL[k]} <span class="muted pct">${Math.round(counts[k]/total*100)}%</span></button></li>`).join('')}
     </ul>
-  </div>`;
+  </div>
+  <p class="dash-nota">Clique em um farol para ver só esses projetos nos pontos de atenção.</p>`;
 }
-function custosGeralPanel(){
-  const vis = getVisiblePortfolio();
-  const totals = vis.reduce((acc,p)=>{ acc.tap += p._metricas.tapTotal; acc.atual += p._metricas.atualTotal; acc.real += p._metricas.realTotal; return acc; }, {tap:0, atual:0, real:0});
+function custosGeralPanel(lista){
+  const totals = lista.reduce((acc,p)=>{ const m=p._metricas||{}; acc.tap += m.tapTotal||0; acc.atual += m.atualTotal||0; acc.real += m.realTotal||0; return acc; }, {tap:0, atual:0, real:0});
   const cmax = Math.max(totals.tap, totals.atual, totals.real, 1);
-  const bar = (lbl,v,cls) => `<div class="sr-cmp-row ${cls}"><span>${lbl}</span><div class="sr-track"><div class="sr-fill" style="width:${v/cmax*100}%"></div></div><span class="sr-val">${fmtK(v)}</span></div>`;
-  return `${bar('Orçamento TAP', totals.tap, 'tap')}${bar('Custo Previsto', totals.atual, '')}${bar('Realizado', totals.real, 'real')}`;
+  const bar = (lbl,v,cls) => `<div class="sr-cmp-row ${cls}"><span>${lbl}</span><div class="sr-track"><div class="sr-fill" style="width:${v/cmax*100}%"></div></div><span class="sr-val">${brlCurto(v)}</span></div>`;
+  let leitura = '<div class="dash-leitura nd">Nenhum orçamento TAP lançado ainda. Os totais aparecem quando os projetos tiverem custos na aba Custos.</div>';
+  if(totals.tap>0){
+    const comCusto = lista.filter(p=>p._metricas && p._metricas.estouroPct!==null);
+    const tap = comCusto.reduce((s,p)=>s+p._metricas.tapTotal,0), prev = comCusto.reduce((s,p)=>s+p._metricas.atualTotal,0);
+    const desvio = tap ? (prev/tap-1)*100 : 0;
+    const gasto = Math.round(totals.real/totals.tap*100);
+    leitura = desvio>2
+      ? `<div class="dash-leitura alerta"><span aria-hidden="true">▲</span><div>O custo previsto está <b>${pctSinal(desvio)}</b> acima do orçamento (${brlCurto(prev-tap)}). Já foram gastos <b>${gasto}%</b> do orçamento.</div></div>`
+      : `<div class="dash-leitura ok"><span aria-hidden="true">✓</span><div>O custo previsto está dentro do orçamento. Já foram gastos <b>${gasto}%</b> dele.</div></div>`;
+  }
+  return `${bar('Orçamento TAP', totals.tap, 'tap')}${bar('Custo previsto', totals.atual, '')}${bar('Realizado', totals.real, 'real')}${leitura}`;
+}
+// Por que o projeto está em atenção: a justificativa escrita ou o que o cálculo do farol encontrou.
+function motivoAtencao(p){
+  if(p.justificativa) return p.justificativa;
+  const m = p._metricas || {}, partes = [];
+  if(m.farolPrazo && m.farolPrazo!=='verde' && m.qtdAtividades) partes.push(`Avanço ${Math.abs(m.deltaPrazo)} pontos abaixo do previsto.`);
+  if(m.estouroPct!==null && m.estouroPct>2) partes.push(`Custo previsto ${brlCurto(m.atualTotal-m.tapTotal)} acima do TAP.`);
+  return partes.join(' ');
+}
+function pontosAtencao(lista){
+  const ordem = {vermelho:0, amarelo:1, verde:2, cinza:3};
+  const est = p => (p._metricas && p._metricas.estouroPct!==null) ? p._metricas.estouroPct : null;
+  let at = dashFarol ? lista.filter(p=>(p.farol||'cinza')===dashFarol) : lista.filter(p=>p.farol==='vermelho'||p.farol==='amarelo');
+  at = at.slice().sort((a,b)=>ordem[a.farol||'cinza']-ordem[b.farol||'cinza'] || (est(b)||0)-(est(a)||0));
+  const clsD = p => est(p)===null ? 'muted' : est(p)>10 ? 'ruim' : est(p)>2 ? 'alerta' : '';
+  const txtD = p => est(p)===null ? '—' : pctSinal(est(p));
+  const tag = p => est(p)!==null && est(p)>2 ? '<span class="dash-tag">Custo acima do orçamento</span>' : '';
+  const pill = p => `<span class="farol-pill ${p.farol||'cinza'}"><span class="dot ${p.farol||'cinza'}"></span>${STATUS_LABEL[p.farol||'cinza']}</span>`;
+  const chip = dashFarol ? `<button type="button" class="dash-chip" data-action="dash-farol" data-farol="${dashFarol}" aria-label="Tirar o filtro ${STATUS_LABEL[dashFarol]}">Só “${STATUS_LABEL[dashFarol]}” <span aria-hidden="true">✕</span></button>` : '';
+  const vazio = dashFarol ? `Nenhum projeto com farol “${STATUS_LABEL[dashFarol]}”.` : 'Nenhum projeto em atenção ou atrasado. Os que precisarem de ação aparecem aqui.';
+  const linhas = at.map(p=>`<tr class="clickable" data-action="goto-project" data-id="${p.id}" tabindex="0">
+      <td><div class="dash-nome">${escapeHtml(p.nome)}${tag(p)}</div>${motivoAtencao(p)?`<div class="dash-motivo">${escapeHtml(motivoAtencao(p))}</div>`:''}</td>
+      <td>${escapeHtml(p.responsavel||'—')}</td><td>${escapeHtml(p.faseAtual||'—')}</td>
+      <td class="num">${escapeHtml(p.dataFim||'—')}</td><td class="num ${clsD(p)}">${txtD(p)}</td><td>${pill(p)}</td></tr>`).join('');
+  const cards = at.map(p=>`<div class="dash-card clickable" data-action="goto-project" data-id="${p.id}" tabindex="0" role="link">
+      <div class="dash-card-l1"><div><div class="dash-nome">${escapeHtml(p.nome)}</div>${motivoAtencao(p)?`<div class="dash-motivo">${escapeHtml(motivoAtencao(p))}</div>`:''}</div>${pill(p)}</div>
+      <div class="dash-motivo">${escapeHtml(p.responsavel||'—')} · ${escapeHtml(p.faseAtual||'—')} · fim ${escapeHtml(p.dataFim||'—')} · custo <b class="${clsD(p)}">${txtD(p)}</b></div></div>`).join('');
+  return `<section class="panel">
+    <div class="dash-ph"><h3 class="flush">Pontos de atenção <span class="muted dash-qtd">(${at.length})</span></h3>${chip}</div>
+    ${at.length ? `<table class="list dash-tabela"><thead><tr><th>Projeto</th><th>Responsável</th><th>Fase</th><th class="num">Fim</th><th class="num">Custo × TAP</th><th>Farol</th></tr></thead><tbody>${linhas}</tbody></table><div class="dash-cards">${cards}</div>` : `<div class="empty">${vazio}</div>`}
+  </section>`;
+}
+function fasesPanel(lista){
+  const cont = SR_FASES.map(f=>lista.filter(p=>p.faseAtual===f).length);
+  const sem = lista.length - cont.reduce((a,b)=>a+b,0);
+  const barra = cont.some(Boolean)
+    ? `<div class="dash-fases" role="img" aria-label="${SR_FASES.map((f,i)=>`${f}: ${cont[i]}`).join(', ')}">${cont.map((c,i)=>c?`<div class="f${i}" style="flex:${c}">${c}</div>`:'').join('')}</div>`
+    : '<div class="empty">Nenhum projeto com fase definida.</div>';
+  return `<section class="panel"><h3>Projetos por fase</h3>${barra}
+    <div class="dash-fases-leg">${SR_FASES.map((f,i)=>`<span><i class="f${i}" aria-hidden="true"></i>${f}<b>${cont[i]}</b></span>`).join('')}</div>
+    ${sem?`<p class="dash-nota">${sem===1?'1 projeto ainda sem fase definida.':sem+' projetos ainda sem fase definida.'}</p>`:''}</section>`;
+}
+function proximasEntregas(lista){
+  const hoje = new Date(); hoje.setHours(0,0,0,0);
+  const limite = new Date(hoje); limite.setDate(limite.getDate()+30);
+  const ev = [];
+  lista.forEach(p=>[['kickoff','Kickoff'],['golive','Go-live']].forEach(([k,rot])=>{ const d=parseDateBR(p[k]); if(d && d>=hoje && d<=limite) ev.push({p,d,k,rot,dias:Math.round((d-hoje)/864e5)}); }));
+  return ev.sort((a,b)=>a.d-b.d);
+}
+function entregasPanel(lista){
+  const ev = proximasEntregas(lista);
+  const meses = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+  const quando = d => d===0 ? 'hoje' : d===1 ? 'amanhã' : `em ${d} dias`;
+  return `<section class="panel"><h3>Próximas entregas <span class="muted dash-qtd">· 30 dias</span></h3>
+    ${ev.length ? ev.map(e=>`<div class="dash-entrega clickable" data-action="goto-project" data-id="${e.p.id}" tabindex="0" role="link">
+      <div class="dash-data" aria-hidden="true"><b>${e.d.getDate()}</b><span>${meses[e.d.getMonth()]}</span></div>
+      <div class="dash-entrega-o"><div class="dash-nome">${escapeHtml(e.p.nome)}</div><div class="dash-motivo">${e.d.toLocaleDateString('pt-BR')} · ${escapeHtml(e.p.responsavel||'—')}</div></div>
+      <span class="dash-marco ${e.k}">${e.rot}</span><span class="dash-quando">${quando(e.dias)}</span></div>`).join('')
+    : '<div class="empty">Nenhum kickoff ou go-live nos próximos 30 dias. As datas vêm do cadastro de cada projeto.</div>'}</section>`;
 }
 function viewDashboard(){
-  const atencao = getVisiblePortfolio().filter(p=>p.farol==='vermelho'||p.farol==='amarelo');
+  const empresas = [...new Set(getVisiblePortfolio().map(p=>p.emp||p.empresa).filter(Boolean))].sort();
+  if(dashEmpresa && !empresas.includes(dashEmpresa)) dashEmpresa = '';
+  const lista = dashBase();
+  const hoje = new Date().toLocaleDateString('pt-BR',{day:'numeric', month:'long', year:'numeric'});
+  const filtroEmp = empresas.length>1 ? `<div class="field flush dash-empresa"><label for="dashEmpresa">Empresa</label><select id="dashEmpresa"><option value="">Todas as empresas</option>${empresas.map(e=>`<option ${e===dashEmpresa?'selected':''}>${escapeHtml(e)}</option>`).join('')}</select></div>` : '';
   return `
-    <h1 class="view-title">Dashboard</h1>
-    <div class="view-sub">Como está o portfólio de projetos hoje.</div>
-    <div class="row2">
-      <section class="panel"><h3>Faróis do portfólio</h3>${farolDonut()}</section>
-      <section class="panel"><h3>Custos do portfólio</h3>${custosGeralPanel()}</section>
+    <div class="dash-topo">
+      <div><h1 class="view-title">Dashboard</h1><div class="view-sub flush">Portfólio em ${hoje}${dashEmpresa?` · ${escapeHtml(dashEmpresa)}`:''}. Projetos encerrados ficam de fora.</div></div>
+      ${filtroEmp}
     </div>
-    <section class="panel">
-      <h3>Pontos de atenção</h3>
-      ${atencao.length ? atencao.map(p=>`
-        <div class="doc-row clickable" data-action="goto-project" data-id="${p.id}" tabindex="0" role="link">
-          <div><span class="doc-name">${escapeHtml(p.nome)}</span>${p.justificativa ? `<div class="doc-meta">${escapeHtml(p.justificativa)}</div>` : ''}</div>
-          <span class="farol-pill ${p.farol}"><span class="dot ${p.farol}"></span>${STATUS_LABEL[p.farol]}</span>
-        </div>`).join('') : '<div class="empty">Nenhum projeto em atenção ou atrasado. Os que precisarem de ação aparecem aqui.</div>'}
-    </section>
+    ${dashKpis(lista)}
+    <div class="row2 dash-linha">
+      <section class="panel"><h3>Faróis do portfólio</h3>${farolDonut(lista)}</section>
+      <section class="panel"><h3>Custos do portfólio</h3>${custosGeralPanel(lista)}</section>
+    </div>
+    ${pontosAtencao(lista)}
+    <div class="row2 dash-linha">${fasesPanel(lista)}${entregasPanel(lista)}</div>
   `;
 }
 
@@ -1739,7 +1876,9 @@ export function initPMOApp() {
     else if(action==='limpar-filtros-projetos'){ window.__limparFiltrosProjetos(); }
     else if(action==='goto-project'){ currentView='detalhe'; currentProjectId=el.dataset.id; currentTab='informacao'; resetAumentoView(); render(); }
     else if(action==='toggle-sidebar'){ sidebarCollapsed=!sidebarCollapsed; renderNav(); }
-    else if(action==='toggle-group'){ const g=el.dataset.group; treeOpen[g]=!treeOpen[g]; render(); }
+    else if(action==='toggle-group'){ const g=el.dataset.group; treeOpen[g]=!treeOpen[g]; renderNav(); }
+    else if(action==='toggle-nav-grupo'){ const g=el.dataset.grupo; navGrupos[g]=!navGrupos[g]; renderNav(); }
+    else if(action==='nav-ver-todos'){ navTodos=true; renderNav(); }
     else if(action==='switch-tab'){ currentTab=el.dataset.tab; if(currentTab==='cronograma' && currentProjectId){ await ensureCronogramaDB(currentProjectId); } render(); }
     else if(action==='add-recurso'){ captureFormDraft(); formRecursos.push({nome:'',qtd:1,valorUnit:0}); render(); }
     else if(action==='del-recurso'){ captureFormDraft(); const idx=parseInt(el.dataset.ridx); formRecursos.splice(idx,1); if(!formRecursos.length) formRecursos.push({nome:'',qtd:1,valorUnit:0}); render(); }
@@ -1777,6 +1916,8 @@ export function initPMOApp() {
       }catch(e){ toast('Erro ao abrir projeto: '+(e.message||e)); }
       render();
     }
+    else if(action==='alternar-tema'){ alternarTema(); }
+    else if(action==='dash-farol'){ const k=el.dataset.farol; const doChip=el.classList.contains('dash-chip'); dashFarol = dashFarol===k ? '' : k; render(); const alvo=document.querySelector(doChip?'.legend-filtro button[data-farol="'+k+'"]':'.legend-filtro button[data-farol="'+k+'"]'); if(alvo) alvo.focus(); }
     else if(action==='calcular-projeto'){ const p=portfolio.find(x=>x.id===el.dataset.id); if(!p) return; const m=calcularMetricas(p); p._metricas=m; p.farol=m.farolGeral; try{ await api.entities.Projeto.update(p.id, {farol:m.farolGeral, custoPrevisto:m.tapTotal, custoRealizado:m.realTotal, prazoPrevisto:m.prevPond, prazoRealizado:m.realPond}); }catch(e){} toast('Farol: '+STATUS_LABEL[m.farolGeral]); render(); }
     else if(action==='salvar-dados-projeto'){ const p=portfolio.find(x=>x.id===el.dataset.id); if(!p) return; const codEl=document.getElementById('editCodigo-'+p.id); const newCode=(codEl?codEl.value:'').trim(); if(!newCode){ toast('Informe o Código.'); return; } if(portfolio.some(x=>x.id!==p.id && (x.codigo||'').trim().toLowerCase()===newCode.toLowerCase())){ toast('Código de projeto já existente'); return; } try{ await api.entities.Projeto.update(p.id, {codigo:newCode}); p.codigo=newCode; toast('Código do projeto salvo.'); }catch(e){ toast('Erro: '+(e.message||e)); } render(); }
     else if(action==='exportar-pdf'){ const p=portfolio.find(x=>x.id===el.dataset.id); if(p) await exportarStatusReportPDF(p); }
@@ -2022,6 +2163,29 @@ export function initPMOApp() {
   };
   document.addEventListener('keydown', keyHandler);
 
+  // Busca de projetos no menu: filtra a cada letra.
+  const buscaHandler = (ev) => { if(ev.target && ev.target.id==='navBusca'){ navBusca = ev.target.value; renderNav(); } };
+  document.addEventListener('input', buscaHandler);
+  const dashEmpresaHandler = (ev) => { if(ev.target && ev.target.id==='dashEmpresa'){ dashEmpresa = ev.target.value; render(); const sel=document.getElementById('dashEmpresa'); if(sel) sel.focus(); } };
+  document.addEventListener('change', dashEmpresaHandler);
+  const mqTema = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+  const temaSistemaHandler = () => renderUserBox();
+  if(mqTema) mqTema.addEventListener('change', temaSistemaHandler);
+
+  // Menu recolhido: o nome do item aparece ao lado (fora da área que rola, para não ser cortado).
+  let dica = null;
+  const mostrarDica = (ev) => {
+    const el = ev.target.closest && ev.target.closest('#sidebar.collapsed [data-nome]');
+    if(!el){ if(dica) dica.hidden = true; return; }
+    const r = el.getBoundingClientRect();
+    if(!dica){ dica = document.createElement('div'); dica.className = 'nav-dica'; dica.setAttribute('role','tooltip'); document.querySelector('.pmo-root').appendChild(dica); }
+    dica.textContent = el.dataset.nome; dica.style.left = (r.right + 8) + 'px'; dica.style.top = (r.top + r.height/2) + 'px'; dica.hidden = false;
+  };
+  const esconderDica = () => { if(dica) dica.hidden = true; };
+  document.addEventListener('mouseover', mostrarDica);
+  document.addEventListener('focusin', mostrarDica);
+  document.addEventListener('scroll', esconderDica, true);
+
   (async () => {
     await loadCurrentUser();
     await loadData();
@@ -2031,6 +2195,12 @@ export function initPMOApp() {
     document.removeEventListener('click', clickHandler);
     document.removeEventListener('change', changeHandler);
     document.removeEventListener('keydown', keyHandler);
+    document.removeEventListener('input', buscaHandler);
+    document.removeEventListener('change', dashEmpresaHandler);
+    if(mqTema) mqTema.removeEventListener('change', temaSistemaHandler);
+    document.removeEventListener('mouseover', mostrarDica);
+    document.removeEventListener('focusin', mostrarDica);
+    document.removeEventListener('scroll', esconderDica, true);
     observer.disconnect();
     delete window.__updRecurso;
     delete window.__aplicarFiltrosProjetos;

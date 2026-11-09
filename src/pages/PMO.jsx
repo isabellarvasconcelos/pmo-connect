@@ -48,18 +48,23 @@ export default function PMO() {
       <div id="app">
         <aside id="sidebar">
           <div className="brand" id="brandArea">
-            <img src="/logo-bordo.png" alt="PMO — Escritório de Projetos" className="brand-logo" id="brandLogo" />
-            {/* Só aparece no celular: abre e fecha o menu */}
+            <img src="/logo.svg" alt="PMO Connect" className="brand-logo logo-claro" />
+            <img src="/logo-branco.svg" alt="PMO Connect" className="brand-logo logo-escuro" />
+            {/* Computador: recolhe o menu para só ícones */}
+            <button type="button" className="icone-btn recolher-btn" data-action="toggle-sidebar" aria-label="Recolher menu" title="Recolher menu" aria-expanded="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M11 17l-5-5 5-5M18 17l-5-5 5-5" /></svg>
+            </button>
+            {/* Celular: abre e fecha o menu */}
             <button type="button" className="menu-mobile" data-action="toggle-mobile-menu" aria-expanded="false" aria-controls="menuMobile">
               Menu
             </button>
           </div>
           <div className="menu-corpo" id="menuMobile">
-            <div className="user-box" id="userBox">
-              <div className="avatar">··</div>
-              <div><div className="name">Carregando…</div></div>
-            </div>
             <nav id="navContainer" aria-label="Menu principal"></nav>
+            <div className="user-box" id="userBox">
+              <div className="avatar" aria-hidden="true">··</div>
+              <div className="quem"><div className="name">Carregando…</div></div>
+            </div>
           </div>
         </aside>
         <main id="main" aria-busy="true">
