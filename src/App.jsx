@@ -10,6 +10,7 @@ import ProtectedRoute from '@/components/ProtectedRoute';
 import PMO from '@/pages/PMO';
 import QATestePlano from '@/pages/QATestePlano';
 import Login from '@/pages/Login';
+import Privacidade from '@/pages/Privacidade';
 // Add page imports here
 
 const AuthenticatedApp = () => {
@@ -40,6 +41,7 @@ const AuthenticatedApp = () => {
     <Routes>
       {/* Add your page Route elements here */}
       <Route path="/login" element={<Login />} />
+      <Route path="/privacidade" element={<Privacidade />} />
       {/* Login só com Google: endereços antigos de cadastro e senha levam ao login */}
       <Route path="/register" element={<Navigate to="/login" replace />} />
       <Route path="/forgot-password" element={<Navigate to="/login" replace />} />
