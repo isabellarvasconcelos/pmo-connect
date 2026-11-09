@@ -117,11 +117,11 @@ export default function QATestePlano() {
             </p>
           </div>
           <div className="flex flex-col gap-2 sm:items-end">
-            <Button onClick={handleDownload} disabled={downloading} className="bg-primary hover:bg-primary/90">
+            <Button onClick={handleDownload} disabled={downloading} className="bg-primary hover:bg-primary/90 min-h-11 sm:min-h-0">
               <Download className="w-4 h-4 mr-2" />
               {downloading ? 'Gerando...' : 'Baixar Excel (.xlsx)'}
             </Button>
-            <Button asChild variant="outline" size="sm">
+            <Button asChild variant="outline" size="sm" className="min-h-11 sm:min-h-0">
               <Link to="/"><ArrowLeft className="w-3.5 h-3.5 mr-1.5" />Voltar ao sistema</Link>
             </Button>
           </div>
@@ -149,7 +149,7 @@ export default function QATestePlano() {
         <div className="flex flex-wrap gap-2 mb-5">
           <button
             onClick={() => setFiltro('Todas')}
-            className={`px-3 py-1.5 rounded-full text-xs font-medium border transition ${filtro === 'Todas' ? 'bg-primary text-primary-foreground border-primary' : 'bg-card text-muted-foreground border-border hover:border-input'}`}
+            className={`min-h-11 sm:min-h-0 px-3 py-1.5 rounded-full text-xs font-medium border transition ${filtro === 'Todas' ? 'bg-primary text-primary-foreground border-primary' : 'bg-card text-muted-foreground border-border hover:border-input'}`}
           >
             Todas ({QA_SCENARIOS.length})
           </button>
@@ -157,7 +157,7 @@ export default function QATestePlano() {
             <button
               key={c}
               onClick={() => setFiltro(c)}
-              className={`px-3 py-1.5 rounded-full text-xs font-medium border transition ${filtro === c ? 'bg-primary text-primary-foreground border-primary' : 'bg-card text-muted-foreground border-border hover:border-input'}`}
+              className={`min-h-11 sm:min-h-0 px-3 py-1.5 rounded-full text-xs font-medium border transition ${filtro === c ? 'bg-primary text-primary-foreground border-primary' : 'bg-card text-muted-foreground border-border hover:border-input'}`}
             >
               {c} ({catCounts[c] || 0})
             </button>

@@ -171,7 +171,7 @@ function renderPendingApproval(){
           Solicitar acesso ao sistema
         </button>` : `
         <div style="background:var(--bg-soft);border-radius:6px;padding:14px;font-size:12.5px;color:var(--ink-soft);">
-          Solicitação enviada — aguardando aprovação do administrador.
+          Solicitação enviada. Agora ela aguarda a aprovação do administrador.
         </div>`}
         <div class="mt-5">
           <button class="btn btn-ghost btn-sm" data-action="logout">Sair</button>
@@ -200,7 +200,7 @@ function renderUserBox(){
   const el = document.getElementById('userBox');
   if(!el) return;
   if(!currentUser){
-    el.innerHTML = `<div class="avatar">··</div><div><div class="name">Carregando...</div><div class="role">—</div></div>`;
+    el.innerHTML = `<div class="avatar">··</div><div><div class="name">Carregando…</div></div>`;
     return;
   }
   const initials = (currentUser.name||'?').split(/\s+/).map(w=>w[0]).slice(0,2).join('').toUpperCase();
@@ -313,7 +313,7 @@ function fmtK(v){
 function curvaCombinada(serie){
   const temPrazo = serie.some(p=>typeof p.pp==='number'||typeof p.pr==='number');
   const temCusto = serie.some(p=>(typeof p.cp==='number'&&p.cp>0)||(typeof p.cr==='number'&&p.cr>0));
-  if(!serie.length||(!temPrazo&&!temCusto)) return '<p class="sr-note">Sem medições — preencher a Curva S do projeto.</p>';
+  if(!serie.length||(!temPrazo&&!temCusto)) return '<p class="sr-note">Ainda não há medições. Preencha a curva S do projeto para ver o gráfico.</p>';
   const W=640,H=260,padL=44,padR=64,padB=36,padT=22;
   const maxP=Math.max(...serie.flatMap(p=>[p.pp,p.pr]).filter(v=>typeof v==='number'),100);
   const maxC=Math.max(...serie.flatMap(p=>[p.cp,p.cr]).filter(v=>typeof v==='number'),1);
@@ -589,7 +589,13 @@ function initGanttChart(p){
   const tasks = buildGanttTasksFromCronograma(acts);
   if(!tasks) return;
   if(typeof window.Gantt==='undefined'){ console.error('Frappe Gantt não carregou.'); return; }
-  try{ el.innerHTML = ''; new window.Gantt(el, tasks, {view_mode:'Week',view_mode_select:true,language:'pt',readonly_progress:true,readonly_dates:true,popup_on:'hover',bar_height:22,padding:16,today_button:true}); }catch(e){ console.error('Erro Gantt:', e); }
+  try{ el.innerHTML = ''; new window.Gantt(el, tasks, {view_mode:'Week',view_mode_select:true,language:'pt',readonly_progress:true,readonly_dates:true,popup_on:'hover',bar_height:22,padding:16,today_button:true});
+    // A biblioteca deixa os controles em inglês: traduz só o texto visível.
+    const raiz = el.closest('.gantt-container') || el.parentElement || el;
+    const NOMES = {'Mode':'Escala','Hour':'Hora','Quarter Day':'¼ de dia','Half Day':'½ dia','Day':'Dia','Week':'Semana','Month':'Mês','Year':'Ano','Today':'Hoje'};
+    raiz.querySelectorAll('button, option').forEach(n=>{ const t=n.textContent.trim(); if(NOMES[t]) n.textContent=NOMES[t]; });
+    raiz.querySelectorAll('select').forEach(sel=>{ if(!sel.getAttribute('aria-label')) sel.setAttribute('aria-label','Escala do gráfico'); });
+  }catch(e){ console.error('Erro Gantt:', e); }
 }
 
 /* ===================== NAV / SIDEBAR ===================== */
@@ -756,7 +762,7 @@ function viewProjetosLista(){
     </div>`;
   const pagControls = filtered.length > pageSize ? `
     <div class="spread mt-3">
-      <span class="t-label muted">Página ${projetosPage+1} de ${totalPages} · ${filtered.length} projeto(s)</span>
+      <span class="t-label muted">Página ${projetosPage+1} de ${totalPages}, ${filtered.length===1?'1 projeto':filtered.length+' projetos'}</span>
       <div class="hstack">
         <button class="btn btn-ghost btn-sm is-disabled" data-action="projetos-page-prev" ${projetosPage===0?'disabled':''}>← anterior</button>
         <button class="btn btn-ghost btn-sm" data-action="projetos-page-next" ${projetosPage>=totalPages-1?'disabled class="is-disabled"':''}>Próxima →</button>
@@ -1127,7 +1133,7 @@ function viewUsuarios(){
   }).join('') : '<tr><td colspan="4" class="muted">Nenhum usuário carregado.</td></tr>';
   const pagControls = usersList.length > pageSize ? `
     <div class="spread mt-3">
-      <span class="t-label muted">Página ${userPage+1} de ${totalPages} · ${usersList.length} usuário(s)</span>
+      <span class="t-label muted">Página ${userPage+1} de ${totalPages}, ${usersList.length===1?'1 usuário':usersList.length+' usuários'}</span>
       <div class="hstack">
         <button class="btn btn-ghost btn-sm is-disabled" data-action="user-page-prev" ${userPage===0?'disabled':''}>← anterior</button>
         <button class="btn btn-ghost btn-sm" data-action="user-page-next" ${userPage>=totalPages-1?'disabled class="is-disabled"':''}>Próxima →</button>
@@ -1205,7 +1211,7 @@ function viewDetalhe(){
       <div class="meta-grid">
         <div class="meta-box"><div class="lbl">Responsável</div><div class="val">${p.responsavel}</div></div>
         <div class="meta-box"><div class="lbl">Farol</div><div class="val"><span class="farol-pill ${p.farol}"><span class="dot ${p.farol}"></span>${STATUS_LABEL[p.farol]}</span></div></div>
-        <div class="meta-box"><div class="lbl">Status</div><div class="val">${isAdmin() ? `<select data-action="alterar-status" data-id="${p.id}" class="in-full"><option value="Backlog" ${p.status==='Backlog'?'selected':''}>Backlog</option><option value="Em andamento" ${p.status==='Em andamento'?'selected':''}>Em andamento</option><option value="Concluído" ${p.status==='Concluído'?'selected':''}>Concluído</option><option value="Cancelado" ${p.status==='Cancelado'?'selected':''}>Cancelado</option></select>` : escapeHtml(p.status||'Backlog')}</div></div>
+        <div class="meta-box"><div class="lbl">Status</div><div class="val">${isAdmin() ? `<select data-action="alterar-status" aria-label="Status do projeto" data-id="${p.id}" class="in-full"><option value="Backlog" ${p.status==='Backlog'?'selected':''}>Backlog</option><option value="Em andamento" ${p.status==='Em andamento'?'selected':''}>Em andamento</option><option value="Concluído" ${p.status==='Concluído'?'selected':''}>Concluído</option><option value="Cancelado" ${p.status==='Cancelado'?'selected':''}>Cancelado</option></select>` : escapeHtml(p.status||'Backlog')}</div></div>
         <div class="meta-box"><div class="lbl">Data Início</div><div class="val">${p.dataInicio}</div></div>
         <div class="meta-box"><div class="lbl">Data Fim</div><div class="val">${p.dataFim}</div></div>
         <div class="meta-box"><div class="lbl">Equipe</div><div class="val">${p.equipe_id ? (equipes.find(e=>e.id===p.equipe_id)||{}).nome || '—' : '—'}</div></div>
@@ -1301,9 +1307,9 @@ function viewDetalhe(){
             <b>Fora de Escopo:</b> ${p.foraEscopo||'—'}<br>
             <b>Critérios de Aceitação:</b> ${p.criterios||'—'}<br>
             <b>Áreas Impactadas:</b> ${(p.areasImpactadas||[]).join(', ')||'—'}<br>
-            <b>Solicitante:</b> ${p.solicitanteNome||p.responsavel||'—'} · ${p.solicitanteEmail||'—'}<br>
+            <b>Solicitante:</b> ${p.solicitanteNome||p.responsavel||'—'}${p.solicitanteEmail?' ('+p.solicitanteEmail+')':''}<br>
             ${p.aprovadorSolicitacao ? `<b>Aprovado por:</b> ${p.aprovadorSolicitacao} em ${p.dataAprovacaoSolicitacao||'—'}<br>` : ''}
-            ${p.pmoAprovador ? `<b>Abertura PMO:</b> ${p.pmoAprovador} em ${p.dataAberturaPMO||'—'} · Criticidade: ${p.criticidadeLabel||'—'}<br>` : ''}
+            ${p.pmoAprovador ? `<b>Abertura PMO:</b> ${p.pmoAprovador} em ${p.dataAberturaPMO||'—'}<br><b>Criticidade:</b> ${p.criticidadeLabel||'—'}<br>` : ''}
           </div>
           ${(p.recursos||[]).length ? `<table class="list" style="margin-top:10px;max-width:560px;"><tr><th>Item</th><th class="num">Qtd</th><th class="num">Unitário</th><th class="num">Total</th></tr>${(p.recursos||[]).map(r=>`<tr><td>${r.nome}</td><td class="num">${r.qtd||1}</td><td class="num">${fmtBRL(parseFloat(r.valorUnit||r.valor||0))}</td><td class="num">${fmtBRL(parseFloat(r.qtd||1)*parseFloat(r.valorUnit||r.valor||0))}</td></tr>`).join('')}<tr><td colspan="3" class="strong">Total</td><td class="num strong">${fmtBRL(getCustoTotal(p))}</td></tr></table>` : ''}
         </div>` : '';
@@ -1318,7 +1324,7 @@ function viewDetalhe(){
       } else {
         const docsList = docs.length ? docs.map(doc=>`
           <div class="doc-row">
-            <div><span class="doc-name">${doc.templateNome}</span><br><span class="doc-meta">${doc.templateCodigo} · ${doc.dataCriacao}${doc.criadoPor?' por '+doc.criadoPor:''}</span></div>
+            <div><span class="doc-name">${doc.templateNome}</span><br><span class="doc-meta">${doc.templateCodigo}, criado em ${doc.dataCriacao}${doc.criadoPor?' por '+doc.criadoPor:''}</span></div>
             <div class="hstack">
               <button class="btn btn-ghost btn-sm" data-action="ver-doc" data-doc="${doc.id}">Ver</button>
               ${isAdmin()?`<button class="btn-del" aria-label="Remover" data-action="del-doc" data-id="${p.id}" data-doc="${doc.id}">✕</button>`:''}
@@ -1328,7 +1334,7 @@ function viewDetalhe(){
         // Anexos de documentos
         const anexosList = dAnexos.length ? dAnexos.map(a=>`
           <div class="doc-row">
-            <div><span class="doc-name">${a.nome}</span><br><span class="doc-meta">${fmtBytes(a.tamanho)} · ${a.data}</span></div>
+            <div><span class="doc-name">${a.nome}</span><br><span class="doc-meta">${fmtBytes(a.tamanho)}, anexado em ${a.data}</span></div>
             ${isAdmin()?`<button class="btn-del" aria-label="Remover" data-action="del-doc-anexo" data-id="${p.id}" data-aid="${a.id}">✕</button>`:''}
           </div>`).join('') : '<div class="empty left">Nenhum arquivo anexado.</div>';
 
@@ -1398,14 +1404,12 @@ function viewDetalhe(){
             ${oiRows}
           </table>
         </div>
-        <div class="panel mt-4"><h3>Totais</h3>
-          <table class="list" style="max-width:480px;">
-            <tr><th>Orçamento TAP</th><td class="num strong">${fmtBRL(tapSum)}</td></tr>
-            <tr><th>Custo Previsto</th><td class="num strong">${fmtBRL(atualSum)}</td></tr>
-            <tr><th>Realizado</th><td class="num strong">${fmtBRL(realSum)}</td></tr>
-            <tr><th>Aderência Total</th><td class="num strong">${atualSum ? Math.round(realSum/atualSum*100)+'%' : '—'}</td></tr>
-          </table>
-        </div>
+        <dl class="totais" aria-label="Totais de custo">
+          <div><dt>Orçamento TAP</dt><dd>${fmtBRL(tapSum)}</dd></div>
+          <div><dt>Custo previsto</dt><dd>${fmtBRL(atualSum)}</dd></div>
+          <div><dt>Realizado</dt><dd>${fmtBRL(realSum)}</dd></div>
+          <div><dt>Aderência total</dt><dd>${atualSum ? Math.round(realSum/atualSum*100)+'%' : '—'}</dd></div>
+        </dl>
         <div class="sr-head mt-5"><h3 class="flush">Condições de pagamento</h3><button class="btn btn-ghost btn-sm" data-action="add-cond" data-id="${p.id}">+ Nova condição</button></div>
         <div class="sr-sub">Fornecedor, % do custo previsto, valor calculado e data prevista de pagamento.</div>
         <div class="scroll-x">
@@ -1452,7 +1456,7 @@ function viewDetalhe(){
       ${anexo ? `<div class="gantt-fallback-note spread"><span><b>${anexo.nome}</b> (${fmtBytes(anexo.tamanho)}) — ${anexo.importado ? `importado em ${anexo.data} (${anexo.qtdAtividades} atividades)` : `anexado em ${anexo.data}`}.</span><button class="btn-del" aria-label="Remover" data-action="remover-anexo" data-id="${p.id}">✕</button></div>` : ''}
       <div class="scroll-x">
         <table class="list cron-table">
-          <tr><th>#</th><th>Farol</th><th>% Concluída</th><th>% Trab. Plan.</th><th>% Trab. Conc.</th><th>Nome da Tarefa</th><th>Início</th><th>Término</th><th>Duração</th><th>Recursos</th><th>Pred.</th><th>Início LB</th><th>Término LB</th><th></th></tr>
+          <tr><th>#</th><th>Farol</th><th>% Concluída</th><th>% Trab. Plan.</th><th>% Trab. Conc.</th><th class="col-tarefa">Tarefa</th><th>Início</th><th>Término</th><th>Duração</th><th>Recursos</th><th>Pred.</th><th>Início LB</th><th>Término LB</th><th></th></tr>
           ${rows}
         </table>
       </div>
@@ -1465,7 +1469,7 @@ function viewDetalhe(){
       const farolCor = f => f==='vermelho'?'var(--vermelho)':f==='amarelo'?'var(--amarelo)':f==='verde'?'var(--verde)':'var(--cinza)';
       tabContent = `
         <div class="sr-head"><h3 class="flush">Cálculo de farol, prazo e custo</h3><button class="btn btn-primary btn-sm" data-action="calcular-projeto" data-id="${p.id}">Calcular</button></div>
-        <div class="sr-note mb-4">Recalcula o farol a partir do cronograma e custos — propaga para todo o sistema.</div>
+        <div class="sr-note mb-4">Recalcula o farol a partir do cronograma e dos custos. O resultado vale para todo o sistema.</div>
         <h3 class="section-title">Prazo</h3>
         <div class="compare">
           <div class="c-label"><span>% Prevista x % Concluído (ponderada por duração)</span><b>${m.prevPond}% prev / ${m.realPond}% real</b></div>
@@ -1479,7 +1483,7 @@ function viewDetalhe(){
         <div class="sr-cmp-row real"><span>Realizado</span><div class="sr-track"><div class="sr-fill" style="width:${m.tapTotal?Math.min(150,m.realTotal/m.tapTotal*100):0}%"></div></div><span class="sr-val">${brl(m.realTotal||null)}</span></div>
         <div class="sr-note">Estouro: <b style="color:${farolCor(m.farolCusto)};">${m.estouroPct===null?'—':(m.estouroPct>=0?'+':'')+Math.round(m.estouroPct)+'%'}</b> → Farol Custo: <b style="color:${farolCor(m.farolCusto)};">${STATUS_LABEL[m.farolCusto]}</b></div>
         <h3 class="section-title">Farol geral</h3>
-        <div class="sr-cmp-row" style="grid-template-columns:1fr auto;"><span>O mais crítico entre Prazo e Custo</span><span class="farol-pill ${m.farolGeral}"><span class="dot ${m.farolGeral}"></span>${STATUS_LABEL[m.farolGeral]}</span></div>
+        <div class="sr-cmp-row duas-colunas"><span>O mais crítico entre Prazo e Custo</span><span class="farol-pill ${m.farolGeral}"><span class="dot ${m.farolGeral}"></span>${STATUS_LABEL[m.farolGeral]}</span></div>
       `;
     }
   } else if(currentTab==='riscos'){
@@ -1510,7 +1514,7 @@ function viewDetalhe(){
     }).join('');
     tabContent = `
       <div class="sr-head"><h3 class="flush">Registro de riscos</h3><button class="btn btn-ghost btn-sm" data-action="add-risco" data-id="${p.id}">+ Novo risco</button></div>
-      <div class="sr-sub">Grau = Nível × Probabilidade. Até 4 = Não Significativo · 5–12 = Importante · 15+ = Significativo.</div>
+      <div class="sr-sub">O grau é nível × probabilidade: até 4 é não significativo, de 5 a 12 é importante e a partir de 15 é significativo.</div>
       ${lista.length ? `<div class="scroll-x"><table class="list cron-table">
         <tr><th>ID</th><th>Descrição</th><th>Tipo</th><th>Consequência</th><th>Nível</th><th>Prob.</th><th>Grau</th><th>Classif.</th><th>Medida</th><th>Plano</th><th>Custo (R$)</th><th>Status</th><th>Obs.</th><th></th></tr>
         ${rows}</table></div>
@@ -1524,7 +1528,7 @@ function viewDetalhe(){
     `;
   } else if(currentTab==='statusreport'){
     const cur = SR_FASES.indexOf(p.faseAtual);
-    const steps = SR_FASES.map((f,i)=>{ const cls = i<cur ? 'done' : (i===cur ? 'current' : ''); return `<div class="sr-tl-step ${cls}"><div class="sr-tl-dot">${i<cur?'✓':(i+1)}</div><div class="sr-tl-name">${f}</div>${i===cur?'<div class="sr-aqui">Estamos aqui</div>':''}</div>`; }).join('');
+    const steps = SR_FASES.map((f,i)=>{ const cls = i<cur ? 'done' : (i===cur ? 'current' : ''); return `<div class="sr-tl-step ${cls}"><div class="sr-tl-dot">${i<cur?'✓':(i+1)}</div><div class="sr-tl-name">${f}</div>${i===cur?'<div class="sr-aqui">Fase atual</div>':''}</div>`; }).join('');
     const m = p._metricas || calcularMetricas(p);
     const c = {tap:m.tapTotal||null, atual:m.atualTotal||null, real:m.realTotal||null};
     const nums = [c.tap,c.atual,c.real].filter(v=>typeof v==='number');
@@ -1539,7 +1543,7 @@ function viewDetalhe(){
       <div class="sr-head"><h3 class="flush">Status report: ${p.nome} (${p.codigo})</h3><button class="btn btn-primary btn-sm" data-action="exportar-pdf" data-id="${p.id}">Exportar PDF</button></div>
       <div id="statusReportContent-${p.id}">
         <div class="sr-head"><h3 class="flush">Linha do tempo</h3><span class="emp-badge">${p.emp}</span></div>
-        <div class="sr-sub">Kick Off: <b class="accent">${p.kickoff}</b> &nbsp;·&nbsp; Go Live: <b class="accent">${p.golive}</b></div>
+        <div class="sr-sub">Kick-off em <b class="accent">${p.kickoff}</b> e go-live em <b class="accent">${p.golive}</b>.</div>
         <div class="sr-tl">${steps}</div>
         <h3 class="section-title">Curva S</h3>
         ${curvaCombinada(p.curva||[])}
@@ -1600,6 +1604,7 @@ function render(){
   renderUserBox();
   const main = document.getElementById('main');
   if(!main) return;
+  main.removeAttribute('aria-busy');
 
   // Usuário comum sem acesso aprovado: mostra tela de pendência
   if(currentUser && !isAdmin() && isPendingApproval()){
@@ -1700,6 +1705,17 @@ export function initPMOApp() {
     if(!el) return;
     const action = el.dataset.action;
 
+    // Menu no celular: o botão abre e fecha; escolher um destino fecha o menu.
+    const sidebarEl = document.getElementById('sidebar');
+    const botaoMenu = document.querySelector('.menu-mobile');
+    const fecharMenu = () => { if(sidebarEl) sidebarEl.classList.remove('menu-aberto'); if(botaoMenu) botaoMenu.setAttribute('aria-expanded','false'); };
+    if(action==='toggle-mobile-menu'){
+      const aberto = sidebarEl.classList.toggle('menu-aberto');
+      botaoMenu.setAttribute('aria-expanded', String(aberto));
+      return;
+    }
+    if(action==='goto' || action==='goto-project' || action==='logout') fecharMenu();
+
     if(action && action.startsWith('aumento-')){ await handleAumentoClick(action, el, {isAdmin:isAdmin(), currentUser, siteConfig, currentProjectId, toast}); render(); return; }
 
     if(action==='goto'){ currentView=el.dataset.view; if(currentView==='usuarios'&&isAdmin()){ userPage=0; await loadUsers(); await reloadSolicitacoes(); } if(currentView==='equipes'&&isAdmin()){ await reloadEquipes(); } render(); }
@@ -1724,7 +1740,7 @@ export function initPMOApp() {
         await api.entities.SolicitacaoProjeto.update(r.id, {status:'aprovado', aprovador:nomeAprovador, dataAprovacao:new Date().toLocaleDateString('pt-BR')});
         aprovados.push({...r, status:'aprovado', aprovador:nomeAprovador, dataAprovacao:new Date().toLocaleDateString('pt-BR')});
         pendentes=pendentes.filter(x=>x.id!==el.dataset.id);
-        toast('Solicitação aprovada — aguardando Abertura pelo PMO.');
+        toast('Solicitação aprovada. Agora ela aguarda a abertura pelo PMO.');
       }catch(e){ toast('Erro: '+(e.message||e)); }
       render();
     }
@@ -1952,9 +1968,32 @@ export function initPMOApp() {
     el.tabIndex = 0;
     if(!el.hasAttribute('role')) el.setAttribute('role', 'button');
   });
+  // Leitores de tela: liga cada <label> ao seu campo; em tabelas, o campo recebe o nome da coluna.
+  let campoSeq = 0;
+  const CAMPOS = 'input:not([type=hidden]),select,textarea';
+  const rotularCampos = (raiz) => {
+    raiz.querySelectorAll('label:not([for])').forEach(label => {
+      if(label.querySelector(CAMPOS)) return;
+      let alvo = label.nextElementSibling;
+      while(alvo && !alvo.matches(CAMPOS) && !alvo.querySelector(CAMPOS) && alvo.tagName!=='LABEL') alvo = alvo.nextElementSibling;
+      if(alvo && !alvo.matches(CAMPOS)) alvo = alvo.querySelector(CAMPOS);
+      if(!alvo || (alvo.labels && alvo.labels.length)) return;
+      if(!alvo.id) alvo.id = 'campo-' + (++campoSeq);
+      label.htmlFor = alvo.id;
+    });
+    raiz.querySelectorAll(CAMPOS).forEach(campo => {
+      if((campo.labels && campo.labels.length) || campo.hasAttribute('aria-label') || campo.closest('label')) return;
+      const celula = campo.closest('td');
+      const tabela = celula && celula.closest('table');
+      const cabecalho = tabela && tabela.rows[0] && tabela.rows[0].cells[celula.cellIndex];
+      const nome = (cabecalho && cabecalho.textContent.trim()) || campo.getAttribute('placeholder') || campo.getAttribute('title');
+      if(nome) campo.setAttribute('aria-label', nome);
+    });
+  };
   const pmoRoot = document.querySelector('.pmo-root');
-  const observer = new MutationObserver(() => pmoRoot && tornarFocaveis(pmoRoot));
-  if(pmoRoot){ tornarFocaveis(pmoRoot); observer.observe(pmoRoot, {childList:true, subtree:true}); }
+  const acessibilidade = () => { if(pmoRoot){ tornarFocaveis(pmoRoot); rotularCampos(pmoRoot); } };
+  const observer = new MutationObserver(acessibilidade);
+  if(pmoRoot){ acessibilidade(); observer.observe(pmoRoot, {childList:true, subtree:true}); }
   const keyHandler = (ev) => {
     if(ev.key!=='Enter' && ev.key!==' ') return;
     const el = ev.target.closest && ev.target.closest('[data-action]');

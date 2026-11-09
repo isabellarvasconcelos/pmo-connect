@@ -49,14 +49,27 @@ export default function PMO() {
         <aside id="sidebar">
           <div className="brand" id="brandArea">
             <img src="/logo-bordo.png" alt="PMO — Escritório de Projetos" className="brand-logo" id="brandLogo" />
+            {/* Só aparece no celular: abre e fecha o menu */}
+            <button type="button" className="menu-mobile" data-action="toggle-mobile-menu" aria-expanded="false" aria-controls="menuMobile">
+              Menu
+            </button>
           </div>
-          <div className="user-box" id="userBox">
-            <div className="avatar">··</div>
-            <div><div className="name">Carregando...</div><div className="role">—</div></div>
+          <div className="menu-corpo" id="menuMobile">
+            <div className="user-box" id="userBox">
+              <div className="avatar">··</div>
+              <div><div className="name">Carregando…</div></div>
+            </div>
+            <nav id="navContainer" aria-label="Menu principal"></nav>
           </div>
-          <nav id="navContainer"></nav>
         </aside>
-        <main id="main"></main>
+        <main id="main" aria-busy="true">
+          <div className="skeleton" aria-label="Carregando o portfólio">
+            <div className="sk sk-titulo" />
+            <div className="sk sk-linha" />
+            <div className="sk-grade"><div className="sk sk-painel" /><div className="sk sk-painel" /></div>
+            <div className="sk sk-painel" />
+          </div>
+        </main>
       </div>
       <div className="toast" id="toast"></div>
     </div>
