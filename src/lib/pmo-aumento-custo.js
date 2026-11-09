@@ -116,7 +116,7 @@ function renderList(p){
       <td><button class="btn btn-ghost btn-sm" data-action="aumento-ver" data-sid="${s.id}">Ver</button></td>
     </tr>`).join('') : '<tr><td colspan="7" class="muted">Nenhuma solicitação de aumento de custo.</td></tr>';
   return `
-    <div class="sr-head"><h3 class="flush">Aumento de custo</h3><button class="btn btn-primary btn-sm" data-action="aumento-novo">+ Nova Solicitação</button></div>
+    <div class="sr-head"><h3 class="flush">Aumento de custo</h3><button class="btn btn-primary btn-sm" data-action="aumento-novo">+ Nova solicitação</button></div>
     <div class="sr-sub">Solicitações de aumento de custo do projeto — fluxo de 5 fases de aprovação.</div>
     <table class="list"><tr><th>Nº</th><th>Solicitante</th><th>Data</th><th>Valor Adicional</th><th>Fase Atual</th><th>Status</th><th></th></tr>${rows}</table>
   `;
@@ -179,7 +179,7 @@ function renderDetail(s, p, ctx){
       ${ftxt('Área Solicitante', txtInput('ac_area', data.area_solicitante))}
       <div class="field"><label>Solicitante</label><div class="readonly-val">${escapeHtml(solicitante || '—')}</div></div>
     </div>
-    <div class="field"><label>Data da Solicitação</label><div class="readonly-val">${escapeHtml(data_solicitacao || '—')}</div></div>
+    <div class="field"><label>Data da solicitação</label><div class="readonly-val">${escapeHtml(data_solicitacao || '—')}</div></div>
 
     ${h3('Diagnóstico')}
     ${ftxt('Contemplado no TAP?', selInput('ac_contTap', SIM_NAO, data.contemplado_no_tap, 'Selecione'))}
@@ -199,14 +199,14 @@ function renderDetail(s, p, ctx){
       ${ftxt('Valor Original Aprovado (R$)', numInput('ac_vOrig', data.valor_original_aprovado))}
       ${ftxt('Valor Adicional Solicitado (R$)', numInput('ac_vAdic', data.valor_adicional_solicitado))}
     </div>
-    <div class="field"><label>Novo Valor Total (R$)</label><div style="font-size:16px;font-weight:700;color:var(--bordo);"><span id="ac_vTotal">${fmtBRL((data.valor_original_aprovado || 0) + (data.valor_adicional_solicitado || 0))}</span></div></div>
+    <div class="field"><label>Novo valor total (R$)</label><div style="font-size:16px;font-weight:700;color:var(--bordo);"><span id="ac_vTotal">${fmtBRL((data.valor_original_aprovado || 0) + (data.valor_adicional_solicitado || 0))}</span></div></div>
   `;
 
   const enviarLabel = (s && s.status === 'Devolvida para ajuste') ? 'Reenviar Solicitação' : 'Enviar Solicitação';
   const buttons = e ? `
     <div style="display:flex;gap:8px;margin-top:14px;">
       <button class="btn btn-primary btn-sm" data-action="aumento-enviar" data-sid="${isNew ? '' : s.id}">${enviarLabel}</button>
-      <button class="btn btn-ghost btn-sm" data-action="aumento-salvar-rascunho" data-sid="${isNew ? '' : s.id}">Salvar Rascunho</button>
+      <button class="btn btn-ghost btn-sm" data-action="aumento-salvar-rascunho" data-sid="${isNew ? '' : s.id}">Salvar rascunho</button>
     </div>` : '';
 
   // Área de ação da fase atual (fases 2-5, não final)

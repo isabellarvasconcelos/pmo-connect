@@ -168,10 +168,10 @@ function renderPendingApproval(){
         </p>
         ${!jasolicitou ? `
         <button class="btn btn-primary" data-action="solicitar-acesso-auto" style="width:100%;padding:12px;">
-          Solicitar Acesso ao Sistema
+          Solicitar acesso ao sistema
         </button>` : `
         <div style="background:var(--bg-soft);border-radius:6px;padding:14px;font-size:12.5px;color:var(--ink-soft);">
-          ✅ Solicitação enviada — aguardando aprovação do administrador.
+          Solicitação enviada — aguardando aprovação do administrador.
         </div>`}
         <div class="mt-5">
           <button class="btn btn-ghost btn-sm" data-action="logout">Sair</button>
@@ -762,20 +762,20 @@ function viewProjetosLista(){
       <div class="field flush"><label>Fim (até)</label><input type="date" id="filtroFimAte" value="${escapeHtml(f.fimAte||'')}"></div>
     </div>
     <div style="display:flex;gap:8px;margin-top:12px;">
-      <button class="btn btn-primary btn-sm" data-action="aplicar-filtros-projetos">Aplicar Filtros</button>
-      <button class="btn btn-ghost btn-sm" data-action="limpar-filtros-projetos">Limpar Filtros</button>
+      <button class="btn btn-primary btn-sm" data-action="aplicar-filtros-projetos">Aplicar filtros</button>
+      <button class="btn btn-ghost btn-sm" data-action="limpar-filtros-projetos">Limpar filtros</button>
     </div>`;
   const pagControls = filtered.length > pageSize ? `
     <div class="spread mt-3">
       <span class="t-label muted">Página ${projetosPage+1} de ${totalPages} · ${filtered.length} projeto(s)</span>
       <div class="hstack">
-        <button class="btn btn-ghost btn-sm is-disabled" data-action="projetos-page-prev" ${projetosPage===0?'disabled':''}>← Anterior</button>
+        <button class="btn btn-ghost btn-sm is-disabled" data-action="projetos-page-prev" ${projetosPage===0?'disabled':''}>← anterior</button>
         <button class="btn btn-ghost btn-sm" data-action="projetos-page-next" ${projetosPage>=totalPages-1?'disabled class="is-disabled"':''}>Próxima →</button>
       </div>
     </div>` : `<div class="mt-3 t-label muted">${filtered.length} projeto(s)</div>`;
   return `
-    <div class="view-title">Lista de Projetos</div>
-    <div class="view-sub">Compilado de todos os projetos e seus códigos — somente administradores</div>
+    <div class="view-title">Lista de projetos</div>
+    <div class="view-sub">Todos os projetos do portfólio, com seus códigos. Visível só para administradores.</div>
     <div class="panel">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
         <h3 class="flush">Projetos (${filtered.length})</h3>
@@ -816,44 +816,44 @@ function viewSolicitar(){
   const total = formRecursos.reduce((s,r)=>s+parseFloat(r.qtd||1)*parseFloat(r.valorUnit||0),0);
   return `
     <div class="view-title">Solicitar criação de projeto</div>
-    <div class="view-sub">Termo de Abertura simplificado — sua solicitação seguirá para aprovação do PMO</div>
+    <div class="view-sub">Preencha o termo de abertura simplificado. Depois de enviada, a solicitação vai para aprovação do PMO.</div>
     <div class="panel">
       <form id="formSolicitar">
-        <div class="field"><label>Nome do Projeto <span class="req">*</span></label><input type="text" name="nome" value="${d.nome||''}" required></div>
+        <div class="field"><label>Nome do projeto <span class="req">*</span></label><input type="text" name="nome" value="${d.nome||''}" required></div>
         <div class="row2">
           <div class="field"><label>Empresa <span class="req">*</span></label><select name="empresa" required><option value="">Selecione</option><option ${d.empresa==='Empresa A'?'selected':''}>Empresa A</option><option ${d.empresa==='Empresa B'?'selected':''}>Empresa B</option></select></div>
-          <div class="field"><label>Tipo de Projeto <span class="req">*</span></label><select name="tipoProjeto" required><option value="">Selecione</option><option value="NEGOCIO" ${d.tipoProjeto==='NEGOCIO'?'selected':''}>Negócio</option><option value="TI" ${d.tipoProjeto==='TI'?'selected':''}>TI</option></select></div>
+          <div class="field"><label>Tipo de projeto <span class="req">*</span></label><select name="tipoProjeto" required><option value="">Selecione</option><option value="NEGOCIO" ${d.tipoProjeto==='NEGOCIO'?'selected':''}>Negócio</option><option value="TI" ${d.tipoProjeto==='TI'?'selected':''}>TI</option></select></div>
         </div>
         <div class="row2">
-          <div class="field"><label>Nome do Solicitante <span class="req">*</span></label><input type="text" name="solicitanteNome" value="${d.solicitanteNome||''}" required></div>
-          <div class="field"><label>E-mail do Solicitante <span class="req">*</span></label><input type="email" name="solicitanteEmail" value="${d.solicitanteEmail||''}" required></div>
+          <div class="field"><label>Nome do solicitante <span class="req">*</span></label><input type="text" name="solicitanteNome" value="${d.solicitanteNome||''}" required></div>
+          <div class="field"><label>E-mail do solicitante <span class="req">*</span></label><input type="email" name="solicitanteEmail" value="${d.solicitanteEmail||''}" required></div>
         </div>
-        <div class="field"><label>Área Solicitante <span class="req">*</span></label><input type="text" name="areaSolicitante" value="${d.areaSolicitante||''}" required></div>
-        <div class="field"><label>Objetivo do Projeto <span class="req">*</span></label><textarea name="objetivo" required>${d.objetivo||''}</textarea></div>
+        <div class="field"><label>Área solicitante <span class="req">*</span></label><input type="text" name="areaSolicitante" value="${d.areaSolicitante||''}" required></div>
+        <div class="field"><label>Objetivo do projeto <span class="req">*</span></label><textarea name="objetivo" required>${d.objetivo||''}</textarea></div>
         <div class="row2">
-          <div class="field"><label>Escopo do Projeto <span class="req">*</span></label><textarea name="escopo" required>${d.escopo||''}</textarea></div>
-          <div class="field"><label>Fora de Escopo do Projeto</label><textarea name="foraEscopo">${d.foraEscopo||''}</textarea></div>
+          <div class="field"><label>Escopo do projeto <span class="req">*</span></label><textarea name="escopo" required>${d.escopo||''}</textarea></div>
+          <div class="field"><label>Fora de escopo do projeto</label><textarea name="foraEscopo">${d.foraEscopo||''}</textarea></div>
         </div>
         <div class="field">
-          <label>Custo Estimado do Projeto</label>
+          <label>Custo estimado do projeto</label>
           <table class="list cron-table mb-2">
             <tr><th>Recurso / Item</th><th class="in-short">Qtd</th><th class="in-date">Custo Unitário (R$)</th><th class="in-date">Valor Total (R$)</th><th></th></tr>
             ${recursoRows}
           </table>
           <div class="spread">
-            <button type="button" class="btn btn-ghost btn-sm" data-action="add-recurso">+ Adicionar Item</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-action="add-recurso">+ Adicionar item</button>
             <div class="t-label">Total estimado: <b id="recursoTotalDisplay">${fmtBRL(total)}</b></div>
           </div>
         </div>
-        <div class="field"><label>Justificativa / Problema a Resolver <span class="req">*</span></label><textarea name="justificativa" required>${d.justificativa||''}</textarea></div>
-        <div class="field"><label>Critérios de Aceitação do Projeto <span class="req">*</span></label><textarea name="criterios" required>${d.criterios||''}</textarea></div>
+        <div class="field"><label>Justificativa / problema a resolver <span class="req">*</span></label><textarea name="justificativa" required>${d.justificativa||''}</textarea></div>
+        <div class="field"><label>Critérios de aceitação do projeto <span class="req">*</span></label><textarea name="criterios" required>${d.criterios||''}</textarea></div>
         <div class="field">
-          <label>Áreas Impactadas</label>
+          <label>Áreas impactadas</label>
           <div class="check-group">
             ${AREAS_LIST.map(a=>`<label class="check-row"><input type="checkbox" name="areasImpactadas" value="${a}" ${areasSel.includes(a)?'checked':''} class="in-auto"> ${a}</label>`).join('')}
           </div>
         </div>
-        <button class="btn btn-primary" type="submit">Enviar Solicitação</button>
+        <button class="btn btn-primary" type="submit">Enviar solicitação</button>
       </form>
     </div>
   `;
@@ -861,8 +861,8 @@ function viewSolicitar(){
 
 function viewAprovar(){
   return `
-    <div class="view-title">Aprovar Criação de Projeto</div>
-    <div class="view-sub">${pendentes.length} solicitação(ões) pendente(s) — Termo de Abertura</div>
+    <div class="view-title">Aprovar criação de projeto</div>
+    <div class="view-sub">${pendentes.length===1?'1 solicitação aguardando':pendentes.length+' solicitações aguardando'} sua aprovação.</div>
     ${pendentes.length ? pendentes.map(r=>`
       <div class="req-card">
         <div class="req-top"><div><div class="req-nome">${r.nome}</div>
@@ -887,8 +887,8 @@ function viewAprovar(){
 
 function viewAberturaPMO(){
   return `
-    <div class="view-title">Abertura de Projeto pelo PMO</div>
-    <div class="view-sub">${aprovados.length} projeto(s) aprovado(s) aguardando abertura formal</div>
+    <div class="view-title">Abertura de projeto pelo PMO</div>
+    <div class="view-sub">${aprovados.length===1?'1 projeto aprovado aguardando':aprovados.length+' projetos aprovados aguardando'} a abertura formal.</div>
     ${aprovados.length ? aprovados.map(r=>{
       const st = aberturaState[r.id] || (aberturaState[r.id] = {codigo:'', prazo:1, impacto:1, aquisicao:1, pmoAprovador:'', equipe_id:'', status:'Backlog'});
       const custoTotal = getCustoTotal(r);
@@ -899,8 +899,8 @@ function viewAberturaPMO(){
         <div class="req-top"><div><div class="req-nome">${r.nome}</div>
           <div class="req-meta">${r.empresa} • Aprovado por ${r.aprovador} em ${r.dataAprovacao}</div></div></div>
         <div class="row2 mt-4">
-          <div class="field"><label>Código do Projeto <span class="req">*</span></label><input type="text" placeholder="Ex.: PRJ-2026-XX" data-draft-id="${r.id}" data-draft-field="codigo" value="${st.codigo}"></div>
-          <div class="field"><label>Nome do PMO Aprovador <span class="req">*</span></label><input type="text" data-draft-id="${r.id}" data-draft-field="pmoAprovador" value="${st.pmoAprovador}"></div>
+          <div class="field"><label>Código do projeto <span class="req">*</span></label><input type="text" placeholder="Ex.: PRJ-2026-XX" data-draft-id="${r.id}" data-draft-field="codigo" value="${st.codigo}"></div>
+          <div class="field"><label>Nome do PMO aprovador <span class="req">*</span></label><input type="text" data-draft-id="${r.id}" data-draft-field="pmoAprovador" value="${st.pmoAprovador}"></div>
         </div>
         <div class="field"><label>Equipe</label><select data-draft-id="${r.id}" data-draft-field="equipe_id"><option value="">Nenhuma</option>${equipes.map(eq=>`<option value="${eq.id}" ${st.equipe_id===eq.id?'selected':''}>${eq.nome}</option>`).join('')}</select></div>
         <div class="field"><label>Status</label><select data-draft-id="${r.id}" data-draft-field="status"><option value="Backlog" ${st.status==='Backlog'?'selected':''}>Backlog</option><option value="Em andamento" ${st.status==='Em andamento'?'selected':''}>Em andamento</option><option value="Concluído" ${st.status==='Concluído'?'selected':''}>Concluído</option><option value="Cancelado" ${st.status==='Cancelado'?'selected':''}>Cancelado</option></select></div>
@@ -915,7 +915,7 @@ function viewAberturaPMO(){
         </table>
         <div class="mt-3 t-label">Criticidade: <b style="color:${critCor};">${crit.score.toFixed(2)} — ${crit.label}</b></div>
         <div class="req-actions">
-          <button class="btn btn-primary btn-sm" data-action="abrir-projeto" data-id="${r.id}">Confirmar Abertura</button>
+          <button class="btn btn-primary btn-sm" data-action="abrir-projeto" data-id="${r.id}">Confirmar abertura</button>
           <button class="btn btn-reject btn-sm" data-action="reprovar-aprovado" data-id="${r.id}">Reprovar</button>
         </div>
       </div>`;
@@ -941,47 +941,47 @@ function viewCriarProjeto(){
   const crit = calcularCriticidade({prazo:st.prazo, custo:custoBand, areas:areasBand, impacto:st.impacto, aquisicao:st.aquisicao});
   const critCor = crit.label==='Alta' ? 'var(--vermelho)' : crit.label==='Média' ? 'var(--amarelo)' : 'var(--verde)';
   return `
-    <div class="view-title">Criar Projeto</div>
-    <div class="view-sub">Criação direta pelo PMO — somente administradores</div>
+    <div class="view-title">Criar projeto</div>
+    <div class="view-sub">Cadastro direto pelo PMO, sem passar pela solicitação. Visível só para administradores.</div>
     <div class="panel">
       <form id="formCriar">
-        <div class="field"><label>Nome do Projeto <span class="req">*</span></label><input type="text" name="nome" value="${d.nome||''}" required></div>
+        <div class="field"><label>Nome do projeto <span class="req">*</span></label><input type="text" name="nome" value="${d.nome||''}" required></div>
         <div class="row2">
           <div class="field"><label>Empresa <span class="req">*</span></label><select name="empresa" required><option value="">Selecione</option><option ${d.empresa==='Empresa A'?'selected':''}>Empresa A</option><option ${d.empresa==='Empresa B'?'selected':''}>Empresa B</option></select></div>
           <div class="field"><label>Tipo <span class="req">*</span></label><select name="tipoProjeto" required><option value="">Selecione</option><option value="NEGOCIO" ${d.tipoProjeto==='NEGOCIO'?'selected':''}>Negócio</option><option value="TI" ${d.tipoProjeto==='TI'?'selected':''}>TI</option></select></div>
         </div>
         <div class="row2">
-          <div class="field"><label>Responsável / Solicitante <span class="req">*</span></label><input type="text" name="solicitanteNome" value="${d.solicitanteNome||''}" required></div>
+          <div class="field"><label>Responsável / solicitante <span class="req">*</span></label><input type="text" name="solicitanteNome" value="${d.solicitanteNome||''}" required></div>
           <div class="field"><label>E-mail <span class="req">*</span></label><input type="email" name="solicitanteEmail" value="${d.solicitanteEmail||''}" required></div>
         </div>
-        <div class="field"><label>Área Solicitante <span class="req">*</span></label><input type="text" name="areaSolicitante" value="${d.areaSolicitante||''}" required></div>
-        <div class="field"><label>Objetivo do Projeto <span class="req">*</span></label><textarea name="objetivo" required>${d.objetivo||''}</textarea></div>
+        <div class="field"><label>Área solicitante <span class="req">*</span></label><input type="text" name="areaSolicitante" value="${d.areaSolicitante||''}" required></div>
+        <div class="field"><label>Objetivo do projeto <span class="req">*</span></label><textarea name="objetivo" required>${d.objetivo||''}</textarea></div>
         <div class="row2">
           <div class="field"><label>Escopo <span class="req">*</span></label><textarea name="escopo" required>${d.escopo||''}</textarea></div>
-          <div class="field"><label>Fora de Escopo</label><textarea name="foraEscopo">${d.foraEscopo||''}</textarea></div>
+          <div class="field"><label>Fora de escopo</label><textarea name="foraEscopo">${d.foraEscopo||''}</textarea></div>
         </div>
         <div class="field">
-          <label>Custo Estimado</label>
+          <label>Custo estimado</label>
           <table class="list cron-table mb-2">
             <tr><th>Item</th><th class="in-short">Qtd</th><th class="in-date">Custo Unitário (R$)</th><th class="in-date">Total (R$)</th><th></th></tr>
             ${recursoRows}
           </table>
           <div class="spread">
-            <button type="button" class="btn btn-ghost btn-sm" data-action="add-recurso">+ Adicionar Item</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-action="add-recurso">+ Adicionar item</button>
             <div class="t-label">Total: <b id="recursoTotalDisplay">${fmtBRL(totalRecursos)}</b></div>
           </div>
         </div>
         <div class="field"><label>Justificativa <span class="req">*</span></label><textarea name="justificativa" required>${d.justificativa||''}</textarea></div>
-        <div class="field"><label>Critérios de Aceitação <span class="req">*</span></label><textarea name="criterios" required>${d.criterios||''}</textarea></div>
-        <div class="field"><label>Áreas Impactadas</label>
+        <div class="field"><label>Critérios de aceitação <span class="req">*</span></label><textarea name="criterios" required>${d.criterios||''}</textarea></div>
+        <div class="field"><label>Áreas impactadas</label>
           <div class="check-group">
             ${AREAS_LIST.map(a=>`<label class="check-row"><input type="checkbox" name="areasImpactadas" value="${a}" ${areasSel.includes(a)?'checked':''} class="in-auto"> ${a}</label>`).join('')}
           </div>
         </div>
         <h3 class="section-title">Abertura do projeto (PMO)</h3>
         <div class="row2">
-          <div class="field"><label>Código do Projeto <span class="req">*</span></label><input type="text" placeholder="Ex.: PRJ-SEG-2026-XX" data-criar-field="codigo" value="${st.codigo}"></div>
-          <div class="field"><label>Nome do PMO Aprovador <span class="req">*</span></label><input type="text" data-criar-field="pmoAprovador" value="${st.pmoAprovador}"></div>
+          <div class="field"><label>Código do projeto <span class="req">*</span></label><input type="text" placeholder="Ex.: PRJ-SEG-2026-XX" data-criar-field="codigo" value="${st.codigo}"></div>
+          <div class="field"><label>Nome do PMO aprovador <span class="req">*</span></label><input type="text" data-criar-field="pmoAprovador" value="${st.pmoAprovador}"></div>
         </div>
         <div class="field"><label>Status</label><select data-criar-field="status"><option value="Backlog" ${st.status==='Backlog'?'selected':''}>Backlog</option><option value="Em andamento" ${st.status==='Em andamento'?'selected':''}>Em andamento</option><option value="Concluído" ${st.status==='Concluído'?'selected':''}>Concluído</option><option value="Cancelado" ${st.status==='Cancelado'?'selected':''}>Cancelado</option></select></div>
         <div class="field"><label>Equipe</label><select data-criar-field="equipe_id"><option value="">Nenhuma</option>${equipes.map(eq=>`<option value="${eq.id}" ${st.equipe_id===eq.id?'selected':''}>${eq.nome}</option>`).join('')}</select></div>
@@ -994,7 +994,7 @@ function viewCriarProjeto(){
           <tr><td>Aquisição externa</td><td>15%</td><td><select data-criar-field="aquisicao">${CRITICIDADE_CRITERIOS[4].opcoes.map(o=>`<option value="${o.v}" ${st.aquisicao==o.v?'selected':''}>${o.l}</option>`).join('')}</select></td></tr>
         </table>
         <div class="mt-3 t-label">Criticidade: <b style="color:${critCor};">${crit.score.toFixed(2)} — ${crit.label}</b></div>
-        <button class="btn btn-primary mt-4" type="submit">Criar Projeto</button>
+        <button class="btn btn-primary mt-4" type="submit">Criar projeto</button>
       </form>
     </div>
   `;
@@ -1007,7 +1007,7 @@ function viewArtefatos(){
   ];
   return `
     <div class="view-title">Artefatos</div>
-    <div class="view-sub">Modelos e formulários padrão do PMO — documentos para download</div>
+    <div class="view-sub">Modelos e formulários padrão do PMO para baixar.</div>
     ${docs.map(d=>`<div class="artefato-card"><div class="a-top"><span>${d.nome}</span><span class="a-code">${d.codigo}</span></div><div class="a-desc">${d.desc}</div></div>`).join('')}
   `;
 }
@@ -1018,7 +1018,7 @@ function viewEquipes(){
   if(!isAdmin()) return '<div class="empty">Acesso restrito a administradores.</div>';
   return `
     <div class="view-title">Equipes</div>
-    <div class="view-sub">Grupos de usuários — projetos vinculados a uma equipe são visíveis aos membros (padrão)</div>
+    <div class="view-sub">Grupos de usuários. Por padrão, os membros de uma equipe veem os projetos vinculados a ela.</div>
     <div class="panel">
       <h3>Nova equipe</h3>
       <form id="formEquipe">
@@ -1026,7 +1026,7 @@ function viewEquipes(){
           <div class="field"><label>Nome <span class="req">*</span></label><input type="text" name="nome" required></div>
           <div class="field"><label>Descrição</label><input type="text" name="descricao"></div>
         </div>
-        <button class="btn btn-primary" type="button" data-action="criar-equipe">Criar Equipe</button>
+        <button class="btn btn-primary" type="button" data-action="criar-equipe">Criar equipe</button>
       </form>
     </div>
     ${equipes.length ? equipes.map(eq=>{
@@ -1064,12 +1064,12 @@ function viewUsuarioConfig(){
     {k:'custos', l:'Custos'}, {k:'calculo', l:'Cálculo'}, {k:'aumentocusto', l:'Aumento de custo'},
   ];
   return `
-    <div class="view-title">Configurar Acesso — ${getRealName(u)}</div>
-    <div class="view-sub">${u.email} · ${u.role==='admin'?'Administrador (acesso total)':'Usuário Comum'}</div>
+    <div class="view-title">Acesso de ${getRealName(u)}</div>
+    <div class="view-sub">${u.email}, ${u.role==='admin'?'administrador com acesso total':'usuário comum'}.</div>
     ${u.role!=='admin' ? `
     <div class="panel">
       <h3>Nível de acesso</h3>
-      <div class="field"><label>Role</label><select id="cfgRole"><option value="user">Usuário Comum</option><option value="admin">Administrador</option></select></div>
+      <div class="field"><label>Papel</label><select id="cfgRole"><option value="user">Usuário Comum</option><option value="admin">Administrador</option></select></div>
       <div class="sr-sub">Promover a Administrador concede acesso total ao sistema. Não é possível alterar o nível de outro administrador.</div>
     </div>` : ''}
     <div class="panel">
@@ -1097,11 +1097,11 @@ function viewConfiguracao(){
   if(!isAdmin()) return '<div class="empty">Acesso restrito a administradores.</div>';
   const c = siteConfig && Object.keys(siteConfig).length ? siteConfig : SEED_CONFIG;
   return `
-    <div class="view-title">Configuração do Site</div>
-    <div class="view-sub">Parâmetros padrão do PMO Connect</div>
+    <div class="view-title">Configuração do site</div>
+    <div class="view-sub">Parâmetros padrão do PMO Connect.</div>
     <div class="panel">
       <form id="formConfig">
-        <div class="field"><label>Nome da Organização</label><input type="text" name="nomeOrganizacao" value="${c.nomeOrganizacao||''}"></div>
+        <div class="field"><label>Nome da organização</label><input type="text" name="nomeOrganizacao" value="${c.nomeOrganizacao||''}"></div>
         <div class="field"><label>Empresas (separadas por vírgula)</label><input type="text" name="empresas" value="${c.empresas||''}"></div>
         <div class="row2">
           <div class="field"><label>Moeda</label><input type="text" name="moeda" value="${c.moeda||'BRL'}"></div>
@@ -1109,11 +1109,11 @@ function viewConfiguracao(){
         </div>
         <h3 class="section-title">E-mails de aprovação do aumento de custo</h3>
         <div class="row2">
-          <div class="field"><label>E-mail da Gerência <span class="t-plain">(fase 3)</span></label><input type="email" name="email_gerencia" value="${c.email_gerencia||''}"></div>
-          <div class="field"><label>E-mail da Diretoria <span class="t-plain">(fase 4)</span></label><input type="email" name="email_diretoria" value="${c.email_diretoria||''}"></div>
+          <div class="field"><label>E-mail da gerência <span class="t-plain">(fase 3)</span></label><input type="email" name="email_gerencia" value="${c.email_gerencia||''}"></div>
+          <div class="field"><label>E-mail da diretoria <span class="t-plain">(fase 4)</span></label><input type="email" name="email_diretoria" value="${c.email_diretoria||''}"></div>
         </div>
-        <div class="field"><label>E-mail do Diretor Geral <span class="t-plain">(fase 5)</span></label><input type="email" name="email_diretor_geral" value="${c.email_diretor_geral||''}"></div>
-        <button class="btn btn-primary" type="button" data-action="salvar-config">Salvar Configuração</button>
+        <div class="field"><label>E-mail do diretor geral <span class="t-plain">(fase 5)</span></label><input type="email" name="email_diretor_geral" value="${c.email_diretor_geral||''}"></div>
+        <button class="btn btn-primary" type="button" data-action="salvar-config">Salvar configuração</button>
       </form>
     </div>
   `;
@@ -1133,14 +1133,14 @@ function viewUsuarios(){
       <td>${getRealName(u)}</td>
       <td>${u.email}</td>
       <td><span class="farol-pill ${u.role==='admin'?'vermelho':'verde'}"><span class="dot ${u.role==='admin'?'vermelho':'verde'}"></span>${u.role==='admin'?'Administrador':'Usuário Comum'}</span></td>
-      <td class="nowrap">${bloqueado ? `<span style="font-size:11px;color:var(--vermelho);font-weight:bold;">Acesso Bloqueado</span> <button class="btn btn-ghost btn-sm" data-action="desbloquear-usuario" data-email="${u.email}" style="margin-left:6px;">Reativar</button>` : `<button class="btn btn-ghost btn-sm" data-action="config-usuario" data-email="${u.email}" style="margin-right:6px;">⚙ Configurar</button>${!isMe ? `<button class="btn btn-reject btn-sm" data-action="bloquear-usuario" data-email="${u.email}">Remover Acesso</button>` : ''}`}</td>
+      <td class="nowrap">${bloqueado ? `<span style="font-size:11px;color:var(--vermelho);font-weight:bold;">Acesso Bloqueado</span> <button class="btn btn-ghost btn-sm" data-action="desbloquear-usuario" data-email="${u.email}" style="margin-left:6px;">Reativar</button>` : `<button class="btn btn-ghost btn-sm" data-action="config-usuario" data-email="${u.email}" style="margin-right:6px;">Configurar</button>${!isMe ? `<button class="btn btn-reject btn-sm" data-action="bloquear-usuario" data-email="${u.email}">Remover acesso</button>` : ''}`}</td>
     </tr>`;
   }).join('') : '<tr><td colspan="4" class="muted">Nenhum usuário carregado.</td></tr>';
   const pagControls = usersList.length > pageSize ? `
     <div class="spread mt-3">
       <span class="t-label muted">Página ${userPage+1} de ${totalPages} · ${usersList.length} usuário(s)</span>
       <div class="hstack">
-        <button class="btn btn-ghost btn-sm is-disabled" data-action="user-page-prev" ${userPage===0?'disabled':''}>← Anterior</button>
+        <button class="btn btn-ghost btn-sm is-disabled" data-action="user-page-prev" ${userPage===0?'disabled':''}>← anterior</button>
         <button class="btn btn-ghost btn-sm" data-action="user-page-next" ${userPage>=totalPages-1?'disabled class="is-disabled"':''}>Próxima →</button>
       </div>
     </div>` : '';
@@ -1168,7 +1168,8 @@ function viewUsuarios(){
     </td>
   </tr>`).join('') : '<tr><td colspan="4" class="muted">Nenhuma solicitação pendente.</td></tr>';
   return `
-    <div class="view-title">Usuários e Acessos</div>
+    <div class="view-title">Usuários e acessos</div>
+    <div class="view-sub">Quem pode entrar no PMO Connect e com qual papel.</div>
     <div class="panel"><h3>Usuários com acesso (${usersList.length})</h3><table class="list"><tr><th>Nome</th><th>E-mail</th><th>Papel</th><th>Ação</th></tr>${userRows}</table>${pagControls}</div>
     <div class="panel">
       <h3>Adicionar usuário por e-mail</h3>
@@ -1178,7 +1179,7 @@ function viewUsuarios(){
           <div class="field"><label>Nome <span class="req">*</span></label><input type="text" name="nome" required></div>
           <div class="field"><label>E-mail <span class="req">*</span></label><input type="email" name="email" required></div>
         </div>
-        <button class="btn btn-primary" type="button" data-action="add-solicitacao">Registrar Solicitação</button>
+        <button class="btn btn-primary" type="button" data-action="add-solicitacao">Registrar solicitação</button>
       </form>
     </div>
     <div class="panel"><h3>Solicitações pendentes (${pendSol.length})</h3><table class="list"><tr><th>Nome</th><th>E-mail</th><th>Data</th><th>Ação</th></tr>${reqRows}</table></div>
@@ -1270,7 +1271,7 @@ function viewDetalhe(){
 
   <div class="field mt-3">
     <label for="novaDocAcesso-${p.id}">
-      Adicionar e-mail com acesso a documentos
+      adicionar e-mail com acesso a documentos
     </label>
 
     <div style="display:flex;gap:8px;align-items:flex-end;">
@@ -1324,7 +1325,7 @@ function viewDetalhe(){
           return `<div class="field"><label>${c.label}</label>${input}</div>`;
         }).join('');
         tabContent = `<div class="sr-head"><h3 class="flush">Criar documento: ${tpl.nome}</h3><button class="btn btn-ghost btn-sm" data-action="cancelar-doc">Cancelar</button></div>
-          <form id="formDoc">${fields}<button type="button" class="btn btn-primary" data-action="salvar-doc" data-id="${p.id}" data-tpl="${tpl.id}">Salvar Documento</button></form>`;
+          <form id="formDoc">${fields}<button type="button" class="btn btn-primary" data-action="salvar-doc" data-id="${p.id}" data-tpl="${tpl.id}">Salvar documento</button></form>`;
       } else {
         const docsList = docs.length ? docs.map(doc=>`
           <div class="doc-row">
@@ -1352,8 +1353,8 @@ function viewDetalhe(){
           ${tapBlock}
           <div class="sr-head mb-4"><h3 class="flush">Documentos do projeto</h3>
             ${isAdmin()?`<div class="hstack">
-              <button class="btn btn-ghost btn-sm" data-action="criar-doc" data-tpl="${(templates.find(t=>t.codigo!=='DOC-003')||{}).id||''}">+ Criar Documento</button>
-              <label class="btn btn-ghost btn-sm">Anexar Arquivo<input type="file" data-action-file="anexar-doc" data-id="${p.id}" class="hidden" multiple></label>
+              <button class="btn btn-ghost btn-sm" data-action="criar-doc" data-tpl="${(templates.find(t=>t.codigo!=='DOC-003')||{}).id||''}">+ Criar documento</button>
+              <label class="btn btn-ghost btn-sm">Anexar arquivo<input type="file" data-action-file="anexar-doc" data-id="${p.id}" class="hidden" multiple></label>
             </div>`:''}
           </div>
           <h3 class="section-title">Templates</h3>
@@ -1401,7 +1402,7 @@ function viewDetalhe(){
       </tr>`).join('');
 
       tabContent = `
-        <div class="sr-head"><h3 class="flush">Custos do projeto</h3><button class="btn btn-ghost btn-sm" data-action="add-oi" data-id="${p.id}">+ Novo Custo</button></div>
+        <div class="sr-head"><h3 class="flush">Custos do projeto</h3><button class="btn btn-ghost btn-sm" data-action="add-oi" data-id="${p.id}">+ Novo custo</button></div>
         <div class="scroll-x">
           <table class="list cron-table">
             <tr><th>Tipo</th><th>Nº</th><th>PMO?</th><th>Status</th><th>TAP (R$)</th><th>Custo Previsto (R$)</th><th>Realizado (R$)</th><th>Saldo (R$)</th><th>% Aderência</th><th>% Estouro</th><th></th></tr>
@@ -1416,7 +1417,7 @@ function viewDetalhe(){
             <tr><th>Aderência Total</th><td class="num strong">${atualSum ? Math.round(realSum/atualSum*100)+'%' : '—'}</td></tr>
           </table>
         </div>
-        <div class="sr-head mt-5"><h3 class="flush">Condições de pagamento</h3><button class="btn btn-ghost btn-sm" data-action="add-cond" data-id="${p.id}">+ Nova Condição</button></div>
+        <div class="sr-head mt-5"><h3 class="flush">Condições de pagamento</h3><button class="btn btn-ghost btn-sm" data-action="add-cond" data-id="${p.id}">+ Nova condição</button></div>
         <div class="sr-sub">Fornecedor, % do custo previsto, valor calculado e data prevista de pagamento.</div>
         <div class="scroll-x">
           <table class="list cron-table">
@@ -1474,7 +1475,7 @@ function viewDetalhe(){
       const m = p._metricas;
       const farolCor = f => f==='vermelho'?'var(--vermelho)':f==='amarelo'?'var(--amarelo)':f==='verde'?'var(--verde)':'var(--cinza)';
       tabContent = `
-        <div class="sr-head"><h3 class="flush">Cálculo de farol, prazo e custo</h3><button class="btn btn-primary btn-sm" data-action="calcular-projeto" data-id="${p.id}">🔄 Calcular</button></div>
+        <div class="sr-head"><h3 class="flush">Cálculo de farol, prazo e custo</h3><button class="btn btn-primary btn-sm" data-action="calcular-projeto" data-id="${p.id}">Calcular</button></div>
         <div class="sr-note mb-4">Recalcula o farol a partir do cronograma e custos — propaga para todo o sistema.</div>
         <h3 class="section-title">Prazo</h3>
         <div class="compare">
@@ -1519,7 +1520,7 @@ function viewDetalhe(){
       </tr>`;
     }).join('');
     tabContent = `
-      <div class="sr-head"><h3 class="flush">Registro de riscos</h3><button class="btn btn-ghost btn-sm" data-action="add-risco" data-id="${p.id}">+ Novo Risco</button></div>
+      <div class="sr-head"><h3 class="flush">Registro de riscos</h3><button class="btn btn-ghost btn-sm" data-action="add-risco" data-id="${p.id}">+ Novo risco</button></div>
       <div class="sr-sub">Grau = Nível × Probabilidade. Até 4 = Não Significativo · 5–12 = Importante · 15+ = Significativo.</div>
       ${lista.length ? `<div class="scroll-x"><table class="list cron-table">
         <tr><th>ID</th><th>Descrição</th><th>Tipo</th><th>Consequência</th><th>Nível</th><th>Prob.</th><th>Grau</th><th>Classif.</th><th>Medida</th><th>Plano</th><th>Custo (R$)</th><th>Status</th><th>Obs.</th><th></th></tr>

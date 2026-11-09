@@ -13,12 +13,12 @@ const CATEGORIAS = [
 ];
 
 const priColor = (p) =>
-  p === 'Alta' ? 'bg-red-100 text-red-700 border-red-200'
-  : p === 'Média' ? 'bg-amber-100 text-amber-700 border-amber-200'
-  : 'bg-emerald-100 text-emerald-700 border-emerald-200';
+  p === 'Alta' ? 'bg-[var(--color-status-bad-bg)] text-[var(--color-status-bad)] border-transparent'
+  : p === 'Média' ? 'bg-[var(--color-status-warn-bg)] text-[var(--color-status-warn)] border-transparent'
+  : 'bg-[var(--color-status-ok-bg)] text-[var(--color-status-ok)] border-transparent';
 
 const catColor = (c) =>
-  'bg-slate-100 text-slate-700 border-slate-200';
+  'bg-muted text-foreground border-border';
 
 function buildWorkbook() {
   const thin = { style: 'thin', color: { rgb: 'D0D0D0' } };
@@ -103,21 +103,21 @@ export default function QATestePlano() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="min-h-screen bg-background">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 mb-8">
           <div>
             <div className="flex items-center gap-2 mb-2">
-              <FileSpreadsheet className="w-7 h-7 text-[#832023]" />
-              <h1 className="text-2xl font-bold text-slate-900">Plano de Testes — PMO Escritório de Projetos</h1>
+              <FileSpreadsheet className="w-7 h-7 text-primary" />
+              <h1 className="text-2xl font-bold text-foreground">Plano de testes do PMO Connect</h1>
             </div>
-            <p className="text-sm text-slate-500 max-w-2xl">
+            <p className="text-sm text-muted-foreground max-w-2xl">
               Gestão de Projetos · Perfis: Administrador e Usuário Comum · {QA_SCENARIOS.length} cenários cobrindo 9 categorias de teste.
             </p>
           </div>
           <div className="flex flex-col gap-2 sm:items-end">
-            <Button onClick={handleDownload} disabled={downloading} className="bg-[#832023] hover:bg-[#6b181b]">
+            <Button onClick={handleDownload} disabled={downloading} className="bg-primary hover:bg-primary/90">
               <Download className="w-4 h-4 mr-2" />
               {downloading ? 'Gerando...' : 'Baixar Excel (.xlsx)'}
             </Button>
@@ -130,17 +130,17 @@ export default function QATestePlano() {
         {/* Resumo */}
         <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3 mb-8">
           <Card className="p-4 col-span-2 md:col-span-2 lg:col-span-2">
-            <div className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Total de Cenários</div>
-            <div className="text-3xl font-bold text-[#832023] mt-1">{QA_SCENARIOS.length}</div>
+            <div className="text-xs font-semibold text-muted-foreground">Total de Cenários</div>
+            <div className="text-3xl font-bold text-primary mt-1">{QA_SCENARIOS.length}</div>
           </Card>
           {['Alta', 'Média', 'Baixa'].map(p => (
             <Card key={p} className="p-4">
-              <div className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Prioridade {p}</div>
+              <div className="text-xs font-semibold text-muted-foreground">Prioridade {p}</div>
               <div className="text-2xl font-bold mt-1">{priCounts[p] || 0}</div>
             </Card>
           ))}
           <Card className="p-4">
-            <div className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Categorias</div>
+            <div className="text-xs font-semibold text-muted-foreground">Categorias</div>
             <div className="text-2xl font-bold mt-1">{CATEGORIAS.length}</div>
           </Card>
         </div>
@@ -149,7 +149,7 @@ export default function QATestePlano() {
         <div className="flex flex-wrap gap-2 mb-5">
           <button
             onClick={() => setFiltro('Todas')}
-            className={`px-3 py-1.5 rounded-full text-xs font-medium border transition ${filtro === 'Todas' ? 'bg-[#832023] text-white border-[#832023]' : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'}`}
+            className={`px-3 py-1.5 rounded-full text-xs font-medium border transition ${filtro === 'Todas' ? 'bg-primary text-primary-foreground border-primary' : 'bg-card text-muted-foreground border-border hover:border-input'}`}
           >
             Todas ({QA_SCENARIOS.length})
           </button>
@@ -157,7 +157,7 @@ export default function QATestePlano() {
             <button
               key={c}
               onClick={() => setFiltro(c)}
-              className={`px-3 py-1.5 rounded-full text-xs font-medium border transition ${filtro === c ? 'bg-[#832023] text-white border-[#832023]' : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'}`}
+              className={`px-3 py-1.5 rounded-full text-xs font-medium border transition ${filtro === c ? 'bg-primary text-primary-foreground border-primary' : 'bg-card text-muted-foreground border-border hover:border-input'}`}
             >
               {c} ({catCounts[c] || 0})
             </button>
@@ -168,7 +168,7 @@ export default function QATestePlano() {
         <Card className="overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
-              <thead className="bg-slate-100 text-slate-600">
+              <thead className="bg-muted text-muted-foreground">
                 <tr>
                   <th className="px-3 py-2.5 text-left font-semibold whitespace-nowrap">ID</th>
                   <th className="px-3 py-2.5 text-left font-semibold whitespace-nowrap">Categoria</th>
@@ -180,16 +180,16 @@ export default function QATestePlano() {
                   <th className="px-3 py-2.5 text-center font-semibold whitespace-nowrap">Prioridade</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-border">
                 {visiveis.map(s => (
-                  <tr key={s.id} className="hover:bg-slate-50 align-top">
-                    <td className="px-3 py-2.5 font-mono text-xs font-semibold text-slate-700 whitespace-nowrap">{s.id}</td>
+                  <tr key={s.id} className="hover:bg-background align-top">
+                    <td className="px-3 py-2.5 font-mono text-xs font-semibold text-foreground whitespace-nowrap">{s.id}</td>
                     <td className="px-3 py-2.5"><Badge variant="outline" className={`font-normal ${catColor(s.categoria)}`}>{s.categoria}</Badge></td>
-                    <td className="px-3 py-2.5 text-slate-800 font-medium">{s.cenario}</td>
-                    <td className="px-3 py-2.5 text-slate-600">{s.pre}</td>
-                    <td className="px-3 py-2.5 text-slate-600 whitespace-pre-line">{s.passos}</td>
-                    <td className="px-3 py-2.5 text-slate-700">{s.esperado}</td>
-                    <td className="px-3 py-2.5 text-slate-500 text-xs">{s.exemplo}</td>
+                    <td className="px-3 py-2.5 text-foreground font-medium">{s.cenario}</td>
+                    <td className="px-3 py-2.5 text-muted-foreground">{s.pre}</td>
+                    <td className="px-3 py-2.5 text-muted-foreground whitespace-pre-line">{s.passos}</td>
+                    <td className="px-3 py-2.5 text-foreground">{s.esperado}</td>
+                    <td className="px-3 py-2.5 text-muted-foreground text-xs">{s.exemplo}</td>
                     <td className="px-3 py-2.5 text-center"><Badge variant="outline" className={`font-semibold ${priColor(s.prioridade)}`}>{s.prioridade}</Badge></td>
                   </tr>
                 ))}
@@ -201,17 +201,17 @@ export default function QATestePlano() {
         {/* Automação recomendada */}
         <Card className="mt-8 p-6">
           <div className="flex items-center gap-2 mb-1">
-            <Zap className="w-5 h-5 text-amber-500" />
-            <h2 className="text-lg font-bold text-slate-900">Cenários recomendados para automação prioritária</h2>
+            <Zap className="w-5 h-5 text-primary" />
+            <h2 className="text-lg font-bold text-foreground">Cenários recomendados para automação prioritária</h2>
           </div>
-          <p className="text-sm text-slate-500 mb-4">Justificativa: fluxos críticos de segurança, de negócio e de regressão de alto impacto.</p>
+          <p className="text-sm text-muted-foreground mb-4">Justificativa: fluxos críticos de segurança, de negócio e de regressão de alto impacto.</p>
           <div className="space-y-2.5">
             {QA_AUTOMACAO.map(a => (
-              <div key={a.id} className="flex gap-3 items-start bg-amber-50/60 border border-amber-100 rounded-lg p-3">
-                <ListChecks className="w-4 h-4 text-amber-600 mt-0.5 flex-shrink-0" />
+              <div key={a.id} className="flex gap-3 items-start bg-accent border border-border rounded-lg p-3">
+                <ListChecks className="w-4 h-4 text-primary mt-0.5 flex-shrink-0" />
                 <div>
-                  <span className="font-mono text-xs font-bold text-[#832023]">{a.id}</span>
-                  <span className="text-sm text-slate-700 ml-2">{a.motivo}</span>
+                  <span className="font-mono text-xs font-bold text-primary">{a.id}</span>
+                  <span className="text-sm text-foreground ml-2">{a.motivo}</span>
                 </div>
               </div>
             ))}
