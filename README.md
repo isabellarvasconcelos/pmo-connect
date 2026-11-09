@@ -2,7 +2,7 @@
 
 Sistema de escritório de projetos (PMO): portfólio, cronograma, riscos, custos, documentos e controle de acesso.
 
-O código veio do Base44 e hoje roda com backend próprio:
+Backend próprio:
 
 | Parte | Tecnologia | Pasta |
 |---|---|---|
@@ -30,7 +30,7 @@ Sem configurar banco, a API sobe um MongoDB local cujos dados ficam em `server/.
 
 ## Login
 
-O login é igual ao do Kroma: **só com Google**, sem senha. Funciona assim:
+O login: **só com Google**, sem senha. Funciona assim:
 
 1. A tela pede um desafio à API (`GET /api/auth/challenge`), que devolve um `nonce` e um token CSRF.
 2. O botão oficial do Google devolve um token assinado que contém esse `nonce`.
@@ -68,7 +68,4 @@ npm run build
 
 Para criar uma tabela nova, adicione um `.jsonc` em `server/entities/` e reinicie a API. As rotas `/api/entities/<Nome>` passam a existir automaticamente.
 
-## Ainda não migrado
 
-- MFA: as telas do Base44 não tinham rota e foram removidas.
-- Upload de arquivos: hoje os anexos guardam só nome e tamanho, como já acontecia no Base44.
