@@ -23,6 +23,9 @@
     --cinza-600: #5B616B;
     --cinza-900: #1D2024;
 
+    --bordo-400: #D9575A;
+    --azul-900: #1A2D54;
+    --ambar-600: #C07A00;
     --verde-700: #1E7B4C;
     --ambar-700: #9A5B00;
     --vermelho-700: #B42F25;
@@ -58,6 +61,12 @@
     --color-status-warn-bg: color-mix(in srgb, var(--ambar-700) 10%, var(--cinza-0));
     --color-status-bad-bg: color-mix(in srgb, var(--vermelho-700) 10%, var(--cinza-0));
     --color-status-none-bg: var(--cinza-100);
+
+    /* Gráficos (curva S do status report) */
+    --color-chart-plan-progress: var(--bordo-700);
+    --color-chart-real-progress: var(--bordo-400);
+    --color-chart-plan-cost: var(--azul-900);
+    --color-chart-real-cost: var(--ambar-600);
 
     --color-lamp-ok: var(--lampada-verde);
     --color-lamp-warn: var(--lampada-ambar);

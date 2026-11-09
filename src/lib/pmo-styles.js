@@ -76,6 +76,43 @@ export const PMO_STYLES = `
   .pmo-root .doc-row.clickable{cursor:pointer;border-radius:var(--radius-control);padding-left:var(--space-2);padding-right:var(--space-2);margin:0 calc(var(--space-2) * -1);}
   .pmo-root .doc-row.clickable:hover{background:var(--color-surface-muted);}
 
+  /* ===== UTILITÁRIOS (só valores da escala; nada de estilo inline nas telas) ===== */
+  .pmo-root .flush,.pmo-root .panel h3.flush{margin:0;}
+  .pmo-root .num,.pmo-root table.list .num{text-align:right;}
+  .pmo-root .strong{font-weight:700;}
+  .pmo-root .center{text-align:center;}
+  .pmo-root .nowrap{white-space:nowrap;}
+  .pmo-root .pre{white-space:pre-wrap;}
+  .pmo-root .grow{flex:1;min-width:0;}
+  .pmo-root .hidden{display:none;}
+  .pmo-root .scroll-x{overflow-x:auto;}
+  .pmo-root .t-label{font:var(--text-label);}
+  .pmo-root .t-small{font:var(--text-small);}
+  .pmo-root .t-plain{font-weight:400;color:var(--color-text-muted);}
+  .pmo-root .mt-2{margin-top:var(--space-2);} .pmo-root .mt-3{margin-top:var(--space-3);} .pmo-root .mt-4{margin-top:var(--space-4);} .pmo-root .mt-5{margin-top:var(--space-5);}
+  .pmo-root .mb-2{margin-bottom:var(--space-2);}
+  .pmo-root .hstack{display:flex;align-items:center;gap:var(--space-2);}
+  .pmo-root .hstack.wrap{flex-wrap:wrap;}
+  .pmo-root .hstack.end{align-items:flex-end;}
+  .pmo-root .spread{display:flex;justify-content:space-between;align-items:center;gap:var(--space-3);}
+  .pmo-root .section-title,.pmo-root .panel .section-title{font:var(--text-heading);color:var(--color-text);margin:var(--space-6) 0 var(--space-3);}
+  .pmo-root .empty.left{text-align:left;padding:var(--space-1) 0;}
+  .pmo-root .mb-4{margin-bottom:var(--space-4);}
+  .pmo-root .accent{color:var(--color-primary);}
+  .pmo-root .readonly-val{font:var(--text-body);padding:var(--space-2) 0;color:var(--color-text);}
+  .pmo-root .check-group{display:flex;flex-wrap:wrap;gap:var(--space-4);font:var(--text-label);}
+  .pmo-root label.check-row,.pmo-root .check-row{display:flex;align-items:center;gap:var(--space-2);font:var(--text-label);color:var(--color-text);}
+  .pmo-root .check-row input{width:auto;}
+  .pmo-root .pending-icon{width:64px;height:64px;border-radius:50%;background:var(--color-primary-soft);color:var(--color-primary);display:flex;align-items:center;justify-content:center;margin:0 auto var(--space-6);}
+  /* Campos dentro de tabelas */
+  .pmo-root table select{width:auto;min-width:7.5rem;}
+  .pmo-root input.in-money{width:7rem;} .pmo-root input.in-pct{width:4.5rem;} .pmo-root input.in-date{width:8.5rem;}
+  .pmo-root input.in-code{width:6rem;} .pmo-root .in-short{width:4.5rem;} .pmo-root .in-tiny{width:3.5rem;}
+  .pmo-root .in-auto{width:auto;} .pmo-root .in-full{width:100%;}
+  .pmo-root .is-disabled{opacity:.5;cursor:not-allowed;}
+  .pmo-root .info-lines{line-height:1.9;}
+  .pmo-root .info-lines b{font-weight:600;}
+
   /* ===== CABEÇALHO DO PROJETO (elemento-assinatura: o farol) ===== */
   .pmo-root .proj-head{display:flex;gap:var(--space-5);align-items:center;background:var(--color-surface);border:1px solid var(--color-border);border-radius:var(--radius-header);padding:var(--space-5) var(--space-6);}
   .pmo-root .proj-head .titulo{flex:1;min-width:0;}
