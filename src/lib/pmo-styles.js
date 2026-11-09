@@ -48,7 +48,6 @@ export const PMO_STYLES = `
   .pmo-root .tree-item.active{background:var(--color-primary-soft);color:var(--color-primary);border-left-color:var(--color-primary);font-weight:600;}
   .pmo-root .dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;}
   .pmo-root .dot.verde{background:var(--color-lamp-ok);} .pmo-root .dot.amarelo{background:var(--color-lamp-warn);} .pmo-root .dot.vermelho{background:var(--color-lamp-bad);} .pmo-root .dot.cinza{background:var(--color-border-control);}
-  .pmo-root .dot.azul{background:var(--color-status-none);} .pmo-root .dot.roxa{background:var(--color-border-control);}
 
   /* ===== ÁREA PRINCIPAL ===== */
   .pmo-root #main{flex:1;min-width:0;padding:var(--space-8) var(--space-10) 60px;}
