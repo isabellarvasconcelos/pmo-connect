@@ -626,19 +626,8 @@ function renderNav(){
     return;
   }
 
-  function projetoDotClass(p){
-    const st=p.status||'Backlog';
-    if(st==='Backlog') return 'cinza';
-    if(st==='Concluído') return 'azul';
-    if(st==='Cancelado') return 'roxa';
-    const m=p._metricas||calcularMetricas(p);
-    const prev=m.prevPond, real=m.realPond;
-    if(!prev||prev<=0) return 'cinza';
-    const spi=real/prev;
-    if(spi>0.96) return 'verde';
-    if(spi>=0.92) return 'amarelo';
-    return 'vermelho';
-  }
+  // Mesmo farol do cabeçalho do projeto (p.farol, recalculado em recalcularFarois).
+  function projetoDotClass(p){ return p.farol || 'cinza'; }
   function treeItem(p){ return `<div class="tree-item ${currentView==='detalhe'&&currentProjectId===p.id?'active':''}" data-action="goto-project" data-id="${p.id}"><span class="dot ${projetoDotClass(p)}"></span>${p.nome}</div>`; }
 
   nav.innerHTML = `
