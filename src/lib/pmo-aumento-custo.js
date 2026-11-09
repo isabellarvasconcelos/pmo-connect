@@ -117,7 +117,7 @@ function renderList(p){
     </tr>`).join('') : '<tr><td colspan="7" class="muted">Nenhuma solicitação de aumento de custo.</td></tr>';
   return `
     <div class="sr-head"><h3 class="flush">Aumento de custo</h3><button class="btn btn-primary btn-sm" data-action="aumento-novo">+ Nova solicitação</button></div>
-    <div class="sr-sub">Solicitações de aumento de custo do projeto — fluxo de 5 fases de aprovação.</div>
+    <div class="sr-sub">Pedidos de aumento de custo deste projeto. Cada pedido passa por 5 fases de aprovação.</div>
     <table class="list"><tr><th>Nº</th><th>Solicitante</th><th>Data</th><th>Valor Adicional</th><th>Fase Atual</th><th>Status</th><th></th></tr>${rows}</table>
   `;
 }
