@@ -53,6 +53,8 @@ As cores "luz" são vivas e servem só para pontos e para o farol. Para texto, u
 | Abas | `.tabs` + `.tab.active` | Seções de um mesmo projeto. |
 | Dados do projeto | `.meta-grid` + `.meta-box` (`.lbl` e `.val`) | Pares rótulo e valor. |
 
+Utilitários (em `pmo-styles.js`, só valores da escala): `.flush`, `.num`, `.strong`, `.muted`, `.t-label`, `.t-small`, `.mt-2` a `.mt-5`, `.mb-2`, `.mb-4`, `.hstack`, `.spread`, `.grow`, `.scroll-x`, `.section-title`, `.check-row`, e larguras de campo em tabela (`.in-money`, `.in-pct`, `.in-date`, `.in-code`). Use-os no lugar de `style="..."`. Estilo inline só para valor calculado na hora, como a largura de uma barra.
+
 Estados: todo controle tem `:hover`, `:focus-visible` (contorno bordô de 2px), desabilitado e, quando se aplica, selecionado (`.active`). Ao criar um componente, desenhe todos esses estados.
 
 - **Faça:** uma etiqueta de farol por linha de tabela.
