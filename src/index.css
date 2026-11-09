@@ -3,29 +3,31 @@
 @tailwind utilities;
 
 /*
-  Design system "Farol" do PMO Connect. Regras de uso em docs/design-system.md.
+  Design system "Farol" do PMO Connect (marca em azul-aço). Regras de uso em docs/design-system.md.
   Camadas: primitivos (valores crus) → semânticos (propósito) → compatibilidade com Tailwind/shadcn.
   Telas e componentes usam só os semânticos (--color-*, --space-*, --radius-*, --text-*).
 */
 @layer base {
   :root {
     /* ---------- 1. Primitivos: só os semânticos usam ---------- */
-    --bordo-50: #F7ECEC;
-    --bordo-100: #EFD9D9;
-    --bordo-700: #7C1D1F; /* cor da marca */
-    --bordo-800: #5E1517;
+    /* Marca: azul-aço */
+    --marca-50: #E9F0F6;
+    --marca-100: #D2E0EC;
+    --marca-400: #6B8FB0;
+    --marca-700: #24476B; /* cor da marca */
+    --marca-800: #1B3652;
 
+    /* Cinzas levemente azulados, da mesma família da marca */
     --cinza-0: #FFFFFF;
-    --cinza-50: #F1F2F4;
-    --cinza-100: #E9EBEE;
-    --cinza-200: #E1E3E8;
-    --cinza-400: #8A9099;
-    --cinza-600: #5B616B;
-    --cinza-900: #1D2024;
+    --cinza-50: #F0F3F5;
+    --cinza-100: #E5EAEE;
+    --cinza-200: #DCE3E8;
+    --cinza-400: #84929E;
+    --cinza-600: #52606C;
+    --cinza-700: #3E4C5A;
+    --cinza-900: #18222B;
 
-    --bordo-400: #D9575A;
-    --azul-900: #1A2D54;
-    --ambar-600: #C07A00;
+    --ambar-600: #B9772A;
     --verde-700: #1E7B4C;
     --ambar-700: #9A5B00;
     --vermelho-700: #B42F25;
@@ -37,6 +39,26 @@
     --lampada-apagada: #3A3E45;
     --caixa-farol: #23262B;
 
+    /* Noite: base do modo escuro (azul-acinzentado, nunca preto puro) */
+    --noite-950: #0E141A;
+    --noite-900: #151E26;
+    --noite-850: #1B2630;
+    --noite-800: #24313C;
+    --noite-700: #2A3742;
+    --noite-500: #5F7080;
+    --noite-300: #9DABB7;
+    --noite-100: #E4EAEF;
+    --marca-noite-300: #8FB3D6; /* marca clareada para ler sobre fundo escuro */
+    --marca-noite-200: #B3CCE4;
+    --marca-noite-500: #5E86AD;
+    --marca-noite-850: #26405A;
+    --marca-noite-900: #1C2E40;
+    --marca-noite-tinta: #0E1A26; /* texto sobre a marca clareada */
+    --verde-noite: #5FCB92;
+    --ambar-noite: #F2B652;
+    --ambar-noite-grafico: #E2A458;
+    --vermelho-noite: #F48A80;
+
     /* ---------- 2. Semânticos: o que telas e componentes usam ---------- */
     --color-page: var(--cinza-50);
     --color-surface: var(--cinza-0);
@@ -45,12 +67,13 @@
     --color-text-muted: var(--cinza-600);
     --color-border: var(--cinza-200);
     --color-border-control: var(--cinza-400);
-    --color-primary: var(--bordo-700);
-    --color-primary-hover: var(--bordo-800);
+    --color-primary: var(--marca-700);
+    --color-primary-hover: var(--marca-800);
     --color-on-primary: var(--cinza-0);
-    --color-primary-soft: var(--bordo-50);
-    --color-primary-soft-strong: var(--bordo-100);
-    --color-focus: var(--bordo-700);
+    --color-primary-soft: var(--marca-50);
+    --color-primary-soft-strong: var(--marca-100);
+    --color-primary-muted: var(--marca-400);
+    --color-focus: var(--marca-700);
     --color-track: var(--cinza-100);
 
     --color-status-ok: var(--verde-700);
@@ -63,10 +86,21 @@
     --color-status-none-bg: var(--cinza-100);
 
     /* Gráficos (curva S do status report) */
-    --color-chart-plan-progress: var(--bordo-700);
-    --color-chart-real-progress: var(--bordo-400);
-    --color-chart-plan-cost: var(--azul-900);
+    --color-chart-plan-progress: var(--marca-700);
+    --color-chart-real-progress: var(--marca-400);
+    --color-chart-plan-cost: var(--cinza-700);
     --color-chart-real-cost: var(--ambar-600);
+    /* Barras de custo: TAP em cinza, previsto em azul claro, realizado na cor da marca */
+    --color-chart-budget: var(--cinza-400);
+    --color-chart-forecast: var(--marca-400);
+    --color-chart-actual: var(--marca-700);
+
+    /* Fases do projeto (dashboard), da mais clara à mais escura */
+    --color-phase-1: var(--marca-100);
+    --color-phase-1-text: var(--cinza-900);
+    --color-phase-2: var(--marca-400);
+    --color-phase-3: var(--marca-700);
+    --color-phase-4: var(--cinza-700);
 
     --color-lamp-ok: var(--lampada-verde);
     --color-lamp-warn: var(--lampada-ambar);
@@ -113,29 +147,29 @@
     --ease-out: cubic-bezier(0.2, 0.7, 0.3, 1);
 
     /* ---------- 3. Compatibilidade com Tailwind/shadcn (login, privacidade, componentes ui/) ---------- */
-    --background: 220 12% 95.1%;
-    --foreground: 214 10.8% 12.7%;
+    --background: 204 20% 95.1%;
+    --foreground: 208 28.4% 13.1%;
     --card: 0 0% 100%;
-    --card-foreground: 214 10.8% 12.7%;
+    --card-foreground: 208 28.4% 13.1%;
     --popover: 0 0% 100%;
-    --popover-foreground: 214 10.8% 12.7%;
-    --primary: 359 62.1% 30%;
+    --popover-foreground: 208 28.4% 13.1%;
+    --primary: 210 49.7% 28%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 216 12.8% 92.4%;
-    --secondary-foreground: 214 10.8% 12.7%;
-    --muted: 220 12% 95.1%;
-    --muted-foreground: 218 8.1% 38.8%;
-    --accent: 0 40.7% 94.7%;
-    --accent-foreground: 359 62.1% 30%;
+    --secondary: 207 20.9% 91.6%;
+    --secondary-foreground: 208 28.4% 13.1%;
+    --muted: 204 20% 95.1%;
+    --muted-foreground: 208 13.7% 37.3%;
+    --accent: 208 41.9% 93.9%;
+    --accent-foreground: 210 49.7% 28%;
     --destructive: 4 65.9% 42.5%;
     --destructive-foreground: 0 0% 100%;
-    --border: 223 13.2% 89.6%;
-    --input: 216 6.8% 57.1%;
-    --ring: 359 62.1% 30%;
-    --chart-1: 359 62.1% 30%;
+    --border: 205 20.7% 88.6%;
+    --input: 208 11.8% 56.9%;
+    --ring: 210 49.7% 28%;
+    --chart-1: 210 49.7% 28%;
     --chart-2: 150 61% 30%;
     --chart-3: 36 100% 30%;
-    --chart-4: 218 8.1% 38.8%;
+    --chart-4: 209 30.4% 55.5%;
     --chart-5: 4 65.9% 42.5%;
     --radius: 0.5rem;
     --font-heading: var(--font-sans);
@@ -143,14 +177,165 @@
     --font-display: var(--font-sans);
     --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
     --sidebar-background: 0 0% 100%;
-    --sidebar-foreground: 218 8.1% 38.8%;
-    --sidebar-primary: 359 62.1% 30%;
+    --sidebar-foreground: 208 13.7% 37.3%;
+    --sidebar-primary: 210 49.7% 28%;
     --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 0 40.7% 94.7%;
-    --sidebar-accent-foreground: 359 62.1% 30%;
-    --sidebar-border: 223 13.2% 89.6%;
-    --sidebar-ring: 359 62.1% 30%;
+    --sidebar-accent: 208 41.9% 93.9%;
+    --sidebar-accent-foreground: 210 49.7% 28%;
+    --sidebar-border: 205 20.7% 88.6%;
+    --sidebar-ring: 210 49.7% 28%;
   }
+
+  /* ---------- 4. Modo escuro: troca só os semânticos ----------
+     Segue o sistema; a escolha feita no menu (data-theme no <html>) vence. */
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      color-scheme: dark;
+      --color-page: var(--noite-950);
+      --color-surface: var(--noite-900);
+      --color-surface-muted: var(--noite-850);
+      --color-text: var(--noite-100);
+      --color-text-muted: var(--noite-300);
+      --color-border: var(--noite-700);
+      --color-border-control: var(--noite-500);
+      --color-primary: var(--marca-noite-300);
+      --color-primary-hover: var(--marca-noite-200);
+      --color-on-primary: var(--marca-noite-tinta);
+      --color-primary-soft: var(--marca-noite-900);
+      --color-primary-soft-strong: var(--marca-noite-850);
+      --color-primary-muted: var(--marca-noite-500);
+      --color-focus: var(--marca-noite-300);
+      --color-track: var(--noite-800);
+      --color-status-ok: var(--verde-noite);
+      --color-status-warn: var(--ambar-noite);
+      --color-status-bad: var(--vermelho-noite);
+      --color-status-none: var(--noite-300);
+      --color-status-ok-bg: color-mix(in srgb, var(--verde-noite) 16%, var(--noite-900));
+      --color-status-warn-bg: color-mix(in srgb, var(--ambar-noite) 16%, var(--noite-900));
+      --color-status-bad-bg: color-mix(in srgb, var(--vermelho-noite) 16%, var(--noite-900));
+      --color-status-none-bg: var(--noite-800);
+      --color-chart-plan-progress: var(--marca-noite-300);
+      --color-chart-real-progress: var(--marca-noite-500);
+      --color-chart-plan-cost: var(--noite-300);
+      --color-chart-real-cost: var(--ambar-noite-grafico);
+      --color-chart-budget: var(--noite-500);
+      --color-chart-forecast: var(--marca-noite-500);
+      --color-chart-actual: var(--marca-noite-300);
+      --color-phase-1: var(--marca-noite-850);
+      --color-phase-1-text: var(--noite-100);
+      --color-phase-2: var(--marca-noite-500);
+      --color-phase-3: var(--marca-noite-300);
+      --color-phase-4: var(--noite-300);
+      --shadow-overlay: 0 8px 24px rgb(0 0 0 / 0.5);
+
+      --background: 210 30% 7.8%;
+      --foreground: 207 25.6% 91.6%;
+      --card: 208 28.8% 11.6%;
+      --card-foreground: 207 25.6% 91.6%;
+      --popover: 208 28.8% 11.6%;
+      --popover-foreground: 207 25.6% 91.6%;
+      --primary: 210 46.4% 70%;
+      --primary-foreground: 210 46.2% 10.2%;
+      --secondary: 209 28% 14.7%;
+      --secondary-foreground: 207 25.6% 91.6%;
+      --muted: 209 28% 14.7%;
+      --muted-foreground: 208 15.3% 66.7%;
+      --accent: 210 39.1% 18%;
+      --accent-foreground: 210 46.4% 70%;
+      --destructive: 5 84.1% 72.9%;
+      --destructive-foreground: 210 30% 7.8%;
+      --border: 207 22.2% 21.2%;
+      --input: 209 14.8% 43.7%;
+      --ring: 210 46.4% 70%;
+      --chart-1: 210 46.4% 70%;
+      --chart-2: 148 50.9% 58.4%;
+      --chart-3: 38 86% 63.5%;
+      --chart-4: 210 32.5% 52.4%;
+      --chart-5: 5 84.1% 72.9%;
+      --sidebar-background: 208 28.8% 11.6%;
+      --sidebar-foreground: 208 15.3% 66.7%;
+      --sidebar-primary: 210 46.4% 70%;
+      --sidebar-primary-foreground: 210 46.2% 10.2%;
+      --sidebar-accent: 210 39.1% 18%;
+      --sidebar-accent-foreground: 210 46.4% 70%;
+      --sidebar-border: 207 22.2% 21.2%;
+      --sidebar-ring: 210 46.4% 70%;
+    }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --color-page: var(--noite-950);
+    --color-surface: var(--noite-900);
+    --color-surface-muted: var(--noite-850);
+    --color-text: var(--noite-100);
+    --color-text-muted: var(--noite-300);
+    --color-border: var(--noite-700);
+    --color-border-control: var(--noite-500);
+    --color-primary: var(--marca-noite-300);
+    --color-primary-hover: var(--marca-noite-200);
+    --color-on-primary: var(--marca-noite-tinta);
+    --color-primary-soft: var(--marca-noite-900);
+    --color-primary-soft-strong: var(--marca-noite-850);
+    --color-primary-muted: var(--marca-noite-500);
+    --color-focus: var(--marca-noite-300);
+    --color-track: var(--noite-800);
+    --color-status-ok: var(--verde-noite);
+    --color-status-warn: var(--ambar-noite);
+    --color-status-bad: var(--vermelho-noite);
+    --color-status-none: var(--noite-300);
+    --color-status-ok-bg: color-mix(in srgb, var(--verde-noite) 16%, var(--noite-900));
+    --color-status-warn-bg: color-mix(in srgb, var(--ambar-noite) 16%, var(--noite-900));
+    --color-status-bad-bg: color-mix(in srgb, var(--vermelho-noite) 16%, var(--noite-900));
+    --color-status-none-bg: var(--noite-800);
+    --color-chart-plan-progress: var(--marca-noite-300);
+    --color-chart-real-progress: var(--marca-noite-500);
+    --color-chart-plan-cost: var(--noite-300);
+    --color-chart-real-cost: var(--ambar-noite-grafico);
+    --color-chart-budget: var(--noite-500);
+    --color-chart-forecast: var(--marca-noite-500);
+    --color-chart-actual: var(--marca-noite-300);
+    --color-phase-1: var(--marca-noite-850);
+    --color-phase-1-text: var(--noite-100);
+    --color-phase-2: var(--marca-noite-500);
+    --color-phase-3: var(--marca-noite-300);
+    --color-phase-4: var(--noite-300);
+    --shadow-overlay: 0 8px 24px rgb(0 0 0 / 0.5);
+
+    --background: 210 30% 7.8%;
+    --foreground: 207 25.6% 91.6%;
+    --card: 208 28.8% 11.6%;
+    --card-foreground: 207 25.6% 91.6%;
+    --popover: 208 28.8% 11.6%;
+    --popover-foreground: 207 25.6% 91.6%;
+    --primary: 210 46.4% 70%;
+    --primary-foreground: 210 46.2% 10.2%;
+    --secondary: 209 28% 14.7%;
+    --secondary-foreground: 207 25.6% 91.6%;
+    --muted: 209 28% 14.7%;
+    --muted-foreground: 208 15.3% 66.7%;
+    --accent: 210 39.1% 18%;
+    --accent-foreground: 210 46.4% 70%;
+    --destructive: 5 84.1% 72.9%;
+    --destructive-foreground: 210 30% 7.8%;
+    --border: 207 22.2% 21.2%;
+    --input: 209 14.8% 43.7%;
+    --ring: 210 46.4% 70%;
+    --chart-1: 210 46.4% 70%;
+    --chart-2: 148 50.9% 58.4%;
+    --chart-3: 38 86% 63.5%;
+    --chart-4: 210 32.5% 52.4%;
+    --chart-5: 5 84.1% 72.9%;
+    --sidebar-background: 208 28.8% 11.6%;
+    --sidebar-foreground: 208 15.3% 66.7%;
+    --sidebar-primary: 210 46.4% 70%;
+    --sidebar-primary-foreground: 210 46.2% 10.2%;
+    --sidebar-accent: 210 39.1% 18%;
+    --sidebar-accent-foreground: 210 46.4% 70%;
+    --sidebar-border: 207 22.2% 21.2%;
+    --sidebar-ring: 210 46.4% 70%;
+  }
+  :root { color-scheme: light; }
+  :root[data-theme="dark"] { color-scheme: dark; }
 
   @media (prefers-reduced-motion: reduce) {
     :root {
@@ -167,4 +352,13 @@
   body {
     @apply bg-background text-foreground font-body;
   }
+}
+
+/* Logo: versão branca no modo escuro */
+.logo-escuro { display: none; }
+:root[data-theme="dark"] .logo-claro { display: none; }
+:root[data-theme="dark"] .logo-escuro { display: inline-block; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .logo-claro { display: none; }
+  :root:not([data-theme="light"]) .logo-escuro { display: inline-block; }
 }

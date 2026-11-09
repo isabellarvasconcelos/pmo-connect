@@ -137,7 +137,7 @@ function renderTimeline(s){
     let dotColor;
     if(final && n === s.fase_atual) dotColor = s.status === 'Aprovada' ? 'var(--verde)' : 'var(--vermelho)';
     else if(s.fase_atual > n) dotColor = 'var(--verde)';
-    else if(s.fase_atual === n) dotColor = 'var(--bordo)';
+    else if(s.fase_atual === n) dotColor = 'var(--color-primary)';
     else dotColor = 'var(--cinza)';
     const isCurrent = (s.fase_atual === n);
     return `<div style="display:flex;gap:12px;padding:10px 0;border-bottom:1px solid var(--border-light);${n === 5 ? 'border-bottom:none;' : ''}">
@@ -199,7 +199,7 @@ function renderDetail(s, p, ctx){
       ${ftxt('Valor Original Aprovado (R$)', numInput('ac_vOrig', data.valor_original_aprovado))}
       ${ftxt('Valor Adicional Solicitado (R$)', numInput('ac_vAdic', data.valor_adicional_solicitado))}
     </div>
-    <div class="field"><label>Novo valor total (R$)</label><div style="font-size:16px;font-weight:700;color:var(--bordo);"><span id="ac_vTotal">${fmtBRL((data.valor_original_aprovado || 0) + (data.valor_adicional_solicitado || 0))}</span></div></div>
+    <div class="field"><label>Novo valor total (R$)</label><div style="font-size:16px;font-weight:700;color:var(--color-primary);"><span id="ac_vTotal">${fmtBRL((data.valor_original_aprovado || 0) + (data.valor_adicional_solicitado || 0))}</span></div></div>
   `;
 
   const enviarLabel = (s && s.status === 'Devolvida para ajuste') ? 'Reenviar Solicitação' : 'Enviar Solicitação';

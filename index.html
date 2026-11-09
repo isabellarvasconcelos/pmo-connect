@@ -1,11 +1,19 @@
 <!doctype html>
-<html lang="en">
+<html lang="pt-BR">
   <head>
+    <script>
+      // Aplica o tema escolhido antes de pintar a página, para não piscar no claro.
+      try { var t = localStorage.getItem('pmo_tema'); if (t === 'dark' || t === 'light') document.documentElement.dataset.theme = t; } catch (e) {}
+    </script>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/jpeg" href="/logo.jpg" />
+    <link rel="icon" type="image/svg+xml" href="/icone.svg" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="manifest" href="/manifest.json" />
-    <title>PMO — Escritório de Projetos</title>
+    <title>PMO Connect</title>
+    <meta name="theme-color" content="#24476B" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#151E26" media="(prefers-color-scheme: dark)" />
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/frappe-gantt/1.2.1/frappe-gantt.min.css">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/frappe-gantt/1.2.1/frappe-gantt.umd.min.js"></script>
   </head>

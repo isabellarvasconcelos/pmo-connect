@@ -5,11 +5,8 @@ export default function AuthLayout({ icon: Icon, title, subtitle, footer, childr
     <div className="min-h-screen flex items-center justify-center bg-background px-4">
       <div className="w-full max-w-md">
         <div className="text-center mb-10">
-          <img
-            src="/logo-bordo.png"
-            alt="PMO — Escritório de Projetos"
-            className="h-16 w-auto mx-auto mb-6"
-          />
+          <img src="/logo.svg" alt="PMO Connect" className="h-12 w-auto mb-6 logo-claro" />
+          <img src="/logo-branco.svg" alt="PMO Connect" className="h-12 w-auto mb-6 logo-escuro" />
           <h1 className="text-3xl font-bold tracking-tight text-foreground">{title}</h1>
           {subtitle && <p className="text-muted-foreground mt-2">{subtitle}</p>}
         </div>
