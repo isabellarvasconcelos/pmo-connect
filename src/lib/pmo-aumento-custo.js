@@ -95,12 +95,12 @@ function collectAumentoForm(){
 /* ---------- render ---------- */
 function statusBadge(st){
   const map = {
-    'Aprovada': ['var(--verde)', 'rgba(46,125,70,.1)'],
-    'Reprovada': ['var(--vermelho)', 'rgba(178,58,46,.1)'],
+    'Aprovada': ['var(--color-status-ok)', 'var(--color-status-ok-bg)'],
+    'Reprovada': ['var(--color-status-bad)', 'var(--color-status-bad-bg)'],
     'Rascunho': ['var(--ink-soft)', 'var(--bg-soft)'],
-    'Devolvida para ajuste': ['var(--amarelo)', 'rgba(198,132,31,.12)'],
+    'Devolvida para ajuste': ['var(--color-status-warn)', 'var(--color-status-warn-bg)'],
   };
-  const c = map[st] || ['var(--bordo)', 'rgba(124,29,31,.1)'];
+  const c = map[st] || ['var(--color-primary)', 'var(--color-primary-soft)'];
   return `<span class="farol-pill" style="color:${c[0]};background:${c[1]};"><span class="dot" style="background:${c[0]};"></span>${escapeHtml(st || '—')}</span>`;
 }
 
@@ -114,9 +114,9 @@ function renderList(p){
       <td>Fase ${s.fase_atual} — ${escapeHtml(FASE_NOMES[s.fase_atual] || '')}</td>
       <td>${statusBadge(s.status)}</td>
       <td><button class="btn btn-ghost btn-sm" data-action="aumento-ver" data-sid="${s.id}">Ver</button></td>
-    </tr>`).join('') : '<tr><td colspan="7" style="color:var(--ink-soft);">Nenhuma solicitação de aumento de custo.</td></tr>';
+    </tr>`).join('') : '<tr><td colspan="7" class="muted">Nenhuma solicitação de aumento de custo.</td></tr>';
   return `
-    <div class="sr-head"><h3 style="margin:0;">Aumento de Custo</h3><button class="btn btn-primary btn-sm" data-action="aumento-novo">+ Nova Solicitação</button></div>
+    <div class="sr-head"><h3 class="flush">Aumento de custo</h3><button class="btn btn-primary btn-sm" data-action="aumento-novo">+ Nova Solicitação</button></div>
     <div class="sr-sub">Solicitações de aumento de custo do projeto — fluxo de 5 fases de aprovação.</div>
     <table class="list"><tr><th>Nº</th><th>Solicitante</th><th>Data</th><th>Valor Adicional</th><th>Fase Atual</th><th>Status</th><th></th></tr>${rows}</table>
   `;
@@ -142,7 +142,7 @@ function renderTimeline(s){
     const isCurrent = (s.fase_atual === n);
     return `<div style="display:flex;gap:12px;padding:10px 0;border-bottom:1px solid var(--border-light);${n === 5 ? 'border-bottom:none;' : ''}">
       <div><span style="display:inline-block;width:14px;height:14px;border-radius:50%;background:${dotColor};flex-shrink:0;margin-top:3px;"></span></div>
-      <div style="flex:1;">
+      <div class="grow">
         <div style="font-weight:${isCurrent ? 700 : 500};font-size:13.5px;">Fase ${n} — ${escapeHtml(FASE_NOMES[n])}</div>
         ${audit}
       </div>
@@ -164,22 +164,22 @@ function renderDetail(s, p, ctx){
   const selInput = (id, opts, v, ph) => e
     ? `<select id="${id}" onchange="window.__aumentoCond()">${ph ? `<option value="">${ph}</option>` : ''}${opts.map(o => `<option value="${escapeHtml(o)}" ${o === v ? 'selected' : ''}>${escapeHtml(o)}</option>`).join('')}</select>`
     : escapeHtml(v || '—');
-  const area = (id, v) => e ? `<textarea id="${id}">${escapeHtml(v || '')}</textarea>` : `<div style="white-space:pre-wrap;">${escapeHtml(v || '—')}</div>`;
+  const area = (id, v) => e ? `<textarea id="${id}">${escapeHtml(v || '')}</textarea>` : `<div class="pre">${escapeHtml(v || '—')}</div>`;
 
   const showComprado = data.contemplado_no_tap === 'Sim';
   const showOnde = showComprado && data.item_ja_comprado === 'Não';
   const showDesc = data.houve_mudanca_escopo === 'Sim';
   const showEst = data.contempla_totalidade === 'Há risco de custo adicional futuro';
 
-  const h3 = (t) => `<h3 style="font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--bordo-dark);margin:18px 0 10px;">${t}</h3>`;
+  const h3 = (t) => `<h3 class="section-title">${t}</h3>`;
 
   const formHtml = `
     ${h3('Identificação')}
     <div class="row2">
       ${ftxt('Área Solicitante', txtInput('ac_area', data.area_solicitante))}
-      <div class="field"><label>Solicitante</label><div style="font-size:13.5px;padding:.5rem 0;color:var(--ink);">${escapeHtml(solicitante || '—')}</div></div>
+      <div class="field"><label>Solicitante</label><div class="readonly-val">${escapeHtml(solicitante || '—')}</div></div>
     </div>
-    <div class="field"><label>Data da Solicitação</label><div style="font-size:13.5px;padding:.5rem 0;color:var(--ink);">${escapeHtml(data_solicitacao || '—')}</div></div>
+    <div class="field"><label>Data da Solicitação</label><div class="readonly-val">${escapeHtml(data_solicitacao || '—')}</div></div>
 
     ${h3('Diagnóstico')}
     ${ftxt('Contemplado no TAP?', selInput('ac_contTap', SIM_NAO, data.contemplado_no_tap, 'Selecione'))}
@@ -217,24 +217,24 @@ function renderDetail(s, p, ctx){
     if(canAct){
       const acoes = FASE_ACOES[s.fase_atual];
       actionArea = `
-        <div class="panel" style="margin-top:18px;">
-          <h3>Ação da Fase ${s.fase_atual} — ${escapeHtml(FASE_NOMES[s.fase_atual])}</h3>
+        <div class="panel mt-4">
+          <h3>Ação da fase ${s.fase_atual} — ${escapeHtml(FASE_NOMES[s.fase_atual])}</h3>
           <div class="field"><label>Comentário <span class="req">*</span></label><textarea id="ac_coment" placeholder="Comentário obrigatório..."></textarea></div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <div class="hstack wrap">
             ${acoes.map(a => `<button class="btn ${a.v === 'Reprovar' ? 'btn-reject' : a.v === 'Devolver para ajuste' ? 'btn-ghost' : 'btn-approve'} btn-sm" data-action="aumento-acao" data-sid="${s.id}" data-fase="${s.fase_atual}" data-acao="${escapeHtml(a.v)}" data-prox="${a.prox == null ? '' : a.prox}" data-status="${escapeHtml(a.status)}">${escapeHtml(a.v)}</button>`).join('')}
           </div>
         </div>`;
     } else {
-      actionArea = `<div class="panel" style="margin-top:18px;"><h3>Ação da Fase ${s.fase_atual} — ${escapeHtml(FASE_NOMES[s.fase_atual])}</h3><div class="sr-sub">${emailConfig ? 'Aguardando ação do responsável configurado (' + escapeHtml(emailConfig) + ').' : 'Nenhum e-mail configurado para esta fase em Configuração do Site.'}</div></div>`;
+      actionArea = `<div class="panel mt-4"><h3>Ação da fase ${s.fase_atual} — ${escapeHtml(FASE_NOMES[s.fase_atual])}</h3><div class="sr-sub">${emailConfig ? 'Aguardando ação do responsável configurado (' + escapeHtml(emailConfig) + ').' : 'Nenhum e-mail configurado para esta fase em Configuração do Site.'}</div></div>`;
     }
   }
 
-  const timeline = s ? `<div class="panel" style="margin-top:18px;"><h3>Fluxo de Aprovação</h3>${renderTimeline(s)}</div>` : '';
+  const timeline = s ? `<div class="panel mt-4"><h3>Fluxo de aprovação</h3>${renderTimeline(s)}</div>` : '';
   const numLabel = s ? `#${String(s.numero || 0).padStart(3, '0')}` : 'Nova Solicitação';
 
   return `
-    <div class="sr-head"><h3 style="margin:0;">Aumento de Custo — ${numLabel}</h3><button class="btn btn-ghost btn-sm" data-action="aumento-voltar">Voltar</button></div>
-    ${s ? `<div style="margin-bottom:6px;">${statusBadge(s.status)}</div>` : ''}
+    <div class="sr-head"><h3 class="flush">Aumento de custo: ${numLabel}</h3><button class="btn btn-ghost btn-sm" data-action="aumento-voltar">Voltar</button></div>
+    ${s ? `<div class="mb-2">${statusBadge(s.status)}</div>` : ''}
     <div class="panel">${formHtml}${buttons}</div>
     ${timeline}
     ${actionArea}

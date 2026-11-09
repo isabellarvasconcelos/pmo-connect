@@ -156,7 +156,7 @@ function renderPendingApproval(){
   main.innerHTML = `
     <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:60vh;text-align:center;padding:40px;">
       <div style="background:#fff;border:1px solid var(--border);border-radius:10px;padding:48px 40px;max-width:480px;width:100%;">
-        <div style="width:64px;height:64px;border-radius:50%;background:rgba(131,32,35,.1);display:flex;align-items:center;justify-content:center;margin:0 auto 24px;">
+        <div class="pending-icon">
           <svg viewBox="0 0 24 24" fill="none" stroke="var(--bordo)" stroke-width="2" width="32" height="32"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>
         </div>
         <h2 style="font-size:20px;font-weight:bold;margin:0 0 12px;color:var(--ink);">Acesso Pendente de Aprovação</h2>
@@ -173,7 +173,7 @@ function renderPendingApproval(){
         <div style="background:var(--bg-soft);border-radius:6px;padding:14px;font-size:12.5px;color:var(--ink-soft);">
           ✅ Solicitação enviada — aguardando aprovação do administrador.
         </div>`}
-        <div style="margin-top:20px;">
+        <div class="mt-5">
           <button class="btn btn-ghost btn-sm" data-action="logout">Sair</button>
         </div>
       </div>
@@ -302,7 +302,7 @@ function escapeHtml(s){ if(s==null) return ''; return String(s).replace(/&/g,'&a
 
 /* ===================== STATUS REPORT — helpers ===================== */
 const SR_FASES = ['Iniciação','Planejamento','Execução','Encerramento'];
-const SR_CORES = {pp:'#832023', pr:'#F26868', cp:'#1A2D54', cr:'#C07A00'};
+const SR_CORES = {pp:'var(--color-chart-plan-progress)', pr:'var(--color-chart-real-progress)', cp:'var(--color-chart-plan-cost)', cr:'var(--color-chart-real-cost)'};
 const SR_NOMES = {pp:'Prazo Previsto', pr:'Prazo Realizado', cp:'Custo Previsto', cr:'Custo Realizado'};
 const brl = v => (typeof v==='number') ? v.toLocaleString('pt-BR',{style:'currency',currency:'BRL',maximumFractionDigits:0}) : (v||'a definir');
 function fmtK(v){
@@ -323,17 +323,17 @@ function curvaCombinada(serie){
   function linha(key,cor,yfn,dash,fmt){
     const pts=serie.map((p,i)=>typeof p[key]==='number'?{x:x(i),y:yfn(p[key]),v:p[key]}:null).filter(Boolean);
     if(!pts.length) return '';
-    let s=`<polyline fill="none" stroke="${cor}" stroke-width="2.6" ${dash?'stroke-dasharray="6 4"':''} points="${pts.map(p=>p.x+','+p.y).join(' ')}"/>`;
-    pts.forEach(p=>{ s+=`<circle cx="${p.x}" cy="${p.y}" r="3.6" fill="${cor}"/>`; const dy=(key==='pr'||key==='cr')?16:-8; s+=`<text x="${p.x}" y="${p.y+dy}" text-anchor="middle" fill="${cor}" font-weight="600" style="font-size:9.5px">${fmt(p.v)}</text>`; });
+    let s=`<polyline fill="none" style="stroke:${cor}" stroke-width="2.6" ${dash?'stroke-dasharray="6 4"':''} points="${pts.map(p=>p.x+','+p.y).join(' ')}"/>`;
+    pts.forEach(p=>{ s+=`<circle cx="${p.x}" cy="${p.y}" r="3.6" style="fill:${cor}"/>`; const dy=(key==='pr'||key==='cr')?16:-8; s+=`<text x="${p.x}" y="${p.y+dy}" text-anchor="middle" font-weight="600" style="fill:${cor};font-size:var(--font-size-small)">${fmt(p.v)}</text>`; });
     return s;
   }
-  const grid=[0,.25,.5,.75,1].map(f=>{const yy=padT+f*(H-padB-padT); return `<line x1="${padL}" y1="${yy}" x2="${W-padR}" y2="${yy}" stroke="rgba(36,23,22,.07)"/>`;}).join('');
+  const grid=[0,.25,.5,.75,1].map(f=>{const yy=padT+f*(H-padB-padT); return `<line x1="${padL}" y1="${yy}" x2="${W-padR}" y2="${yy}" style="stroke:var(--color-border)"/>`;}).join('');
   const eixoP=[0,.5,1].map(f=>`<text x="${padL-6}" y="${H-padB-f*(H-padB-padT)+3}" text-anchor="end">${Math.round(maxP*f)}%</text>`).join('');
   const eixoC=temCusto?[0,.5,1].map(f=>`<text x="${W-padR+6}" y="${H-padB-f*(H-padB-padT)+3}" text-anchor="start">${fmtK(maxC*f)}</text>`).join(''):'';
   const labels=serie.map((p,i)=>`<text x="${x(i)}" y="${H-padB+16}" text-anchor="middle">${p.m}</text>`).join('');
   const fmtPct=v=>Math.round(v)+'%';
   const svg=`<svg class="sr-curve-svg" viewBox="0 0 ${W} ${H}" style="width:100%;height:auto">${grid}${eixoP}${eixoC}${labels}${linha('pp',SR_CORES.pp,yP,true,fmtPct)}${linha('pr',SR_CORES.pr,yP,false,fmtPct)}${temCusto?linha('cp',SR_CORES.cp,yC,true,fmtK):''}${temCusto?linha('cr',SR_CORES.cr,yC,false,fmtK):''}</svg>`;
-  const leg=['pp','pr','cp','cr'].filter(k=>k[0]!=='c'||temCusto).map(k=>`<span><svg width="26" height="8"><line x1="0" y1="4" x2="26" y2="4" stroke="${SR_CORES[k]}" stroke-width="2.6" ${k==='pp'||k==='cp'?'stroke-dasharray="6 4"':''}/></svg> ${SR_NOMES[k]}</span>`).join('');
+  const leg=['pp','pr','cp','cr'].filter(k=>k[0]!=='c'||temCusto).map(k=>`<span><svg width="26" height="8"><line x1="0" y1="4" x2="26" y2="4" style="stroke:${SR_CORES[k]}" stroke-width="2.6" ${k==='pp'||k==='cp'?'stroke-dasharray="6 4"':''}/></svg> ${SR_NOMES[k]}</span>`).join('');
   return svg+`<div class="sr-legend">${leg}</div>`;
 }
 
@@ -369,7 +369,7 @@ function computeOI(o){
 /* ===================== RISCOS — classificação ===================== */
 const RISCO_NIVEL = {1:'Muito Baixo',2:'Baixo',3:'Moderado',4:'Alto',5:'Muito Alto'};
 const RISCO_PROB = {1:'Muito Baixa',2:'Baixa',3:'Moderada',4:'Alta',5:'Muito Alta'};
-function riscoClassifInfo(grau){ if(grau<=4) return {label:'Não Significativo', bg:'#C6EFCE', color:'#006100'}; if(grau<=12) return {label:'Importante', bg:'#FFEB9C', color:'#9C6500'}; return {label:'Significativo', bg:'#FFC7CE', color:'#9C0006'}; }
+function riscoClassifInfo(grau){ if(grau<=4) return {label:'Não significativo', bg:'var(--color-status-ok-bg)', color:'var(--color-status-ok)'}; if(grau<=12) return {label:'Importante', bg:'var(--color-status-warn-bg)', color:'var(--color-status-warn)'}; return {label:'Significativo', bg:'var(--color-status-bad-bg)', color:'var(--color-status-bad)'}; }
 
 /* ===================== GUID ===================== */
 function guid(){ if(typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID(); return 'g'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,10); }
@@ -644,7 +644,7 @@ function renderNav(){
   nav.innerHTML = `
     <div class="nav-item" data-action="toggle-sidebar" style="cursor:pointer;justify-content:space-between;">${svgIcon('menu')} <span style="font-size:10px;opacity:.6;">Recolher</span></div>
     <div class="nav-item ${currentView==='dashboard'?'active':''}" data-action="goto" data-view="dashboard">${svgIcon('dashboard')} Dashboard</div>
-    <div class="nav-item" data-action="toggle-tree" style="cursor:pointer;">${svgIcon('folder')} Portfólio de Projetos</div>
+    <div class="nav-item" data-action="toggle-tree">${svgIcon('folder')} Portfólio de projetos</div>
     <div class="tree">
       <div class="tree-group" data-action="toggle-group" data-group="ATIVOS">${treeOpen.ATIVOS?'▾':'▸'} Projetos ativos (${emAndamento.length})</div>
       ${treeOpen.ATIVOS ? emAndamento.map(treeItem).join('') : ''}
@@ -653,13 +653,13 @@ function renderNav(){
       <div class="tree-group" data-action="toggle-group" data-group="ENCERRADOS">${treeOpen.ENCERRADOS?'▾':'▸'} Projetos encerrados (${encerrados.length})</div>
       ${treeOpen.ENCERRADOS ? encerrados.map(treeItem).join('') : ''}
     </div>
-    <div class="nav-item ${currentView==='solicitar'?'active':''}" data-action="goto" data-view="solicitar">${svgIcon('plus')} Solicitar Criação de Projeto</div>
-    ${isAdmin() ? `<div class="nav-item ${currentView==='aprovar'?'active':''}" data-action="goto" data-view="aprovar">${svgIcon('check')} Aprovar Criação de Projeto ${pendentes.length ? `<span class="nav-badge">${pendentes.length}</span>` : ''}</div>` : ''}
-    ${isAdmin() ? `<div class="nav-item ${currentView==='abertura'?'active':''}" data-action="goto" data-view="abertura">${svgIcon('folder')} Abertura de Projeto (PMO) ${aprovados.length ? `<span class="nav-badge">${aprovados.length}</span>` : ''}</div>` : ''}
-    ${isAdmin() ? `<div class="nav-item ${currentView==='criar'?'active':''}" data-action="goto" data-view="criar">${svgIcon('plus')} Criar Projeto</div>` : ''}
-    ${isAdmin() ? `<div class="nav-item ${currentView==='projetos-lista'?'active':''}" data-action="goto" data-view="projetos-lista">${svgIcon('list')} Lista de Projetos</div>` : ''}
+    <div class="nav-item ${currentView==='solicitar'?'active':''}" data-action="goto" data-view="solicitar">${svgIcon('plus')} Solicitar criação de projeto</div>
+    ${isAdmin() ? `<div class="nav-item ${currentView==='aprovar'?'active':''}" data-action="goto" data-view="aprovar">${svgIcon('check')} Aprovar criação de projeto ${pendentes.length ? `<span class="nav-badge">${pendentes.length}</span>` : ''}</div>` : ''}
+    ${isAdmin() ? `<div class="nav-item ${currentView==='abertura'?'active':''}" data-action="goto" data-view="abertura">${svgIcon('folder')} Abertura de projeto (PMO) ${aprovados.length ? `<span class="nav-badge">${aprovados.length}</span>` : ''}</div>` : ''}
+    ${isAdmin() ? `<div class="nav-item ${currentView==='criar'?'active':''}" data-action="goto" data-view="criar">${svgIcon('plus')} Criar projeto</div>` : ''}
+    ${isAdmin() ? `<div class="nav-item ${currentView==='projetos-lista'?'active':''}" data-action="goto" data-view="projetos-lista">${svgIcon('list')} Lista de projetos</div>` : ''}
     ${isAdmin() ? `<div class="nav-item ${currentView==='artefatos'?'active':''}" data-action="goto" data-view="artefatos">${svgIcon('doc')} Artefatos</div>` : ''}
-    ${isAdmin() ? `<div class="nav-item ${currentView==='usuarios'?'active':''}" data-action="goto" data-view="usuarios">${svgIcon('users')} Usuários e Acessos${solicitacoesAcesso.filter(s=>!s.aprovado&&!s.bloqueado).length?`<span class="nav-badge">${solicitacoesAcesso.filter(s=>!s.aprovado&&!s.bloqueado).length}</span>`:''}</div>` : ''}
+    ${isAdmin() ? `<div class="nav-item ${currentView==='usuarios'?'active':''}" data-action="goto" data-view="usuarios">${svgIcon('users')} Usuários e acessos${solicitacoesAcesso.filter(s=>!s.aprovado&&!s.bloqueado).length?`<span class="nav-badge">${solicitacoesAcesso.filter(s=>!s.aprovado&&!s.bloqueado).length}</span>`:''}</div>` : ''}
     ${isAdmin() ? `<div class="nav-item ${currentView==='equipes'?'active':''}" data-action="goto" data-view="equipes">${svgIcon('groups')} Equipes</div>` : ''}
     ${isAdmin() ? `<div class="nav-item ${currentView==='configuracao'?'active':''}" data-action="goto" data-view="configuracao">${svgIcon('doc')} Configuração</div>` : ''}
     <div class="nav-item" data-action="logout">${svgIcon('logout')} Sair</div>
@@ -749,40 +749,40 @@ function viewProjetosLista(){
   const enterKb="if(event.key==='Enter'){event.preventDefault();window.__aplicarFiltrosProjetos();}";
   const filtrosPanel = `
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:12px;">
-      <div class="field" style="margin:0;"><label>Código</label><input type="text" id="filtroCodigo" value="${escapeHtml(f.codigo||'')}" placeholder="Buscar..." onkeydown="${enterKb}"></div>
-      <div class="field" style="margin:0;"><label>Nome</label><input type="text" id="filtroNome" value="${escapeHtml(f.nome||'')}" placeholder="Buscar..." onkeydown="${enterKb}"></div>
-      <div class="field" style="margin:0;"><label>Empresa</label><select id="filtroEmpresa">${sel(empresas,f.empresa,'Todas')}</select></div>
-      <div class="field" style="margin:0;"><label>Responsável</label><select id="filtroResp">${sel(resps,f.responsavel,'Todos')}</select></div>
-      <div class="field" style="margin:0;"><label>Fase</label><select id="filtroFase">${sel(fases,f.fase,'Todas')}</select></div>
-      <div class="field" style="margin:0;"><label>Status</label><select id="filtroStatus">${sel(statusOpts,f.status,'Todos')}</select></div>
-      <div class="field" style="margin:0;"><label>Farol</label><select id="filtroFarol"><option value="">Todos</option>${farolOpts.map(x=>`<option value="${x}" ${norm(x)===norm(f.farol)?'selected':''}>${STATUS_LABEL[x]}</option>`).join('')}</select></div>
-      <div class="field" style="margin:0;"><label>Início (de)</label><input type="date" id="filtroInicioDe" value="${escapeHtml(f.inicioDe||'')}"></div>
-      <div class="field" style="margin:0;"><label>Início (até)</label><input type="date" id="filtroInicioAte" value="${escapeHtml(f.inicioAte||'')}"></div>
-      <div class="field" style="margin:0;"><label>Fim (de)</label><input type="date" id="filtroFimDe" value="${escapeHtml(f.fimDe||'')}"></div>
-      <div class="field" style="margin:0;"><label>Fim (até)</label><input type="date" id="filtroFimAte" value="${escapeHtml(f.fimAte||'')}"></div>
+      <div class="field flush"><label>Código</label><input type="text" id="filtroCodigo" value="${escapeHtml(f.codigo||'')}" placeholder="Buscar..." onkeydown="${enterKb}"></div>
+      <div class="field flush"><label>Nome</label><input type="text" id="filtroNome" value="${escapeHtml(f.nome||'')}" placeholder="Buscar..." onkeydown="${enterKb}"></div>
+      <div class="field flush"><label>Empresa</label><select id="filtroEmpresa">${sel(empresas,f.empresa,'Todas')}</select></div>
+      <div class="field flush"><label>Responsável</label><select id="filtroResp">${sel(resps,f.responsavel,'Todos')}</select></div>
+      <div class="field flush"><label>Fase</label><select id="filtroFase">${sel(fases,f.fase,'Todas')}</select></div>
+      <div class="field flush"><label>Status</label><select id="filtroStatus">${sel(statusOpts,f.status,'Todos')}</select></div>
+      <div class="field flush"><label>Farol</label><select id="filtroFarol"><option value="">Todos</option>${farolOpts.map(x=>`<option value="${x}" ${norm(x)===norm(f.farol)?'selected':''}>${STATUS_LABEL[x]}</option>`).join('')}</select></div>
+      <div class="field flush"><label>Início (de)</label><input type="date" id="filtroInicioDe" value="${escapeHtml(f.inicioDe||'')}"></div>
+      <div class="field flush"><label>Início (até)</label><input type="date" id="filtroInicioAte" value="${escapeHtml(f.inicioAte||'')}"></div>
+      <div class="field flush"><label>Fim (de)</label><input type="date" id="filtroFimDe" value="${escapeHtml(f.fimDe||'')}"></div>
+      <div class="field flush"><label>Fim (até)</label><input type="date" id="filtroFimAte" value="${escapeHtml(f.fimAte||'')}"></div>
     </div>
     <div style="display:flex;gap:8px;margin-top:12px;">
       <button class="btn btn-primary btn-sm" data-action="aplicar-filtros-projetos">Aplicar Filtros</button>
       <button class="btn btn-ghost btn-sm" data-action="limpar-filtros-projetos">Limpar Filtros</button>
     </div>`;
   const pagControls = filtered.length > pageSize ? `
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;">
-      <span style="font-size:12.5px;color:var(--ink-soft);">Página ${projetosPage+1} de ${totalPages} · ${filtered.length} projeto(s)</span>
-      <div style="display:flex;gap:6px;">
-        <button class="btn btn-ghost btn-sm" data-action="projetos-page-prev" ${projetosPage===0?'disabled style="opacity:.5;cursor:not-allowed;"':''}>← Anterior</button>
-        <button class="btn btn-ghost btn-sm" data-action="projetos-page-next" ${projetosPage>=totalPages-1?'disabled style="opacity:.5;cursor:not-allowed;"':''}>Próxima →</button>
+    <div class="spread mt-3">
+      <span class="t-label muted">Página ${projetosPage+1} de ${totalPages} · ${filtered.length} projeto(s)</span>
+      <div class="hstack">
+        <button class="btn btn-ghost btn-sm is-disabled" data-action="projetos-page-prev" ${projetosPage===0?'disabled':''}>← Anterior</button>
+        <button class="btn btn-ghost btn-sm" data-action="projetos-page-next" ${projetosPage>=totalPages-1?'disabled class="is-disabled"':''}>Próxima →</button>
       </div>
-    </div>` : `<div style="margin-top:12px;font-size:12.5px;color:var(--ink-soft);">${filtered.length} projeto(s)</div>`;
+    </div>` : `<div class="mt-3 t-label muted">${filtered.length} projeto(s)</div>`;
   return `
     <div class="view-title">Lista de Projetos</div>
     <div class="view-sub">Compilado de todos os projetos e seus códigos — somente administradores</div>
     <div class="panel">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-        <h3 style="margin:0;">Projetos (${filtered.length})</h3>
+        <h3 class="flush">Projetos (${filtered.length})</h3>
         <button class="btn btn-ghost btn-sm" data-action="toggle-filtros-projetos">${projetosFiltrosOpen?'▾ Ocultar Filtros':'▸ Filtros'}</button>
       </div>
       ${projetosFiltrosOpen?filtrosPanel:''}
-      <table class="list" style="margin-top:14px;">
+      <table class="list mt-4">
         <tr><th>Código</th><th>Nome</th><th>Empresa</th><th>Responsável</th><th>Fase</th><th>Status</th><th>Farol</th><th>Início</th><th>Fim</th></tr>
         ${pageItems.length ? pageItems.map(p=>`<tr class="clickable" data-action="goto-project" data-id="${p.id}">
           <td><b>${p.codigo||'—'}</b></td>
@@ -794,7 +794,7 @@ function viewProjetosLista(){
           <td><span class="farol-pill ${p.farol}"><span class="dot ${p.farol}"></span>${STATUS_LABEL[p.farol]}</span></td>
           <td>${p.dataInicio||'—'}</td>
           <td>${p.dataFim||'—'}</td>
-        </tr>`).join('') : '<tr><td colspan="9" style="color:var(--ink-soft);">Nenhum projeto encontrado com os filtros aplicados.</td></tr>'}
+        </tr>`).join('') : '<tr><td colspan="9" class="muted">Nenhum projeto encontrado com os filtros aplicados.</td></tr>'}
       </table>
       ${pagControls}
     </div>
@@ -808,14 +808,14 @@ function viewSolicitar(){
   const recursoRows = formRecursos.map((r,i)=>`
     <tr>
       <td><input type="text" value="${escapeHtml(r.nome||'')}" placeholder="Ex.: Robô de solda" oninput="window.__updRecurso(${i},'nome',this.value)"></td>
-      <td><input type="number" min="1" step="1" value="${r.qtd||1}" oninput="window.__updRecurso(${i},'qtd',this.value)" style="width:60px;text-align:right;"></td>
-      <td><input type="number" step="0.01" value="${r.valorUnit||0}" oninput="window.__updRecurso(${i},'valorUnit',this.value)" style="width:110px;text-align:right;"></td>
-      <td style="text-align:right;font-size:12px;font-weight:bold;" id="rec-val-${i}">${fmtBRL(parseFloat(r.qtd||1)*parseFloat(r.valorUnit||0))}</td>
+      <td><input type="number" min="1" step="1" value="${r.qtd||1}" oninput="window.__updRecurso(${i},'qtd',this.value)" class="in-pct num"></td>
+      <td><input type="number" step="0.01" value="${r.valorUnit||0}" oninput="window.__updRecurso(${i},'valorUnit',this.value)" class="in-money num"></td>
+      <td class="num strong t-small" id="rec-val-${i}">${fmtBRL(parseFloat(r.qtd||1)*parseFloat(r.valorUnit||0))}</td>
       <td><button type="button" class="btn-del" data-action="del-recurso" data-ridx="${i}" title="Remover">✕</button></td>
     </tr>`).join('');
   const total = formRecursos.reduce((s,r)=>s+parseFloat(r.qtd||1)*parseFloat(r.valorUnit||0),0);
   return `
-    <div class="view-title">Solicitar Criação de Projeto</div>
+    <div class="view-title">Solicitar criação de projeto</div>
     <div class="view-sub">Termo de Abertura simplificado — sua solicitação seguirá para aprovação do PMO</div>
     <div class="panel">
       <form id="formSolicitar">
@@ -836,21 +836,21 @@ function viewSolicitar(){
         </div>
         <div class="field">
           <label>Custo Estimado do Projeto</label>
-          <table class="list cron-table" style="margin-bottom:8px;">
-            <tr><th>Recurso / Item</th><th style="width:70px;">Qtd</th><th style="width:130px;">Custo Unitário (R$)</th><th style="width:130px;">Valor Total (R$)</th><th></th></tr>
+          <table class="list cron-table mb-2">
+            <tr><th>Recurso / Item</th><th class="in-short">Qtd</th><th class="in-date">Custo Unitário (R$)</th><th class="in-date">Valor Total (R$)</th><th></th></tr>
             ${recursoRows}
           </table>
-          <div style="display:flex;justify-content:space-between;align-items:center;">
+          <div class="spread">
             <button type="button" class="btn btn-ghost btn-sm" data-action="add-recurso">+ Adicionar Item</button>
-            <div style="font-size:13px;">Total estimado: <b id="recursoTotalDisplay">${fmtBRL(total)}</b></div>
+            <div class="t-label">Total estimado: <b id="recursoTotalDisplay">${fmtBRL(total)}</b></div>
           </div>
         </div>
         <div class="field"><label>Justificativa / Problema a Resolver <span class="req">*</span></label><textarea name="justificativa" required>${d.justificativa||''}</textarea></div>
         <div class="field"><label>Critérios de Aceitação do Projeto <span class="req">*</span></label><textarea name="criterios" required>${d.criterios||''}</textarea></div>
         <div class="field">
           <label>Áreas Impactadas</label>
-          <div style="display:flex;flex-wrap:wrap;gap:14px;font-size:13px;font-weight:normal;text-transform:none;letter-spacing:0;">
-            ${AREAS_LIST.map(a=>`<label style="display:flex;align-items:center;gap:6px;font-weight:normal;text-transform:none;"><input type="checkbox" name="areasImpactadas" value="${a}" ${areasSel.includes(a)?'checked':''} style="width:auto;"> ${a}</label>`).join('')}
+          <div class="check-group">
+            ${AREAS_LIST.map(a=>`<label class="check-row"><input type="checkbox" name="areasImpactadas" value="${a}" ${areasSel.includes(a)?'checked':''} class="in-auto"> ${a}</label>`).join('')}
           </div>
         </div>
         <button class="btn btn-primary" type="submit">Enviar Solicitação</button>
@@ -870,10 +870,10 @@ function viewAprovar(){
           <div class="req-meta">Solicitante: ${r.solicitanteNome} (${r.solicitanteEmail})</div></div></div>
         <div class="req-body"><b>Objetivo:</b> ${r.objetivo}<br><b>Escopo:</b> ${r.escopo}<br><b>Justificativa:</b> ${r.justificativa}<br><b>Áreas:</b> ${(r.areasImpactadas||[]).join(', ')||'nenhuma'}</div>
         <div class="req-body"><b>Custo Estimado:</b>
-          <table class="list" style="margin-top:8px;">
-            <tr><th>Item</th><th style="text-align:right;">Qtd</th><th style="text-align:right;">Unitário (R$)</th><th style="text-align:right;">Total (R$)</th></tr>
-            ${(r.recursos||[]).map(rec=>`<tr><td>${rec.nome}</td><td style="text-align:right;">${rec.qtd||1}</td><td style="text-align:right;">${fmtBRL(parseFloat(rec.valorUnit||rec.valor||0))}</td><td style="text-align:right;">${fmtBRL(parseFloat(rec.qtd||1)*parseFloat(rec.valorUnit||rec.valor||0))}</td></tr>`).join('')}
-            <tr><td colspan="3" style="font-weight:bold;">Total</td><td style="text-align:right;font-weight:bold;">${fmtBRL(getCustoTotal(r))}</td></tr>
+          <table class="list mt-2">
+            <tr><th>Item</th><th class="num">Qtd</th><th class="num">Unitário (R$)</th><th class="num">Total (R$)</th></tr>
+            ${(r.recursos||[]).map(rec=>`<tr><td>${rec.nome}</td><td class="num">${rec.qtd||1}</td><td class="num">${fmtBRL(parseFloat(rec.valorUnit||rec.valor||0))}</td><td class="num">${fmtBRL(parseFloat(rec.qtd||1)*parseFloat(rec.valorUnit||rec.valor||0))}</td></tr>`).join('')}
+            <tr><td colspan="3" class="strong">Total</td><td class="num strong">${fmtBRL(getCustoTotal(r))}</td></tr>
           </table>
         </div>
         <div class="field" style="max-width:320px;margin-top:14px;"><label>Aprovador (nome) <span class="req">*</span></label><input type="text" id="aprovador-${r.id}" placeholder="Nome de quem está aprovando"></div>
@@ -898,22 +898,22 @@ function viewAberturaPMO(){
       return `<div class="req-card">
         <div class="req-top"><div><div class="req-nome">${r.nome}</div>
           <div class="req-meta">${r.empresa} • Aprovado por ${r.aprovador} em ${r.dataAprovacao}</div></div></div>
-        <div class="row2" style="margin-top:14px;">
+        <div class="row2 mt-4">
           <div class="field"><label>Código do Projeto <span class="req">*</span></label><input type="text" placeholder="Ex.: PRJ-2026-XX" data-draft-id="${r.id}" data-draft-field="codigo" value="${st.codigo}"></div>
           <div class="field"><label>Nome do PMO Aprovador <span class="req">*</span></label><input type="text" data-draft-id="${r.id}" data-draft-field="pmoAprovador" value="${st.pmoAprovador}"></div>
         </div>
         <div class="field"><label>Equipe</label><select data-draft-id="${r.id}" data-draft-field="equipe_id"><option value="">Nenhuma</option>${equipes.map(eq=>`<option value="${eq.id}" ${st.equipe_id===eq.id?'selected':''}>${eq.nome}</option>`).join('')}</select></div>
         <div class="field"><label>Status</label><select data-draft-id="${r.id}" data-draft-field="status"><option value="Backlog" ${st.status==='Backlog'?'selected':''}>Backlog</option><option value="Em andamento" ${st.status==='Em andamento'?'selected':''}>Em andamento</option><option value="Concluído" ${st.status==='Concluído'?'selected':''}>Concluído</option><option value="Cancelado" ${st.status==='Cancelado'?'selected':''}>Cancelado</option></select></div>
-        <h3 style="font-size:12.5px;text-transform:uppercase;letter-spacing:.04em;color:var(--bordo-dark);margin:18px 0 10px;">Cálculo de Criticidade</h3>
+        <h3 class="section-title">Cálculo de criticidade</h3>
         <table class="list" style="font-size:12px;">
           <tr><th>Critério</th><th>Peso</th><th>Classificação</th></tr>
           <tr><td>Prazo total</td><td>20%</td><td><select data-draft-id="${r.id}" data-draft-field="prazo">${CRITICIDADE_CRITERIOS[0].opcoes.map(o=>`<option value="${o.v}" ${st.prazo==o.v?'selected':''}>${o.l}</option>`).join('')}</select></td></tr>
-          <tr><td>Custo estimado</td><td>25%</td><td style="color:var(--ink-soft);">${fmtBRL(custoTotal)} → automático</td></tr>
-          <tr><td>Nº de áreas</td><td>20%</td><td style="color:var(--ink-soft);">${(r.areasImpactadas||[]).length} área(s) → automático</td></tr>
+          <tr><td>Custo estimado</td><td>25%</td><td class="muted">${fmtBRL(custoTotal)} → automático</td></tr>
+          <tr><td>Nº de áreas</td><td>20%</td><td class="muted">${(r.areasImpactadas||[]).length} área(s) → automático</td></tr>
           <tr><td>Impacto operacional</td><td>20%</td><td><select data-draft-id="${r.id}" data-draft-field="impacto">${CRITICIDADE_CRITERIOS[3].opcoes.map(o=>`<option value="${o.v}" ${st.impacto==o.v?'selected':''}>${o.l}</option>`).join('')}</select></td></tr>
           <tr><td>Aquisição externa</td><td>15%</td><td><select data-draft-id="${r.id}" data-draft-field="aquisicao">${CRITICIDADE_CRITERIOS[4].opcoes.map(o=>`<option value="${o.v}" ${st.aquisicao==o.v?'selected':''}>${o.l}</option>`).join('')}</select></td></tr>
         </table>
-        <div style="margin-top:10px;font-size:13px;">Criticidade: <b style="color:${critCor};">${crit.score.toFixed(2)} — ${crit.label}</b></div>
+        <div class="mt-3 t-label">Criticidade: <b style="color:${critCor};">${crit.score.toFixed(2)} — ${crit.label}</b></div>
         <div class="req-actions">
           <button class="btn btn-primary btn-sm" data-action="abrir-projeto" data-id="${r.id}">Confirmar Abertura</button>
           <button class="btn btn-reject btn-sm" data-action="reprovar-aprovado" data-id="${r.id}">Reprovar</button>
@@ -931,9 +931,9 @@ function viewCriarProjeto(){
   const recursoRows = formRecursos.map((r,i)=>`
     <tr>
       <td><input type="text" value="${escapeHtml(r.nome||'')}" placeholder="Ex.: Equipamento" oninput="window.__updRecurso(${i},'nome',this.value)"></td>
-      <td><input type="number" min="1" step="1" value="${r.qtd||1}" oninput="window.__updRecurso(${i},'qtd',this.value)" style="width:60px;text-align:right;"></td>
-      <td><input type="number" step="0.01" value="${r.valorUnit||0}" oninput="window.__updRecurso(${i},'valorUnit',this.value)" style="width:110px;text-align:right;"></td>
-      <td style="text-align:right;font-size:12px;font-weight:bold;">${fmtBRL(parseFloat(r.qtd||1)*parseFloat(r.valorUnit||0))}</td>
+      <td><input type="number" min="1" step="1" value="${r.qtd||1}" oninput="window.__updRecurso(${i},'qtd',this.value)" class="in-pct num"></td>
+      <td><input type="number" step="0.01" value="${r.valorUnit||0}" oninput="window.__updRecurso(${i},'valorUnit',this.value)" class="in-money num"></td>
+      <td class="num strong t-small">${fmtBRL(parseFloat(r.qtd||1)*parseFloat(r.valorUnit||0))}</td>
       <td><button type="button" class="btn-del" data-action="del-recurso" data-ridx="${i}" title="Remover">✕</button></td>
     </tr>`).join('');
   const totalRecursos = formRecursos.reduce((s,r)=>s+parseFloat(r.qtd||1)*parseFloat(r.valorUnit||0),0);
@@ -962,23 +962,23 @@ function viewCriarProjeto(){
         </div>
         <div class="field">
           <label>Custo Estimado</label>
-          <table class="list cron-table" style="margin-bottom:8px;">
-            <tr><th>Item</th><th style="width:70px;">Qtd</th><th style="width:130px;">Custo Unitário (R$)</th><th style="width:130px;">Total (R$)</th><th></th></tr>
+          <table class="list cron-table mb-2">
+            <tr><th>Item</th><th class="in-short">Qtd</th><th class="in-date">Custo Unitário (R$)</th><th class="in-date">Total (R$)</th><th></th></tr>
             ${recursoRows}
           </table>
-          <div style="display:flex;justify-content:space-between;align-items:center;">
+          <div class="spread">
             <button type="button" class="btn btn-ghost btn-sm" data-action="add-recurso">+ Adicionar Item</button>
-            <div style="font-size:13px;">Total: <b id="recursoTotalDisplay">${fmtBRL(totalRecursos)}</b></div>
+            <div class="t-label">Total: <b id="recursoTotalDisplay">${fmtBRL(totalRecursos)}</b></div>
           </div>
         </div>
         <div class="field"><label>Justificativa <span class="req">*</span></label><textarea name="justificativa" required>${d.justificativa||''}</textarea></div>
         <div class="field"><label>Critérios de Aceitação <span class="req">*</span></label><textarea name="criterios" required>${d.criterios||''}</textarea></div>
         <div class="field"><label>Áreas Impactadas</label>
-          <div style="display:flex;flex-wrap:wrap;gap:14px;font-size:13px;font-weight:normal;text-transform:none;letter-spacing:0;">
-            ${AREAS_LIST.map(a=>`<label style="display:flex;align-items:center;gap:6px;font-weight:normal;text-transform:none;"><input type="checkbox" name="areasImpactadas" value="${a}" ${areasSel.includes(a)?'checked':''} style="width:auto;"> ${a}</label>`).join('')}
+          <div class="check-group">
+            ${AREAS_LIST.map(a=>`<label class="check-row"><input type="checkbox" name="areasImpactadas" value="${a}" ${areasSel.includes(a)?'checked':''} class="in-auto"> ${a}</label>`).join('')}
           </div>
         </div>
-        <h3 style="font-size:12.5px;text-transform:uppercase;letter-spacing:.04em;color:var(--bordo-dark);margin:24px 0 14px;">Abertura do Projeto (PMO)</h3>
+        <h3 class="section-title">Abertura do projeto (PMO)</h3>
         <div class="row2">
           <div class="field"><label>Código do Projeto <span class="req">*</span></label><input type="text" placeholder="Ex.: PRJ-SEG-2026-XX" data-criar-field="codigo" value="${st.codigo}"></div>
           <div class="field"><label>Nome do PMO Aprovador <span class="req">*</span></label><input type="text" data-criar-field="pmoAprovador" value="${st.pmoAprovador}"></div>
@@ -988,13 +988,13 @@ function viewCriarProjeto(){
         <table class="list" style="font-size:12px;margin-top:12px;">
           <tr><th>Critério</th><th>Peso</th><th>Classificação</th></tr>
           <tr><td>Prazo total</td><td>20%</td><td><select data-criar-field="prazo">${CRITICIDADE_CRITERIOS[0].opcoes.map(o=>`<option value="${o.v}" ${st.prazo==o.v?'selected':''}>${o.l}</option>`).join('')}</select></td></tr>
-          <tr><td>Custo</td><td>25%</td><td style="color:var(--ink-soft);">${fmtBRL(totalRecursos)} → automático</td></tr>
-          <tr><td>Nº de áreas</td><td>20%</td><td style="color:var(--ink-soft);">${areasSel.length} área(s) → automático</td></tr>
+          <tr><td>Custo</td><td>25%</td><td class="muted">${fmtBRL(totalRecursos)} → automático</td></tr>
+          <tr><td>Nº de áreas</td><td>20%</td><td class="muted">${areasSel.length} área(s) → automático</td></tr>
           <tr><td>Impacto operacional</td><td>20%</td><td><select data-criar-field="impacto">${CRITICIDADE_CRITERIOS[3].opcoes.map(o=>`<option value="${o.v}" ${st.impacto==o.v?'selected':''}>${o.l}</option>`).join('')}</select></td></tr>
           <tr><td>Aquisição externa</td><td>15%</td><td><select data-criar-field="aquisicao">${CRITICIDADE_CRITERIOS[4].opcoes.map(o=>`<option value="${o.v}" ${st.aquisicao==o.v?'selected':''}>${o.l}</option>`).join('')}</select></td></tr>
         </table>
-        <div style="margin-top:10px;font-size:13px;">Criticidade: <b style="color:${critCor};">${crit.score.toFixed(2)} — ${crit.label}</b></div>
-        <button class="btn btn-primary" type="submit" style="margin-top:18px;">Criar Projeto</button>
+        <div class="mt-3 t-label">Criticidade: <b style="color:${critCor};">${crit.score.toFixed(2)} — ${crit.label}</b></div>
+        <button class="btn btn-primary mt-4" type="submit">Criar Projeto</button>
       </form>
     </div>
   `;
@@ -1020,7 +1020,7 @@ function viewEquipes(){
     <div class="view-title">Equipes</div>
     <div class="view-sub">Grupos de usuários — projetos vinculados a uma equipe são visíveis aos membros (padrão)</div>
     <div class="panel">
-      <h3>Nova Equipe</h3>
+      <h3>Nova equipe</h3>
       <form id="formEquipe">
         <div class="row2">
           <div class="field"><label>Nome <span class="req">*</span></label><input type="text" name="nome" required></div>
@@ -1033,19 +1033,19 @@ function viewEquipes(){
       const membros = equipeMembros[eq.id] || [];
       const projs = portfolio.filter(p => p.equipe_id === eq.id);
       return `<div class="panel">
-        <div class="sr-head"><h3 style="margin:0;">${escapeHtml(eq.nome)}</h3>
-          <button class="btn-del" data-action="del-equipe" data-eid="${eq.id}" title="Excluir equipe">✕</button>
+        <div class="sr-head"><h3 class="flush">${escapeHtml(eq.nome)}</h3>
+          <button class="btn-del" aria-label="Remover" data-action="del-equipe" data-eid="${eq.id}" title="Excluir equipe">✕</button>
         </div>
         ${eq.descricao ? `<div class="sr-sub">${escapeHtml(eq.descricao)}</div>` : ''}
-        <div style="margin-top:10px;"><b style="font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--bordo-dark);">Membros (${membros.length})</b>
-          ${membros.length ? membros.map(email=>`<div class="doc-row"><span class="doc-name">${email}</span><button class="btn-del" data-action="del-membro-equipe" data-eid="${eq.id}" data-email="${email}">✕</button></div>`).join('') : '<div class="empty" style="text-align:left;padding:4px 0;">Nenhum membro.</div>'}
+        <div class="mt-3"><b class="section-title flush">Membros (${membros.length})</b>
+          ${membros.length ? membros.map(email=>`<div class="doc-row"><span class="doc-name">${email}</span><button class="btn-del" aria-label="Remover" data-action="del-membro-equipe" data-eid="${eq.id}" data-email="${email}">✕</button></div>`).join('') : '<div class="empty left">Nenhum membro.</div>'}
           <div class="field" style="display:flex;gap:8px;align-items:flex-end;margin-top:10px;">
-            <div style="flex:1;"><label>Adicionar membro (e-mail)</label><input type="email" id="novoMembro-${eq.id}" placeholder="ex.: usuario@empresa.com"></div>
+            <div class="grow"><label>Adicionar membro (e-mail)</label><input type="email" id="novoMembro-${eq.id}" placeholder="ex.: usuario@empresa.com"></div>
             <button class="btn btn-primary btn-sm" data-action="add-membro-equipe" data-eid="${eq.id}">Adicionar</button>
           </div>
         </div>
-        <div style="margin-top:14px;"><b style="font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--bordo-dark);">Projetos Vinculados (${projs.length})</b>
-          ${projs.length ? projs.map(p=>`<div class="doc-row clickable" data-action="goto-project" data-id="${p.id}"><span class="doc-name">${p.codigo||''} — ${p.nome}</span></div>`).join('') : '<div class="empty" style="text-align:left;padding:4px 0;">Nenhum projeto vinculado.</div>'}
+        <div class="mt-4"><b class="section-title flush">Projetos vinculados (${projs.length})</b>
+          ${projs.length ? projs.map(p=>`<div class="doc-row clickable" data-action="goto-project" data-id="${p.id}"><span class="doc-name">${p.codigo||''} — ${p.nome}</span></div>`).join('') : '<div class="empty left">Nenhum projeto vinculado.</div>'}
         </div>
       </div>`;
     }).join('') : '<div class="panel"><div class="empty">Nenhuma equipe cadastrada.</div></div>'}
@@ -1060,33 +1060,33 @@ function viewUsuarioConfig(){
   const abas = Array.isArray(u.abasVisiveis) && u.abasVisiveis.length ? u.abasVisiveis : ['informacao','cronograma','riscos','diario','statusreport','aumentocusto'];
   const todasAbas = [
     {k:'informacao', l:'Informação'}, {k:'cronograma', l:'Cronograma'}, {k:'riscos', l:'Riscos'},
-    {k:'diario', l:'Diário de Bordo'}, {k:'statusreport', l:'Status Report'},
-    {k:'custos', l:'Custos'}, {k:'calculo', l:'Cálculo'}, {k:'aumentocusto', l:'Aumento de Custo'},
+    {k:'diario', l:'Diário de bordo'}, {k:'statusreport', l:'Status report'},
+    {k:'custos', l:'Custos'}, {k:'calculo', l:'Cálculo'}, {k:'aumentocusto', l:'Aumento de custo'},
   ];
   return `
     <div class="view-title">Configurar Acesso — ${getRealName(u)}</div>
     <div class="view-sub">${u.email} · ${u.role==='admin'?'Administrador (acesso total)':'Usuário Comum'}</div>
     ${u.role!=='admin' ? `
     <div class="panel">
-      <h3>Nível de Acesso</h3>
+      <h3>Nível de acesso</h3>
       <div class="field"><label>Role</label><select id="cfgRole"><option value="user">Usuário Comum</option><option value="admin">Administrador</option></select></div>
       <div class="sr-sub">Promover a Administrador concede acesso total ao sistema. Não é possível alterar o nível de outro administrador.</div>
     </div>` : ''}
     <div class="panel">
-      <h3>Visibilidade de Projetos</h3>
-      <label style="display:flex;align-items:center;gap:8px;font-weight:normal;text-transform:none;letter-spacing:0;font-size:13px;">
-        <input type="checkbox" id="cfgVerEquipe" ${verEquipe?'checked':''} style="width:auto;"> Ver projetos da equipe (além dos próprios)
+      <h3>Visibilidade de projetos</h3>
+      <label class="check-row">
+        <input type="checkbox" id="cfgVerEquipe" ${verEquipe?'checked':''} class="in-auto"> Ver projetos da equipe (além dos próprios)
       </label>
-      <div class="sr-sub" style="margin-top:6px;">Desmarcado: o usuário vê apenas os projetos em que está alocado como participante.</div>
+      <div class="sr-sub mt-2">Desmarcado: o usuário vê apenas os projetos em que está alocado como participante.</div>
     </div>
     <div class="panel">
-      <h3>Abas Visíveis no Projeto</h3>
+      <h3>Abas visíveis no projeto</h3>
       <div class="sr-sub">Marque as abas que este usuário pode ver. (Documentos é controlado por projeto, na aba Informação.)</div>
       <div style="display:flex;flex-direction:column;gap:10px;margin-top:12px;">
-        ${todasAbas.map(t=>`<label style="display:flex;align-items:center;gap:8px;font-weight:normal;text-transform:none;letter-spacing:0;font-size:13px;"><input type="checkbox" class="cfgAba" value="${t.k}" ${abas.includes(t.k)?'checked':''} style="width:auto;"> ${t.l}</label>`).join('')}
+        ${todasAbas.map(t=>`<label class="check-row"><input type="checkbox" class="cfgAba in-auto" value="${t.k}" ${abas.includes(t.k)?'checked':''}> ${t.l}</label>`).join('')}
       </div>
     </div>
-    <div style="display:flex;gap:8px;">
+    <div class="hstack">
       <button class="btn btn-primary" data-action="salvar-config-usuario" data-email="${u.email}">Salvar</button>
       <button class="btn btn-ghost" data-action="voltar-usuarios">Voltar</button>
     </div>
@@ -1105,14 +1105,14 @@ function viewConfiguracao(){
         <div class="field"><label>Empresas (separadas por vírgula)</label><input type="text" name="empresas" value="${c.empresas||''}"></div>
         <div class="row2">
           <div class="field"><label>Moeda</label><input type="text" name="moeda" value="${c.moeda||'BRL'}"></div>
-          <div class="field"><label>E-mail do PMO <span style="font-weight:400;color:var(--ink-soft);">(fase 2 do Aumento de Custo)</span></label><input type="email" name="emailPMO" value="${c.emailPMO||''}"></div>
+          <div class="field"><label>E-mail do PMO <span class="t-plain">(fase 2 do Aumento de Custo)</span></label><input type="email" name="emailPMO" value="${c.emailPMO||''}"></div>
         </div>
-        <h3 style="font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--bordo-dark);margin:18px 0 10px;">E-mails de Aprovação — Aumento de Custo</h3>
+        <h3 class="section-title">E-mails de aprovação do aumento de custo</h3>
         <div class="row2">
-          <div class="field"><label>E-mail da Gerência <span style="font-weight:400;color:var(--ink-soft);">(fase 3)</span></label><input type="email" name="email_gerencia" value="${c.email_gerencia||''}"></div>
-          <div class="field"><label>E-mail da Diretoria <span style="font-weight:400;color:var(--ink-soft);">(fase 4)</span></label><input type="email" name="email_diretoria" value="${c.email_diretoria||''}"></div>
+          <div class="field"><label>E-mail da Gerência <span class="t-plain">(fase 3)</span></label><input type="email" name="email_gerencia" value="${c.email_gerencia||''}"></div>
+          <div class="field"><label>E-mail da Diretoria <span class="t-plain">(fase 4)</span></label><input type="email" name="email_diretoria" value="${c.email_diretoria||''}"></div>
         </div>
-        <div class="field"><label>E-mail do Diretor Geral <span style="font-weight:400;color:var(--ink-soft);">(fase 5)</span></label><input type="email" name="email_diretor_geral" value="${c.email_diretor_geral||''}"></div>
+        <div class="field"><label>E-mail do Diretor Geral <span class="t-plain">(fase 5)</span></label><input type="email" name="email_diretor_geral" value="${c.email_diretor_geral||''}"></div>
         <button class="btn btn-primary" type="button" data-action="salvar-config">Salvar Configuração</button>
       </form>
     </div>
@@ -1133,15 +1133,15 @@ function viewUsuarios(){
       <td>${getRealName(u)}</td>
       <td>${u.email}</td>
       <td><span class="farol-pill ${u.role==='admin'?'vermelho':'verde'}"><span class="dot ${u.role==='admin'?'vermelho':'verde'}"></span>${u.role==='admin'?'Administrador':'Usuário Comum'}</span></td>
-      <td style="white-space:nowrap;">${bloqueado ? `<span style="font-size:11px;color:var(--vermelho);font-weight:bold;">Acesso Bloqueado</span> <button class="btn btn-ghost btn-sm" data-action="desbloquear-usuario" data-email="${u.email}" style="margin-left:6px;">Reativar</button>` : `<button class="btn btn-ghost btn-sm" data-action="config-usuario" data-email="${u.email}" style="margin-right:6px;">⚙ Configurar</button>${!isMe ? `<button class="btn btn-reject btn-sm" data-action="bloquear-usuario" data-email="${u.email}">Remover Acesso</button>` : ''}`}</td>
+      <td class="nowrap">${bloqueado ? `<span style="font-size:11px;color:var(--vermelho);font-weight:bold;">Acesso Bloqueado</span> <button class="btn btn-ghost btn-sm" data-action="desbloquear-usuario" data-email="${u.email}" style="margin-left:6px;">Reativar</button>` : `<button class="btn btn-ghost btn-sm" data-action="config-usuario" data-email="${u.email}" style="margin-right:6px;">⚙ Configurar</button>${!isMe ? `<button class="btn btn-reject btn-sm" data-action="bloquear-usuario" data-email="${u.email}">Remover Acesso</button>` : ''}`}</td>
     </tr>`;
-  }).join('') : '<tr><td colspan="4" style="color:var(--ink-soft);">Nenhum usuário carregado.</td></tr>';
+  }).join('') : '<tr><td colspan="4" class="muted">Nenhum usuário carregado.</td></tr>';
   const pagControls = usersList.length > pageSize ? `
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;">
-      <span style="font-size:12.5px;color:var(--ink-soft);">Página ${userPage+1} de ${totalPages} · ${usersList.length} usuário(s)</span>
-      <div style="display:flex;gap:6px;">
-        <button class="btn btn-ghost btn-sm" data-action="user-page-prev" ${userPage===0?'disabled style="opacity:.5;cursor:not-allowed;"':''}>← Anterior</button>
-        <button class="btn btn-ghost btn-sm" data-action="user-page-next" ${userPage>=totalPages-1?'disabled style="opacity:.5;cursor:not-allowed;"':''}>Próxima →</button>
+    <div class="spread mt-3">
+      <span class="t-label muted">Página ${userPage+1} de ${totalPages} · ${usersList.length} usuário(s)</span>
+      <div class="hstack">
+        <button class="btn btn-ghost btn-sm is-disabled" data-action="user-page-prev" ${userPage===0?'disabled':''}>← Anterior</button>
+        <button class="btn btn-ghost btn-sm" data-action="user-page-next" ${userPage>=totalPages-1?'disabled class="is-disabled"':''}>Próxima →</button>
       </div>
     </div>` : '';
   const pendSol = solicitacoesAcesso.filter(s=>!s.aprovado && !s.bloqueado);
@@ -1153,7 +1153,7 @@ function viewUsuarios(){
     <td>
       <div class="pend-action">
         <div class="pend-field">
-          <span class="pend-lbl">Nível de Acesso</span>
+          <span class="pend-lbl">Nível de acesso</span>
           <select class="bs-select" data-aprovar-role="${s.email}"><option value="user">Usuário Comum</option><option value="admin">Administrador</option></select>
         </div>
         <div class="pend-field">
@@ -1166,12 +1166,12 @@ function viewUsuarios(){
         </div>
       </div>
     </td>
-  </tr>`).join('') : '<tr><td colspan="4" style="color:var(--ink-soft);">Nenhuma solicitação pendente.</td></tr>';
+  </tr>`).join('') : '<tr><td colspan="4" class="muted">Nenhuma solicitação pendente.</td></tr>';
   return `
     <div class="view-title">Usuários e Acessos</div>
-    <div class="panel"><h3>Usuários com Acesso (${usersList.length})</h3><table class="list"><tr><th>Nome</th><th>E-mail</th><th>Papel</th><th>Ação</th></tr>${userRows}</table>${pagControls}</div>
+    <div class="panel"><h3>Usuários com acesso (${usersList.length})</h3><table class="list"><tr><th>Nome</th><th>E-mail</th><th>Papel</th><th>Ação</th></tr>${userRows}</table>${pagControls}</div>
     <div class="panel">
-      <h3>Adicionar Usuário por E-mail</h3>
+      <h3>Adicionar usuário por e-mail</h3>
       <div class="sr-sub">Informe o e-mail do usuário para registrar uma solicitação de acesso em nome dele.</div>
       <form id="formSolicitarAcesso">
         <div class="row2">
@@ -1181,7 +1181,7 @@ function viewUsuarios(){
         <button class="btn btn-primary" type="button" data-action="add-solicitacao">Registrar Solicitação</button>
       </form>
     </div>
-    <div class="panel"><h3>Solicitações Pendentes (${pendSol.length})</h3><table class="list"><tr><th>Nome</th><th>E-mail</th><th>Data</th><th>Ação</th></tr>${reqRows}</table></div>
+    <div class="panel"><h3>Solicitações pendentes (${pendSol.length})</h3><table class="list"><tr><th>Nome</th><th>E-mail</th><th>Data</th><th>Ação</th></tr>${reqRows}</table></div>
   `;
 }
 
@@ -1202,7 +1202,7 @@ function viewDetalhe(){
     if(canViewDocs(p) && !userTabs.includes('documentos')) userTabs.push('documentos');
     tabs = allTabs.filter(t => userTabs.includes(t));
   }
-  const tabLabels = {statusreport:'Status Report', informacao:'Informação', documentos:'Documentos', custos:'Custos', cronograma:'Cronograma', calculo:'Cálculo', riscos:'Riscos', diario:'Diário de Bordo', aumentocusto:'Aumento de Custo'};
+  const tabLabels = {statusreport:'Status report', informacao:'Informação', documentos:'Documentos', custos:'Custos', cronograma:'Cronograma', calculo:'Cálculo', riscos:'Riscos', diario:'Diário de bordo', aumentocusto:'Aumento de custo'};
   // redirect se aba não acessível
   if(!tabs.includes(currentTab)) currentTab = tabs[0] || 'informacao';
 
@@ -1215,38 +1215,38 @@ function viewDetalhe(){
       <div class="meta-grid">
         <div class="meta-box"><div class="lbl">Responsável</div><div class="val">${p.responsavel}</div></div>
         <div class="meta-box"><div class="lbl">Farol</div><div class="val"><span class="farol-pill ${p.farol}"><span class="dot ${p.farol}"></span>${STATUS_LABEL[p.farol]}</span></div></div>
-        <div class="meta-box"><div class="lbl">Status</div><div class="val">${isAdmin() ? `<select data-action="alterar-status" data-id="${p.id}" style="width:100%;"><option value="Backlog" ${p.status==='Backlog'?'selected':''}>Backlog</option><option value="Em andamento" ${p.status==='Em andamento'?'selected':''}>Em andamento</option><option value="Concluído" ${p.status==='Concluído'?'selected':''}>Concluído</option><option value="Cancelado" ${p.status==='Cancelado'?'selected':''}>Cancelado</option></select>` : escapeHtml(p.status||'Backlog')}</div></div>
+        <div class="meta-box"><div class="lbl">Status</div><div class="val">${isAdmin() ? `<select data-action="alterar-status" data-id="${p.id}" class="in-full"><option value="Backlog" ${p.status==='Backlog'?'selected':''}>Backlog</option><option value="Em andamento" ${p.status==='Em andamento'?'selected':''}>Em andamento</option><option value="Concluído" ${p.status==='Concluído'?'selected':''}>Concluído</option><option value="Cancelado" ${p.status==='Cancelado'?'selected':''}>Cancelado</option></select>` : escapeHtml(p.status||'Backlog')}</div></div>
         <div class="meta-box"><div class="lbl">Data Início</div><div class="val">${p.dataInicio}</div></div>
         <div class="meta-box"><div class="lbl">Data Fim</div><div class="val">${p.dataFim}</div></div>
         <div class="meta-box"><div class="lbl">Equipe</div><div class="val">${p.equipe_id ? (equipes.find(e=>e.id===p.equipe_id)||{}).nome || '—' : '—'}</div></div>
       </div>
-      <div class="panel" style="margin-top:6px;"><h3>OI / Pedidos de Compra</h3><div style="font-size:13px;">${numsOI}</div></div>
-      ${typeof p.criticidade==='number' ? `<div class="panel"><h3>Abertura do Projeto (PMO)</h3>
+      <div class="panel mt-2"><h3>OI e pedidos de compra</h3><div class="t-label">${numsOI}</div></div>
+      ${typeof p.criticidade==='number' ? `<div class="panel"><h3>Abertura do projeto (PMO)</h3>
         <div style="font-size:12.5px;line-height:2;">
           Criticidade: <b style="color:${p.criticidadeLabel==='Alta'?'var(--vermelho)':p.criticidadeLabel==='Média'?'var(--amarelo)':'var(--verde)'};">${p.criticidade.toFixed(2)} — ${p.criticidadeLabel}</b><br>
           Código: <b>${p.codigo}</b><br>
           Aberto por: <b>${p.pmoAprovador||'a definir'}</b> em ${p.dataAberturaPMO||'a definir'}<br>
           Aprovado por: ${p.aprovadorSolicitacao||'a definir'} em ${p.dataAprovacaoSolicitacao||'a definir'}
         </div>
-        <button class="btn btn-ghost btn-sm" data-action="exportar-tap" data-id="${p.id}" style="margin-top:12px;">📄 Exportar TAP (PDF)</button>
+        <button class="btn btn-ghost btn-sm mt-3" data-action="exportar-tap" data-id="${p.id}">Exportar TAP (PDF)</button>
       </div>` : ''}
       ${isAdmin() ? `
-      <div class="panel" style="margin-top:6px;">
-        <h3>Dados do Projeto</h3>
+      <div class="panel mt-2">
+        <h3>Dados do projeto</h3>
         <div class="field"><label>Código</label><input type="text" id="editCodigo-${p.id}" value="${escapeHtml(p.codigo||'')}"></div>
-        <button class="btn btn-primary btn-sm" data-action="salvar-dados-projeto" data-id="${p.id}" style="margin-top:8px;">Salvar</button>
+        <button class="btn btn-primary btn-sm mt-2" data-action="salvar-dados-projeto" data-id="${p.id}">Salvar</button>
       </div>
-      <div class="panel" style="margin-top:6px;">
-        <h3>Equipe do Projeto · Controle de Visibilidade</h3>
+      <div class="panel mt-2">
+        <h3>Quem vê este projeto</h3>
         <div class="sr-sub">Usuários comuns veem apenas projetos em que participam.</div>
-        ${(p.equipe||[]).length ? (p.equipe||[]).map(email=>`<div class="doc-row"><span class="doc-name">${email}</span><button class="btn-del" data-action="del-equipe" data-id="${p.id}" data-email="${email}">✕</button></div>`).join('') : '<div class="empty" style="text-align:left;padding:6px 0;">Nenhum participante alocado.</div>'}
+        ${(p.equipe||[]).length ? (p.equipe||[]).map(email=>`<div class="doc-row"><span class="doc-name">${email}</span><button class="btn-del" aria-label="Remover" data-action="del-equipe" data-id="${p.id}" data-email="${email}">✕</button></div>`).join('') : '<div class="empty left">Nenhum participante alocado.</div>'}
         <div class="field" style="display:flex;gap:8px;align-items:flex-end;margin-top:12px;">
-          <div style="flex:1;"><label>Adicionar e-mail do participante</label><input type="email" id="novaEquipe-${p.id}" placeholder="usuario@empresa.com"></div>
+          <div class="grow"><label>Adicionar e-mail do participante</label><input type="email" id="novaEquipe-${p.id}" placeholder="usuario@empresa.com"></div>
           <button class="btn btn-primary btn-sm" data-action="add-equipe" data-id="${p.id}">Adicionar</button>
         </div>
       </div>
-      <div class="panel" style="margin-top:6px;">
-  <h3>Acesso à Aba Documentos</h3>
+      <div class="panel mt-2">
+  <h3>Acesso à aba Documentos</h3>
 
   <div class="sr-sub">
     Além de admins, estes e-mails também poderão ver a aba Documentos.
@@ -1265,10 +1265,10 @@ function viewDetalhe(){
         </button>
       </div>
     `).join('')
-    : '<div class="empty" style="text-align:left;padding:4px 0;">Nenhum acesso extra cadastrado.</div>'
+    : '<div class="empty left">Nenhum acesso extra cadastrado.</div>'
   }
 
-  <div class="field" style="margin-top:12px;">
+  <div class="field mt-3">
     <label for="novaDocAcesso-${p.id}">
       Adicionar e-mail com acesso a documentos
     </label>
@@ -1278,7 +1278,7 @@ function viewDetalhe(){
         type="email"
         id="novaDocAcesso-${p.id}"
         placeholder="ex.: usuario@empresa.com"
-        style="flex:1;">
+        class="grow">
 
       <button
         class="btn btn-primary btn-sm"
@@ -1301,8 +1301,8 @@ function viewDetalhe(){
       // Bloco TAP automático consolidado
       const tapBlock = (p.objetivo || p.escopo) ? `
         <div class="panel" style="background:var(--bg-soft);margin-bottom:18px;">
-          <div class="sr-head"><h3 style="margin:0;">TAP — Dados Consolidados do Projeto</h3>
-            <button class="btn btn-primary btn-sm" data-action="exportar-tap" data-id="${p.id}">📄 Exportar TAP (PDF)</button>
+          <div class="sr-head"><h3 class="flush">Termo de abertura (TAP)</h3>
+            <button class="btn btn-primary btn-sm" data-action="exportar-tap" data-id="${p.id}">Exportar TAP (PDF)</button>
           </div>
           <div style="font-size:12.5px;line-height:1.9;margin-top:12px;">
             <b>Objetivo:</b> ${p.objetivo||'—'}<br>
@@ -1315,7 +1315,7 @@ function viewDetalhe(){
             ${p.aprovadorSolicitacao ? `<b>Aprovado por:</b> ${p.aprovadorSolicitacao} em ${p.dataAprovacaoSolicitacao||'—'}<br>` : ''}
             ${p.pmoAprovador ? `<b>Abertura PMO:</b> ${p.pmoAprovador} em ${p.dataAberturaPMO||'—'} · Criticidade: ${p.criticidadeLabel||'—'}<br>` : ''}
           </div>
-          ${(p.recursos||[]).length ? `<table class="list" style="margin-top:10px;max-width:560px;"><tr><th>Item</th><th style="text-align:right;">Qtd</th><th style="text-align:right;">Unitário</th><th style="text-align:right;">Total</th></tr>${(p.recursos||[]).map(r=>`<tr><td>${r.nome}</td><td style="text-align:right;">${r.qtd||1}</td><td style="text-align:right;">${fmtBRL(parseFloat(r.valorUnit||r.valor||0))}</td><td style="text-align:right;">${fmtBRL(parseFloat(r.qtd||1)*parseFloat(r.valorUnit||r.valor||0))}</td></tr>`).join('')}<tr><td colspan="3" style="font-weight:bold;">Total</td><td style="text-align:right;font-weight:bold;">${fmtBRL(getCustoTotal(p))}</td></tr></table>` : ''}
+          ${(p.recursos||[]).length ? `<table class="list" style="margin-top:10px;max-width:560px;"><tr><th>Item</th><th class="num">Qtd</th><th class="num">Unitário</th><th class="num">Total</th></tr>${(p.recursos||[]).map(r=>`<tr><td>${r.nome}</td><td class="num">${r.qtd||1}</td><td class="num">${fmtBRL(parseFloat(r.valorUnit||r.valor||0))}</td><td class="num">${fmtBRL(parseFloat(r.qtd||1)*parseFloat(r.valorUnit||r.valor||0))}</td></tr>`).join('')}<tr><td colspan="3" class="strong">Total</td><td class="num strong">${fmtBRL(getCustoTotal(p))}</td></tr></table>` : ''}
         </div>` : '';
 
       if(tpl){
@@ -1323,44 +1323,44 @@ function viewDetalhe(){
           const input = c.tipo==='textarea' ? `<textarea data-docfield="${i}"></textarea>` : c.tipo==='numero' ? `<input type="number" step="0.01" data-docfield="${i}">` : c.tipo==='data' ? `<input type="date" data-docfield="${i}">` : `<input type="text" data-docfield="${i}">`;
           return `<div class="field"><label>${c.label}</label>${input}</div>`;
         }).join('');
-        tabContent = `<div class="sr-head"><h3 style="margin:0;">Criar Documento: ${tpl.nome}</h3><button class="btn btn-ghost btn-sm" data-action="cancelar-doc">Cancelar</button></div>
+        tabContent = `<div class="sr-head"><h3 class="flush">Criar documento: ${tpl.nome}</h3><button class="btn btn-ghost btn-sm" data-action="cancelar-doc">Cancelar</button></div>
           <form id="formDoc">${fields}<button type="button" class="btn btn-primary" data-action="salvar-doc" data-id="${p.id}" data-tpl="${tpl.id}">Salvar Documento</button></form>`;
       } else {
         const docsList = docs.length ? docs.map(doc=>`
           <div class="doc-row">
             <div><span class="doc-name">${doc.templateNome}</span><br><span class="doc-meta">${doc.templateCodigo} · ${doc.dataCriacao}${doc.criadoPor?' por '+doc.criadoPor:''}</span></div>
-            <div style="display:flex;gap:8px;">
+            <div class="hstack">
               <button class="btn btn-ghost btn-sm" data-action="ver-doc" data-doc="${doc.id}">Ver</button>
-              ${isAdmin()?`<button class="btn-del" data-action="del-doc" data-id="${p.id}" data-doc="${doc.id}">✕</button>`:''}
+              ${isAdmin()?`<button class="btn-del" aria-label="Remover" data-action="del-doc" data-id="${p.id}" data-doc="${doc.id}">✕</button>`:''}
             </div>
-          </div>`).join('') : '<div class="empty" style="text-align:left;padding:6px 0;">Nenhum documento criado ainda.</div>';
+          </div>`).join('') : '<div class="empty left">Nenhum documento criado ainda.</div>';
 
         // Anexos de documentos
         const anexosList = dAnexos.length ? dAnexos.map(a=>`
           <div class="doc-row">
-            <div><span class="doc-name">📎 ${a.nome}</span><br><span class="doc-meta">${fmtBytes(a.tamanho)} · ${a.data}</span></div>
-            ${isAdmin()?`<button class="btn-del" data-action="del-doc-anexo" data-id="${p.id}" data-aid="${a.id}">✕</button>`:''}
-          </div>`).join('') : '<div class="empty" style="text-align:left;padding:6px 0;">Nenhum arquivo anexado.</div>';
+            <div><span class="doc-name">${a.nome}</span><br><span class="doc-meta">${fmtBytes(a.tamanho)} · ${a.data}</span></div>
+            ${isAdmin()?`<button class="btn-del" aria-label="Remover" data-action="del-doc-anexo" data-id="${p.id}" data-aid="${a.id}">✕</button>`:''}
+          </div>`).join('') : '<div class="empty left">Nenhum arquivo anexado.</div>';
 
         let viewBlock = '';
         const docView = docViewId ? docs.find(d=>d.id===docViewId) : null;
         if(docView){
-          viewBlock = `<div class="panel" style="margin-top:18px;"><div class="sr-head"><h3 style="margin:0;">${docView.templateNome}</h3><button class="btn btn-ghost btn-sm" data-action="fechar-doc">Fechar</button></div>
-            ${Object.entries(docView.valores).map(([k,v])=>`<div class="doc-row"><div style="font-weight:bold;">${k}</div><div style="font-size:12.5px;white-space:pre-wrap;max-width:60%;">${v||'—'}</div></div>`).join('')}</div>`;
+          viewBlock = `<div class="panel mt-4"><div class="sr-head"><h3 class="flush">${docView.templateNome}</h3><button class="btn btn-ghost btn-sm" data-action="fechar-doc">Fechar</button></div>
+            ${Object.entries(docView.valores).map(([k,v])=>`<div class="doc-row"><div class="strong">${k}</div><div style="font-size:12.5px;white-space:pre-wrap;max-width:60%;">${v||'—'}</div></div>`).join('')}</div>`;
         }
         tabContent = `
           ${tapBlock}
-          <div class="sr-head" style="margin-bottom:16px;"><h3 style="margin:0;">Documentos do Projeto</h3>
-            ${isAdmin()?`<div style="display:flex;gap:8px;">
+          <div class="sr-head mb-4"><h3 class="flush">Documentos do projeto</h3>
+            ${isAdmin()?`<div class="hstack">
               <button class="btn btn-ghost btn-sm" data-action="criar-doc" data-tpl="${(templates.find(t=>t.codigo!=='DOC-003')||{}).id||''}">+ Criar Documento</button>
-              <label class="btn btn-ghost btn-sm" style="cursor:pointer;">📎 Anexar Arquivo<input type="file" data-action-file="anexar-doc" data-id="${p.id}" style="display:none;" multiple></label>
+              <label class="btn btn-ghost btn-sm">Anexar Arquivo<input type="file" data-action-file="anexar-doc" data-id="${p.id}" class="hidden" multiple></label>
             </div>`:''}
           </div>
-          <h3 style="font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--bordo-dark);margin:0 0 8px;">Templates</h3>
-          ${templates.filter(t=>t.codigo!=='DOC-003').map(t=>`<div class="artefato-card" style="margin-bottom:8px;"><div class="a-top"><span>${t.nome}</span><span class="a-code">${t.codigo}</span></div><div class="a-desc">${t.descricao||''}</div>${isAdmin()?`<div style="margin-top:8px;"><button class="btn btn-primary btn-sm" data-action="criar-doc" data-tpl="${t.id}">Criar</button></div>`:''}</div>`).join('')}
-          <h3 style="font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--bordo-dark);margin:18px 0 8px;">Documentos Criados (${docs.length})</h3>
+          <h3 class="section-title">Templates</h3>
+          ${templates.filter(t=>t.codigo!=='DOC-003').map(t=>`<div class="artefato-card mb-2"><div class="a-top"><span>${t.nome}</span><span class="a-code">${t.codigo}</span></div><div class="a-desc">${t.descricao||''}</div>${isAdmin()?`<div class="mt-2"><button class="btn btn-primary btn-sm" data-action="criar-doc" data-tpl="${t.id}">Criar</button></div>`:''}</div>`).join('')}
+          <h3 class="section-title">Documentos criados (${docs.length})</h3>
           ${docsList}
-          <h3 style="font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--bordo-dark);margin:18px 0 8px;">Arquivos Anexados (${dAnexos.length})</h3>
+          <h3 class="section-title">Arquivos anexados (${dAnexos.length})</h3>
           ${anexosList}
           ${viewBlock}
         `;
@@ -1374,16 +1374,16 @@ function viewDetalhe(){
         const estCls = o.estouro===null ? '' : (o.estouro>2 ? 'vermelho' : (o.estouro>0 ? 'amarelo' : 'verde'));
         return `<tr>
           <td><select data-cid="${p.id}" data-oid="${o.id}" data-field="tipoCusto"><option value="OI" ${o.tipoCusto==='OI'?'selected':''}>OI</option><option value="PC" ${o.tipoCusto==='PC'?'selected':''}>PC Avulso</option></select></td>
-          <td><input type="text" value="${o.numero||''}" placeholder="Nº" data-cid="${p.id}" data-oid="${o.id}" data-field="numero" style="width:80px;"></td>
+          <td><input type="text" value="${o.numero||''}" placeholder="Nº" data-cid="${p.id}" data-oid="${o.id}" data-field="numero" class="in-code"></td>
           <td><select data-cid="${p.id}" data-oid="${o.id}" data-field="controladoPMO"><option ${o.controladoPMO==='Sim'?'selected':''}>Sim</option><option ${o.controladoPMO==='Não'?'selected':''}>Não</option></select></td>
           <td><select data-cid="${p.id}" data-oid="${o.id}" data-field="status"><option ${o.status==='Aberta'?'selected':''}>Aberta</option><option ${o.status==='Fechada'?'selected':''}>Fechada</option><option ${o.status==='Cancelada'?'selected':''}>Cancelada</option></select></td>
-          <td><input type="number" step="0.01" value="${o.tap||0}" data-cid="${p.id}" data-oid="${o.id}" data-field="tap" style="width:110px;text-align:right;"></td>
-          <td><input type="number" step="0.01" value="${o.atual||0}" data-cid="${p.id}" data-oid="${o.id}" data-field="atual" style="width:110px;text-align:right;"></td>
-          <td><input type="number" step="0.01" value="${o.realizado||0}" data-cid="${p.id}" data-oid="${o.id}" data-field="realizado" style="width:110px;text-align:right;"></td>
-          <td style="text-align:right;">${fmtBRL(o.saldo)}</td>
-          <td style="text-align:right;">${o.aderencia===null?'—':Math.round(o.aderencia)+'%'}</td>
-          <td style="text-align:right;font-weight:bold;" class="${estCls?'farol-pill '+estCls:''}">${o.estouro===null?'—':(o.estouro>=0?'+':'')+Math.round(o.estouro)+'%'}</td>
-          <td><button class="btn-del" data-action="del-oi" data-id="${p.id}" data-oid="${o.id}">✕</button></td>
+          <td><input type="number" step="0.01" value="${o.tap||0}" data-cid="${p.id}" data-oid="${o.id}" data-field="tap" class="in-money num"></td>
+          <td><input type="number" step="0.01" value="${o.atual||0}" data-cid="${p.id}" data-oid="${o.id}" data-field="atual" class="in-money num"></td>
+          <td><input type="number" step="0.01" value="${o.realizado||0}" data-cid="${p.id}" data-oid="${o.id}" data-field="realizado" class="in-money num"></td>
+          <td class="num">${fmtBRL(o.saldo)}</td>
+          <td class="num">${o.aderencia===null?'—':Math.round(o.aderencia)+'%'}</td>
+          <td class="num strong ${estCls?'farol-pill '+estCls:''}">${o.estouro===null?'—':(o.estouro>=0?'+':'')+Math.round(o.estouro)+'%'}</td>
+          <td><button class="btn-del" aria-label="Remover" data-action="del-oi" data-id="${p.id}" data-oid="${o.id}">✕</button></td>
         </tr>`;
       }).join('');
       const tapSum = ois.reduce((s,o)=>s+(o.tap||0),0);
@@ -1394,34 +1394,34 @@ function viewDetalhe(){
       const conds = condPagamento[p.id] || [];
       const condRows = conds.map(c=>`<tr>
         <td><input type="text" value="${escapeHtml(c.fornecedor||'')}" data-cid="${p.id}" data-condid="${c.id}" data-field="fornecedor" placeholder="Fornecedor"></td>
-        <td><input type="number" step="0.01" min="0" max="100" value="${c.pct||0}" data-cid="${p.id}" data-condid="${c.id}" data-field="pct" style="width:60px;text-align:right;"> %</td>
-        <td style="text-align:right;">${fmtBRL(atualSum*(c.pct||0)/100)}</td>
-        <td><input type="date" value="${c.dataPrevista||''}" data-cid="${p.id}" data-condid="${c.id}" data-field="dataPrevista" style="width:130px;"></td>
-        <td><button class="btn-del" data-action="del-cond" data-id="${p.id}" data-condid="${c.id}">✕</button></td>
+        <td><input type="number" step="0.01" min="0" max="100" value="${c.pct||0}" data-cid="${p.id}" data-condid="${c.id}" data-field="pct" class="in-pct num"> %</td>
+        <td class="num">${fmtBRL(atualSum*(c.pct||0)/100)}</td>
+        <td><input type="date" value="${c.dataPrevista||''}" data-cid="${p.id}" data-condid="${c.id}" data-field="dataPrevista" class="in-date"></td>
+        <td><button class="btn-del" aria-label="Remover" data-action="del-cond" data-id="${p.id}" data-condid="${c.id}">✕</button></td>
       </tr>`).join('');
 
       tabContent = `
-        <div class="sr-head"><h3 style="margin:0;">Custos do Projeto</h3><button class="btn btn-ghost btn-sm" data-action="add-oi" data-id="${p.id}">+ Novo Custo</button></div>
-        <div style="overflow-x:auto;">
+        <div class="sr-head"><h3 class="flush">Custos do projeto</h3><button class="btn btn-ghost btn-sm" data-action="add-oi" data-id="${p.id}">+ Novo Custo</button></div>
+        <div class="scroll-x">
           <table class="list cron-table">
             <tr><th>Tipo</th><th>Nº</th><th>PMO?</th><th>Status</th><th>TAP (R$)</th><th>Custo Previsto (R$)</th><th>Realizado (R$)</th><th>Saldo (R$)</th><th>% Aderência</th><th>% Estouro</th><th></th></tr>
             ${oiRows}
           </table>
         </div>
-        <div class="panel" style="margin-top:18px;"><h3>Totais</h3>
+        <div class="panel mt-4"><h3>Totais</h3>
           <table class="list" style="max-width:480px;">
-            <tr><th>Orçamento TAP</th><td style="text-align:right;font-weight:bold;">${fmtBRL(tapSum)}</td></tr>
-            <tr><th>Custo Previsto</th><td style="text-align:right;font-weight:bold;">${fmtBRL(atualSum)}</td></tr>
-            <tr><th>Realizado</th><td style="text-align:right;font-weight:bold;">${fmtBRL(realSum)}</td></tr>
-            <tr><th>Aderência Total</th><td style="text-align:right;font-weight:bold;">${atualSum ? Math.round(realSum/atualSum*100)+'%' : '—'}</td></tr>
+            <tr><th>Orçamento TAP</th><td class="num strong">${fmtBRL(tapSum)}</td></tr>
+            <tr><th>Custo Previsto</th><td class="num strong">${fmtBRL(atualSum)}</td></tr>
+            <tr><th>Realizado</th><td class="num strong">${fmtBRL(realSum)}</td></tr>
+            <tr><th>Aderência Total</th><td class="num strong">${atualSum ? Math.round(realSum/atualSum*100)+'%' : '—'}</td></tr>
           </table>
         </div>
-        <div class="sr-head" style="margin-top:24px;"><h3 style="margin:0;">Condições de Pagamento</h3><button class="btn btn-ghost btn-sm" data-action="add-cond" data-id="${p.id}">+ Nova Condição</button></div>
+        <div class="sr-head mt-5"><h3 class="flush">Condições de pagamento</h3><button class="btn btn-ghost btn-sm" data-action="add-cond" data-id="${p.id}">+ Nova Condição</button></div>
         <div class="sr-sub">Fornecedor, % do custo previsto, valor calculado e data prevista de pagamento.</div>
-        <div style="overflow-x:auto;">
+        <div class="scroll-x">
           <table class="list cron-table">
             <tr><th>Fornecedor</th><th>% Pagamento</th><th>Valor (R$)</th><th>Data Prevista</th><th></th></tr>
-            ${condRows || '<tr><td colspan="5" style="color:var(--ink-soft);">Nenhuma condição cadastrada.</td></tr>'}
+            ${condRows || '<tr><td colspan="5" class="muted">Nenhuma condição cadastrada.</td></tr>'}
           </table>
         </div>
       `;
@@ -1433,40 +1433,40 @@ function viewDetalhe(){
       const tp = calcTrabPlanejado(a), tc = calcTrabConcluido(a), spi = calcSPI(a), farol = calcFarolSPI(a);
       return `<tr>
         <td>${i+1}</td>
-        <td style="text-align:center;white-space:nowrap;"><span class="farol-pill ${farol}"><span class="dot ${farol}"></span>${spi!==null?spi.toFixed(2):'—'}</span></td>
-        <td><input type="number" min="0" max="100" value="${a.progresso||0}" data-cid="${p.id}" data-aid="${a.id}" data-field="progresso" style="width:56px;"></td>
-        <td style="text-align:center;color:var(--ink-soft);">${tp!==null?tp+'%':'—'}</td>
-        <td style="text-align:center;color:var(--ink-soft);">${tc+'%'}</td>
+        <td class="center nowrap"><span class="farol-pill ${farol}"><span class="dot ${farol}"></span>${spi!==null?spi.toFixed(2):'—'}</span></td>
+        <td><input type="number" min="0" max="100" value="${a.progresso||0}" data-cid="${p.id}" data-aid="${a.id}" data-field="progresso" class="in-tiny"></td>
+        <td class="center muted">${tp!==null?tp+'%':'—'}</td>
+        <td class="center muted">${tc+'%'}</td>
         <td style="min-width:200px;"><input type="text" value="${escapeHtml(a.nome)}" data-cid="${p.id}" data-aid="${a.id}" data-field="nome"></td>
-        <td><input type="date" value="${a.inicioCalc||''}" data-cid="${p.id}" data-aid="${a.id}" data-field="inicioManual" style="width:130px;"></td>
-        <td><input type="date" value="${a.fimCalc||''}" data-cid="${p.id}" data-aid="${a.id}" data-field="terminoManual" style="width:130px;"></td>
-        <td><input type="number" min="1" value="${a.duracao||1}" data-cid="${p.id}" data-aid="${a.id}" data-field="duracao" style="width:50px;"></td>
+        <td><input type="date" value="${a.inicioCalc||''}" data-cid="${p.id}" data-aid="${a.id}" data-field="inicioManual" class="in-date"></td>
+        <td><input type="date" value="${a.fimCalc||''}" data-cid="${p.id}" data-aid="${a.id}" data-field="terminoManual" class="in-date"></td>
+        <td><input type="number" min="1" value="${a.duracao||1}" data-cid="${p.id}" data-aid="${a.id}" data-field="duracao" class="in-tiny"></td>
         <td style="min-width:140px;"><input type="text" value="${escapeHtml(a.responsavel||'')}" data-cid="${p.id}" data-aid="${a.id}" data-field="responsavel"></td>
-        <td><input type="text" value="${escapeHtml(a.predecessoras||'')}" data-cid="${p.id}" data-aid="${a.id}" data-field="predecessoras" style="width:70px;"></td>
-        <td><input type="date" value="${a.inicioLB||''}" data-cid="${p.id}" data-aid="${a.id}" data-field="inicioLB" style="width:130px;"></td>
-        <td><input type="date" value="${a.terminoLB||''}" data-cid="${p.id}" data-aid="${a.id}" data-field="terminoLB" style="width:130px;"></td>
-        <td><button class="btn-del" data-action="del-atividade" data-id="${p.id}" data-aid="${a.id}">✕</button></td>
+        <td><input type="text" value="${escapeHtml(a.predecessoras||'')}" data-cid="${p.id}" data-aid="${a.id}" data-field="predecessoras" class="in-short"></td>
+        <td><input type="date" value="${a.inicioLB||''}" data-cid="${p.id}" data-aid="${a.id}" data-field="inicioLB" class="in-date"></td>
+        <td><input type="date" value="${a.terminoLB||''}" data-cid="${p.id}" data-aid="${a.id}" data-field="terminoLB" class="in-date"></td>
+        <td><button class="btn-del" aria-label="Remover" data-action="del-atividade" data-id="${p.id}" data-aid="${a.id}">✕</button></td>
       </tr>`;
     }).join('');
     tabContent = `
       <div class="sr-head">
-        <h3 style="margin:0;">Cronograma do Projeto</h3>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <label class="btn btn-ghost btn-sm" style="cursor:pointer;">📎 Importar Excel<input type="file" accept=".xlsx,.xls" data-action-file="anexar-cronograma" data-id="${p.id}" style="display:none;"></label>
-          <button class="btn btn-ghost btn-sm" data-action="exportar-cronograma" data-id="${p.id}">📊 Exportar Excel</button>
+        <h3 class="flush">Cronograma do projeto</h3>
+        <div class="hstack wrap">
+          <label class="btn btn-ghost btn-sm">Importar Excel<input type="file" accept=".xlsx,.xls" data-action-file="anexar-cronograma" data-id="${p.id}" class="hidden"></label>
+          <button class="btn btn-ghost btn-sm" data-action="exportar-cronograma" data-id="${p.id}">Exportar Excel</button>
           <button class="btn btn-ghost btn-sm" data-action="add-atividade" data-id="${p.id}">+ Atividade</button>
-          <button class="btn btn-primary btn-sm" data-action="salvar-cronograma" data-id="${p.id}">💾 Salvar</button>
+          <button class="btn btn-primary btn-sm" data-action="salvar-cronograma" data-id="${p.id}">Salvar cronograma</button>
         </div>
       </div>
-      <div class="sr-sub">FAROL via SPI: > 0,96 = No Prazo (verde) · 0,92–0,96 = Risco de Atraso (amarelo) · ≤ 0,92 = Atrasado (vermelho). % Trab. Planejado e % Trab. Concluído são fórmulas.</div>
-      ${anexo ? `<div class="gantt-fallback-note" style="display:flex;justify-content:space-between;align-items:center;"><span>📎 <b>${anexo.nome}</b> (${fmtBytes(anexo.tamanho)}) — ${anexo.importado ? `importado em ${anexo.data} (${anexo.qtdAtividades} atividades)` : `anexado em ${anexo.data}`}.</span><button class="btn-del" data-action="remover-anexo" data-id="${p.id}">✕</button></div>` : ''}
-      <div style="overflow-x:auto;">
+      <div class="sr-sub">O farol de cada atividade vem do SPI: acima de 0,96 fica no prazo (verde), de 0,92 a 0,96 em risco de atraso (amarelo) e até 0,92 atrasado (vermelho). As colunas de trabalho planejado e concluído são calculadas.</div>
+      ${anexo ? `<div class="gantt-fallback-note spread"><span><b>${anexo.nome}</b> (${fmtBytes(anexo.tamanho)}) — ${anexo.importado ? `importado em ${anexo.data} (${anexo.qtdAtividades} atividades)` : `anexado em ${anexo.data}`}.</span><button class="btn-del" aria-label="Remover" data-action="remover-anexo" data-id="${p.id}">✕</button></div>` : ''}
+      <div class="scroll-x">
         <table class="list cron-table">
-          <tr><th>#</th><th>FAROL</th><th>% Concluída</th><th>% Trab. Plan.</th><th>% Trab. Conc.</th><th>Nome da Tarefa</th><th>Início</th><th>Término</th><th>Duração</th><th>Recursos</th><th>Pred.</th><th>Início LB</th><th>Término LB</th><th></th></tr>
+          <tr><th>#</th><th>Farol</th><th>% Concluída</th><th>% Trab. Plan.</th><th>% Trab. Conc.</th><th>Nome da Tarefa</th><th>Início</th><th>Término</th><th>Duração</th><th>Recursos</th><th>Pred.</th><th>Início LB</th><th>Término LB</th><th></th></tr>
           ${rows}
         </table>
       </div>
-      <div class="gantt-container" style="margin-top:20px;"><div id="gantt-${p.id}"></div></div>
+      <div class="gantt-container mt-5"><div id="gantt-${p.id}"></div></div>
     `;
   } else if(currentTab==='calculo'){
     if(!isAdmin()){ tabContent = '<div class="empty">Acesso restrito a administradores.</div>'; }
@@ -1474,21 +1474,21 @@ function viewDetalhe(){
       const m = p._metricas;
       const farolCor = f => f==='vermelho'?'var(--vermelho)':f==='amarelo'?'var(--amarelo)':f==='verde'?'var(--verde)':'var(--cinza)';
       tabContent = `
-        <div class="sr-head"><h3 style="margin:0;">Cálculo de Farol, Prazo e Custo</h3><button class="btn btn-primary btn-sm" data-action="calcular-projeto" data-id="${p.id}">🔄 Calcular</button></div>
-        <div class="sr-note" style="margin-bottom:20px;">Recalcula o farol a partir do cronograma e custos — propaga para todo o sistema.</div>
-        <h3 style="font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--bordo-dark);margin:0 0 14px;">Prazo</h3>
+        <div class="sr-head"><h3 class="flush">Cálculo de farol, prazo e custo</h3><button class="btn btn-primary btn-sm" data-action="calcular-projeto" data-id="${p.id}">🔄 Calcular</button></div>
+        <div class="sr-note mb-4">Recalcula o farol a partir do cronograma e custos — propaga para todo o sistema.</div>
+        <h3 class="section-title">Prazo</h3>
         <div class="compare">
           <div class="c-label"><span>% Prevista x % Concluído (ponderada por duração)</span><b>${m.prevPond}% prev / ${m.realPond}% real</b></div>
           <div class="bar-track"><div class="bar-fill prev" style="width:${m.prevPond}%"></div></div>
           <div class="bar-track" style="margin-top:-14px;"><div class="bar-fill real" style="width:${m.realPond}%"></div></div>
         </div>
         <div class="sr-note">Delta: ${m.deltaPrazo>=0?'+':''}${m.deltaPrazo} p.p. → Farol Prazo: <b style="color:${farolCor(m.farolPrazo)};">${STATUS_LABEL[m.farolPrazo]}</b></div>
-        <h3 style="font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--bordo-dark);margin:28px 0 14px;">Custo</h3>
+        <h3 class="section-title">Custo</h3>
         <div class="sr-cmp-row tap"><span>TAP</span><div class="sr-track"><div class="sr-fill" style="width:100%"></div></div><span class="sr-val">${brl(m.tapTotal||null)}</span></div>
         <div class="sr-cmp-row"><span>Custo Previsto</span><div class="sr-track"><div class="sr-fill" style="width:${m.tapTotal?Math.min(150,m.atualTotal/m.tapTotal*100):0}%"></div></div><span class="sr-val">${brl(m.atualTotal||null)}</span></div>
         <div class="sr-cmp-row real"><span>Realizado</span><div class="sr-track"><div class="sr-fill" style="width:${m.tapTotal?Math.min(150,m.realTotal/m.tapTotal*100):0}%"></div></div><span class="sr-val">${brl(m.realTotal||null)}</span></div>
         <div class="sr-note">Estouro: <b style="color:${farolCor(m.farolCusto)};">${m.estouroPct===null?'—':(m.estouroPct>=0?'+':'')+Math.round(m.estouroPct)+'%'}</b> → Farol Custo: <b style="color:${farolCor(m.farolCusto)};">${STATUS_LABEL[m.farolCusto]}</b></div>
-        <h3 style="font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--bordo-dark);margin:28px 0 14px;">Farol Geral</h3>
+        <h3 class="section-title">Farol geral</h3>
         <div class="sr-cmp-row" style="grid-template-columns:1fr auto;"><span>O mais crítico entre Prazo e Custo</span><span class="farol-pill ${m.farolGeral}"><span class="dot ${m.farolGeral}"></span>${STATUS_LABEL[m.farolGeral]}</span></div>
       `;
     }
@@ -1502,7 +1502,7 @@ function viewDetalhe(){
       const medidaOpts = ['Mitigar','Compartilhar','Transferir','Eliminar','Justificar'].map(t=>`<option ${r.medida===t?'selected':''}>${t}</option>`).join('');
       const statusOpts = ['Aberto','Concluído','Cancelado'].map(t=>`<option ${r.status===t?'selected':''}>${t}</option>`).join('');
       return `<tr>
-        <td style="font-weight:bold;text-align:center;">R${String(i+1).padStart(2,'0')}</td>
+        <td class="strong center">R${String(i+1).padStart(2,'0')}</td>
         <td><input type="text" value="${escapeHtml(r.descricao||'')}" data-cid="${p.id}" data-rid="${r.id}" data-field="descricao" placeholder="Descrição"></td>
         <td><select data-cid="${p.id}" data-rid="${r.id}" data-field="tipo">${tipoOpts}</select></td>
         <td><input type="text" value="${escapeHtml(r.consequencia||'')}" data-cid="${p.id}" data-rid="${r.id}" data-field="consequencia"></td>
@@ -1512,19 +1512,19 @@ function viewDetalhe(){
         <td style="background:${ci.bg};color:${ci.color};font-weight:bold;font-size:11px;">${ci.label}</td>
         <td><select data-cid="${p.id}" data-rid="${r.id}" data-field="medida">${medidaOpts}</select></td>
         <td><input type="text" value="${escapeHtml(r.plano||'')}" data-cid="${p.id}" data-rid="${r.id}" data-field="plano"></td>
-        <td><input type="number" step="0.01" value="${r.custo||''}" data-cid="${p.id}" data-rid="${r.id}" data-field="custo" style="width:90px;text-align:right;"></td>
+        <td><input type="number" step="0.01" value="${r.custo||''}" data-cid="${p.id}" data-rid="${r.id}" data-field="custo" class="in-money num"></td>
         <td><select data-cid="${p.id}" data-rid="${r.id}" data-field="status">${statusOpts}</select></td>
         <td><input type="text" value="${escapeHtml(r.obs||'')}" data-cid="${p.id}" data-rid="${r.id}" data-field="obs"></td>
-        <td><button class="btn-del" data-action="del-risco" data-id="${p.id}" data-rid="${r.id}">✕</button></td>
+        <td><button class="btn-del" aria-label="Remover" data-action="del-risco" data-id="${p.id}" data-rid="${r.id}">✕</button></td>
       </tr>`;
     }).join('');
     tabContent = `
-      <div class="sr-head"><h3 style="margin:0;">Registro de Riscos</h3><button class="btn btn-ghost btn-sm" data-action="add-risco" data-id="${p.id}">+ Novo Risco</button></div>
+      <div class="sr-head"><h3 class="flush">Registro de riscos</h3><button class="btn btn-ghost btn-sm" data-action="add-risco" data-id="${p.id}">+ Novo Risco</button></div>
       <div class="sr-sub">Grau = Nível × Probabilidade. Até 4 = Não Significativo · 5–12 = Importante · 15+ = Significativo.</div>
-      ${lista.length ? `<div style="overflow-x:auto;"><table class="list cron-table">
+      ${lista.length ? `<div class="scroll-x"><table class="list cron-table">
         <tr><th>ID</th><th>Descrição</th><th>Tipo</th><th>Consequência</th><th>Nível</th><th>Prob.</th><th>Grau</th><th>Classif.</th><th>Medida</th><th>Plano</th><th>Custo (R$)</th><th>Status</th><th>Obs.</th><th></th></tr>
         ${rows}</table></div>
-        <div style="margin-top:10px;font-size:12.5px;">Custo total de mitigação: <b>${fmtBRL(lista.reduce((s,r)=>s+(parseFloat(r.custo)||0),0))}</b></div>` : '<div class="empty">Nenhum risco. Clique em "+ Novo Risco".</div>'}
+        <div class="mt-3 t-label">Custo total de mitigação: <b>${fmtBRL(lista.reduce((s,r)=>s+(parseFloat(r.custo)||0),0))}</b></div>` : '<div class="empty">Nenhum risco. Clique em "+ Novo Risco".</div>'}
     `;
   } else if(currentTab==='diario'){
     const entries = diarios[p.id] || [];
@@ -1546,18 +1546,18 @@ function viewDetalhe(){
     const atr = (p.atrasadas&&p.atrasadas.length) ? p.atrasadas.map(a=>`<li><span class="sr-ad">${a.d}</span><span>${a.a}</span><span class="sr-ar">${a.resp||''}</span></li>`).join('') : '<li style="opacity:.6"><span>Nenhuma atividade atrasada</span></li>';
     const rk = (p.riscos&&p.riscos.length) ? p.riscos.map(r=>`<div class="sr-risk-row"><span>${r.r}</span><span class="sr-sev ${r.sev}">${r.sev}</span></div>`).join('') : '<div class="sr-note">Sem riscos cadastrados.</div>';
     tabContent = `
-      <div class="sr-head"><h3 style="margin:0;">Status Report — ${p.nome} (${p.codigo})</h3><button class="btn btn-primary btn-sm" data-action="exportar-pdf" data-id="${p.id}">📄 Exportar PDF</button></div>
+      <div class="sr-head"><h3 class="flush">Status report: ${p.nome} (${p.codigo})</h3><button class="btn btn-primary btn-sm" data-action="exportar-pdf" data-id="${p.id}">Exportar PDF</button></div>
       <div id="statusReportContent-${p.id}">
-        <div class="sr-head"><h3 style="margin:0;">Linha do Tempo</h3><span class="emp-badge">${p.emp}</span></div>
-        <div class="sr-sub">Kick Off: <b style="color:var(--bordo);">${p.kickoff}</b> &nbsp;·&nbsp; Go Live: <b style="color:var(--bordo);">${p.golive}</b></div>
+        <div class="sr-head"><h3 class="flush">Linha do tempo</h3><span class="emp-badge">${p.emp}</span></div>
+        <div class="sr-sub">Kick Off: <b class="accent">${p.kickoff}</b> &nbsp;·&nbsp; Go Live: <b class="accent">${p.golive}</b></div>
         <div class="sr-tl">${steps}</div>
-        <h3 style="font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--bordo-dark);margin:28px 0 14px;">Curva S</h3>
+        <h3 class="section-title">Curva S</h3>
         ${curvaCombinada(p.curva||[])}
-        <h3 style="font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--bordo-dark);margin:28px 0 14px;">Custos</h3>
+        <h3 class="section-title">Custos</h3>
         ${bar('TAP', c.tap, 'tap')}${bar('Custo Previsto', c.atual, '')}${bar('Realizado', c.real, 'real')}${verdict}
-        <h3 style="font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--bordo-dark);margin:28px 0 14px;">Atividades</h3>
-        <div class="row2"><div><b style="font-size:12.5px;">Próximas</b><ul class="sr-act-list" style="margin-top:8px;">${prox}</ul></div><div><b style="font-size:12.5px;">Atrasadas</b><ul class="sr-act-list atrasada" style="margin-top:8px;">${atr}</ul></div></div>
-        <h3 style="font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--bordo-dark);margin:28px 0 14px;">Riscos</h3>
+        <h3 class="section-title">Atividades</h3>
+        <div class="row2"><div><b class="t-label">Próximas</b><ul class="sr-act-list mt-2">${prox}</ul></div><div><b class="t-label">Atrasadas</b><ul class="sr-act-list atrasada mt-2">${atr}</ul></div></div>
+        <h3 class="section-title">Riscos</h3>
         ${rk}
       </div>
     `;
