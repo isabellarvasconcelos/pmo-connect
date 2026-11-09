@@ -362,7 +362,8 @@ function ensureCustosOI(p){
 function computeOI(o){
   const saldo = (o.atual||0) - (o.realizado||0);
   const aderencia = o.atual ? (o.realizado/o.atual*100) : null;
-  const estouro = o.tap ? ((o.realizado/o.tap)-1)*100 : null;
+  // Estouro = quanto o custo previsto (projeção) passa do TAP. Sem TAP ou sem previsão, não há como medir.
+  const estouro = (o.tap && o.atual) ? ((o.atual/o.tap)-1)*100 : null;
   return {...o, saldo, aderencia, estouro};
 }
 
@@ -494,14 +495,17 @@ function calcularMetricas(p){
   const tapTotal = ois.reduce((s,o)=>s+(o.tap||0),0);
   const atualTotal = ois.reduce((s,o)=>s+(o.atual||0),0);
   const realTotal = ois.reduce((s,o)=>s+(o.realizado||0),0);
-  const estouroPct = tapTotal>0 ? ((realTotal/tapTotal)-1)*100 : null;
+  // Estouro pela projeção (custo previsto x TAP): avisa antes de o dinheiro passar do orçamento.
+  const estouroPct = (tapTotal>0 && atualTotal>0) ? ((atualTotal/tapTotal)-1)*100 : null;
+  // Quanto do TAP já foi gasto (informativo; não define o farol).
+  const consumoPct = tapTotal>0 ? (realTotal/tapTotal)*100 : null;
   let farolCusto;
   if(estouroPct===null) farolCusto='cinza';
   else if(estouroPct<=2) farolCusto='verde';
   else if(estouroPct<=10) farolCusto='amarelo';
   else farolCusto='vermelho';
   const farolGeral = [farolPrazo, farolCusto].reduce((a,b)=> FAROL_ORDEM[b]>FAROL_ORDEM[a] ? b : a);
-  return {prevPond:Math.round(prevPond), realPond:Math.round(realPond), deltaPrazo:Math.round(deltaPrazo), farolPrazo, tapTotal, atualTotal, realTotal, estouroPct, farolCusto, farolGeral, qtdAtividades:acts.length, qtdOIs:ois.length};
+  return {prevPond:Math.round(prevPond), realPond:Math.round(realPond), deltaPrazo:Math.round(deltaPrazo), farolPrazo, tapTotal, atualTotal, realTotal, estouroPct, consumoPct, farolCusto, farolGeral, qtdAtividades:acts.length, qtdOIs:ois.length};
 }
 function recalcularFarois(){ portfolio.forEach(p=>{ const m = calcularMetricas(p); p._metricas = m; p.farol = m.farolGeral; }); }
 
@@ -1378,7 +1382,7 @@ function viewDetalhe(){
           <td><input type="number" step="0.01" value="${o.realizado||0}" data-cid="${p.id}" data-oid="${o.id}" data-field="realizado" class="in-money num"></td>
           <td class="num">${fmtBRL(o.saldo)}</td>
           <td class="num">${o.aderencia===null?'—':Math.round(o.aderencia)+'%'}</td>
-          <td class="num strong ${estCls?'farol-pill '+estCls:''}">${o.estouro===null?'—':(o.estouro>=0?'+':'')+Math.round(o.estouro)+'%'}</td>
+          <td class="num strong ${estCls?'farol-pill '+estCls:''}">${o.estouro===null?'—':(Math.round(o.estouro)>0?'+':'')+Math.round(o.estouro)+'%'}</td>
           <td><button class="btn-del" aria-label="Remover" data-action="del-oi" data-id="${p.id}" data-oid="${o.id}">✕</button></td>
         </tr>`;
       }).join('');
@@ -1400,7 +1404,7 @@ function viewDetalhe(){
         <div class="sr-head"><h3 class="flush">Custos do projeto</h3><button class="btn btn-ghost btn-sm" data-action="add-oi" data-id="${p.id}">+ Novo custo</button></div>
         <div class="scroll-x">
           <table class="list cron-table">
-            <tr><th>Tipo</th><th>Nº</th><th>PMO?</th><th>Status</th><th>TAP (R$)</th><th>Custo Previsto (R$)</th><th>Realizado (R$)</th><th>Saldo (R$)</th><th>% Aderência</th><th>% Estouro</th><th></th></tr>
+            <tr><th>Tipo</th><th>Nº</th><th>PMO?</th><th>Status</th><th>TAP (R$)</th><th>Custo Previsto (R$)</th><th>Realizado (R$)</th><th>Saldo (R$)</th><th>% Aderência</th><th>Estouro previsto</th><th></th></tr>
             ${oiRows}
           </table>
         </div>
@@ -1479,9 +1483,10 @@ function viewDetalhe(){
         <div class="sr-note">Delta: ${m.deltaPrazo>=0?'+':''}${m.deltaPrazo} p.p. → Farol Prazo: <b style="color:${farolCor(m.farolPrazo)};">${STATUS_LABEL[m.farolPrazo]}</b></div>
         <h3 class="section-title">Custo</h3>
         <div class="sr-cmp-row tap"><span>TAP</span><div class="sr-track"><div class="sr-fill" style="width:100%"></div></div><span class="sr-val">${brl(m.tapTotal||null)}</span></div>
-        <div class="sr-cmp-row"><span>Custo Previsto</span><div class="sr-track"><div class="sr-fill" style="width:${m.tapTotal?Math.min(150,m.atualTotal/m.tapTotal*100):0}%"></div></div><span class="sr-val">${brl(m.atualTotal||null)}</span></div>
-        <div class="sr-cmp-row real"><span>Realizado</span><div class="sr-track"><div class="sr-fill" style="width:${m.tapTotal?Math.min(150,m.realTotal/m.tapTotal*100):0}%"></div></div><span class="sr-val">${brl(m.realTotal||null)}</span></div>
-        <div class="sr-note">Estouro: <b style="color:${farolCor(m.farolCusto)};">${m.estouroPct===null?'—':(m.estouroPct>=0?'+':'')+Math.round(m.estouroPct)+'%'}</b> → Farol Custo: <b style="color:${farolCor(m.farolCusto)};">${STATUS_LABEL[m.farolCusto]}</b></div>
+        <div class="sr-cmp-row"><span>Custo Previsto</span><div class="sr-track"><div class="sr-fill" style="width:${m.tapTotal?Math.min(150,m.atualTotal/m.tapTotal*100):0}%"></div></div><span class="sr-val">${brl(m.qtdOIs ? m.atualTotal : null)}</span></div>
+        <div class="sr-cmp-row real"><span>Realizado</span><div class="sr-track"><div class="sr-fill" style="width:${m.tapTotal?Math.min(150,m.realTotal/m.tapTotal*100):0}%"></div></div><span class="sr-val">${brl(m.qtdOIs ? m.realTotal : null)}</span></div>
+        <div class="sr-note">Estouro previsto (custo previsto sobre o TAP): <b style="color:${farolCor(m.farolCusto)};">${m.estouroPct===null?'sem previsão':(m.estouroPct>0?'+':'')+Math.round(m.estouroPct)+'%'}</b>. Farol de custo: <b style="color:${farolCor(m.farolCusto)};">${STATUS_LABEL[m.farolCusto]}</b>.</div>
+        <div class="sr-note">Consumo do orçamento (realizado sobre o TAP): <b>${m.consumoPct===null?'—':Math.round(m.consumoPct)+'%'}</b>.</div>
         <h3 class="section-title">Farol geral</h3>
         <div class="sr-cmp-row duas-colunas"><span>O mais crítico entre Prazo e Custo</span><span class="farol-pill ${m.farolGeral}"><span class="dot ${m.farolGeral}"></span>${STATUS_LABEL[m.farolGeral]}</span></div>
       `;
@@ -1530,12 +1535,18 @@ function viewDetalhe(){
     const cur = SR_FASES.indexOf(p.faseAtual);
     const steps = SR_FASES.map((f,i)=>{ const cls = i<cur ? 'done' : (i===cur ? 'current' : ''); return `<div class="sr-tl-step ${cls}"><div class="sr-tl-dot">${i<cur?'✓':(i+1)}</div><div class="sr-tl-name">${f}</div>${i===cur?'<div class="sr-aqui">Fase atual</div>':''}</div>`; }).join('');
     const m = p._metricas || calcularMetricas(p);
-    const c = {tap:m.tapTotal||null, atual:m.atualTotal||null, real:m.realTotal||null};
+    const temCustos = m.qtdOIs>0;
+    const c = {tap:temCustos&&m.tapTotal?m.tapTotal:null, atual:temCustos?m.atualTotal:null, real:temCustos?m.realTotal:null};
     const nums = [c.tap,c.atual,c.real].filter(v=>typeof v==='number');
     const cmax = Math.max(...nums,1);
     const bar = (lbl,v,cls)=>`<div class="sr-cmp-row ${cls}"><span>${lbl}</span><div class="sr-track"><div class="sr-fill" style="width:${typeof v==='number'?v/cmax*100:0}%"></div></div><span class="sr-val">${brl(v)}</span></div>`;
-    let verdict = '<div class="sr-verdict nd">Custos "a definir".</div>';
-    if(typeof c.tap==='number' && c.tap>0 && typeof c.real==='number'){ const est = c.real/c.tap-1; verdict = est>0.02 ? `<div class="sr-verdict estouro">Estouro de +${Math.round(est*100)}% sobre o TAP.</div>` : `<div class="sr-verdict ok">Dentro do orçamento — ${Math.round((c.real/c.tap)*100)}% do TAP consumido.</div>`; }
+    let verdict = '<div class="sr-verdict nd">Sem orçamento TAP cadastrado. Preencha a aba Custos para ver o veredito.</div>';
+    if(typeof c.tap==='number' && c.tap>0){
+      const consumo = Math.round((c.real||0)/c.tap*100);
+      verdict = (m.estouroPct!==null && m.estouroPct>2)
+        ? `<div class="sr-verdict estouro">Estouro previsto de +${Math.round(m.estouroPct)}% sobre o TAP. Já foram gastos ${consumo}% do orçamento.</div>`
+        : `<div class="sr-verdict ok">Dentro do orçamento previsto. Já foram gastos ${consumo}% do TAP.</div>`;
+    }
     const prox = (p.proximas&&p.proximas.length) ? p.proximas.map(a=>`<li><span class="sr-ad">${a.d}</span><span>${a.a}</span><span class="sr-ar">${a.resp||''}</span></li>`).join('') : '<li style="opacity:.6"><span>Nenhuma atividade cadastrada</span></li>';
     const atr = (p.atrasadas&&p.atrasadas.length) ? p.atrasadas.map(a=>`<li><span class="sr-ad">${a.d}</span><span>${a.a}</span><span class="sr-ar">${a.resp||''}</span></li>`).join('') : '<li style="opacity:.6"><span>Nenhuma atividade atrasada</span></li>';
     const rk = (p.riscos&&p.riscos.length) ? p.riscos.map(r=>`<div class="sr-risk-row"><span>${r.r}</span><span class="sr-sev ${r.sev}">${r.sev}</span></div>`).join('') : '<div class="sr-note">Sem riscos cadastrados.</div>';
