@@ -22,6 +22,8 @@ export function loadConfig() {
     appUrl: required('APP_URL', 'http://localhost:5173'),
     // ID do cliente OAuth do Google (termina em .apps.googleusercontent.com).
     googleClientId: required('GOOGLE_CLIENT_ID', ''),
+    // Tamanho máximo de cada anexo, em MB.
+    anexoMaxBytes: (Number(process.env.ANEXO_MAX_MB) || 10) * 1024 * 1024,
     // Pasta do site compilado. Em desenvolvimento quem serve o site é o Vite.
     staticDir: process.env.STATIC_DIR || (isProduction ? fileURLToPath(new URL('../../dist', import.meta.url)) : null),
   };

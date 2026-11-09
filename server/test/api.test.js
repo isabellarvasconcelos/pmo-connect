@@ -148,7 +148,7 @@ describe('entidades', () => {
   });
 
   it('valida obrigatórios, enums e entidade desconhecida', async () => {
-    await s.post('/api/entities/Anexo').send({ nome: 'a.pdf' }).expect(400);
+    await s.post('/api/entities/DiarioBordo').send({ texto: 'sem projeto' }).expect(400);
     await s.post('/api/entities/Projeto').send({ farol: 'roxo' }).expect(400);
     await s.browser.get('/api/entities/Inexistente').expect(404);
   });
@@ -180,5 +180,76 @@ describe('site em produção', () => {
     expect(page.text).toContain('<title>PMO</title>');
     expect(page.headers['content-security-policy']).toContain('https://accounts.google.com/gsi/client');
     await request(prodApp).get('/api/nao-existe').expect(404).expect('Content-Type', /json/);
+  });
+});
+
+describe('anexos', () => {
+  const binario = (res, cb) => { const partes = []; res.on('data', (c) => partes.push(c)); res.on('end', () => cb(null, Buffer.concat(partes))); };
+  const conteudo = Buffer.from('%PDF-1.4 relatório de teste ✓');
+
+  async function cenario() {
+    const admin = await signIn('g-admin', 'admin@x.com');
+    const docs = await signIn('g-docs', 'docs@x.com');
+    const equipe = await signIn('g-eq', 'equipe@x.com');
+    const fora = await signIn('g-fora', 'fora@x.com');
+    const { body: projeto } = await admin
+      .post('/api/entities/Projeto')
+      .send({ nome: 'ERP', codigo: 'PRJ-1', unidade: 'TI', docAcessos: ['Docs@x.com'], equipe: ['equipe@x.com'] })
+      .expect(201);
+    const enviar = (quem, tipo, nome = 'relatório final.pdf', extra = '') =>
+      quem.post(`/api/anexos?projeto_id=${projeto.id}&tipo=${tipo}&nome=${encodeURIComponent(nome)}${extra}`).set('Content-Type', 'application/pdf');
+    return { admin, docs, equipe, fora, projeto, enviar };
+  }
+
+  it('envia, baixa o mesmo conteúdo como download e remove', async () => {
+    const { admin, enviar } = await cenario();
+    const { body: anexo } = await enviar(admin, 'documento').send(conteudo).expect(201);
+    expect(anexo).toMatchObject({ tipo: 'documento', nome: 'relatório final.pdf', tamanho: conteudo.length, created_by: 'admin@x.com' });
+    expect(anexo.arquivo_id).toBeTruthy();
+
+    const baixado = await admin.browser.get(`/api/anexos/${anexo.id}/arquivo`).buffer(true).parse(binario).expect(200);
+    expect(Buffer.compare(baixado.body, conteudo)).toBe(0);
+    expect(baixado.headers['content-disposition']).toContain('attachment');
+    expect(baixado.headers['content-disposition']).toContain("filename*=UTF-8''relat%C3%B3rio%20final.pdf");
+    expect(baixado.headers['content-security-policy']).toContain('sandbox');
+
+    const lista = await admin.browser.get('/api/entities/Anexo').expect(200);
+    expect(lista.body).toHaveLength(1);
+
+    await admin.del(`/api/anexos/${anexo.id}`).expect(200);
+    await admin.browser.get(`/api/anexos/${anexo.id}/arquivo`).expect(404);
+    expect((await admin.browser.get('/api/entities/Anexo')).body).toHaveLength(0);
+  });
+
+  it('documentos seguem o acesso à aba Documentos; só admin remove', async () => {
+    const { admin, docs, equipe, enviar } = await cenario();
+    await enviar(equipe, 'documento').send(conteudo).expect(403);
+    const { body: anexo } = await enviar(docs, 'documento').send(conteudo).expect(201);
+    await docs.browser.get(`/api/anexos/${anexo.id}/arquivo`).expect(200);
+    await equipe.browser.get(`/api/anexos/${anexo.id}/arquivo`).expect(403);
+    await docs.del(`/api/anexos/${anexo.id}`).expect(403);
+    await admin.del(`/api/anexos/${anexo.id}`).expect(200);
+  });
+
+  it('cronograma segue a visibilidade do projeto e substitui o anterior', async () => {
+    const { admin, equipe, fora, enviar } = await cenario();
+    await enviar(fora, 'cronograma', 'crono.xlsx').send(conteudo).expect(403);
+    const { body: primeiro } = await enviar(equipe, 'cronograma', 'crono.xlsx', '&importado=1&qtdAtividades=9').send(conteudo).expect(201);
+    expect(primeiro).toMatchObject({ importado: true, qtdAtividades: 9 });
+    const { body: segundo } = await enviar(equipe, 'cronograma', 'crono-v2.xlsx').send(conteudo).expect(201);
+    const lista = (await admin.browser.get('/api/entities/Anexo')).body;
+    expect(lista.map((a) => a.id)).toEqual([segundo.id]);
+    await admin.browser.get(`/api/anexos/${primeiro.id}/arquivo`).expect(404);
+    await fora.browser.get(`/api/anexos/${segundo.id}/arquivo`).expect(403);
+  });
+
+  it('recusa arquivo grande demais, vazio, sem CSRF e escrita pela rota genérica', async () => {
+    app = createApp({ config: { ...config, anexoMaxBytes: 16 }, schemas: loadSchemas(), identity: fakeGoogle });
+    const { admin, projeto, enviar } = await cenario();
+    await enviar(admin, 'documento').send(Buffer.alloc(64, 1)).expect(413);
+    await enviar(admin, 'documento').send(Buffer.alloc(0)).expect(400);
+    await admin.browser.post(`/api/anexos?projeto_id=${projeto.id}&tipo=documento&nome=a.pdf`).set('Origin', ORIGIN).send(Buffer.from('x')).expect(403);
+    await admin.post('/api/entities/Anexo').send({ projeto_id: projeto.id, tipo: 'documento', nome: 'x' }).expect(405);
+    expect((await admin.browser.get('/api/entities/Anexo')).body).toHaveLength(0);
   });
 });

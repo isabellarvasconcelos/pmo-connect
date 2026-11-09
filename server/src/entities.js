@@ -96,6 +96,11 @@ export function createEntitiesRouter({ schemas, requireAuth, requireAdmin }) {
     throw new HttpError(405, 'Usuários são criados por cadastro ou convite');
   });
 
+  // ---- Anexo: só leitura aqui; criar e remover passam por /api/anexos, junto com o arquivo ----
+  router.post('/Anexo{/*rest}', () => { throw new HttpError(405, 'Envie anexos por /api/anexos'); });
+  router.put('/Anexo/:id', () => { throw new HttpError(405, 'Anexos não são editados; envie de novo'); });
+  router.delete('/Anexo/:id', () => { throw new HttpError(405, 'Remova anexos por /api/anexos'); });
+
   // ---- Demais entidades: CRUD genérico a partir do esquema ----
   router.param('entity', (req, _res, next, name) => {
     const schema = Object.hasOwn(schemas, name) ? schemas[name] : null;

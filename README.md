@@ -64,8 +64,12 @@ npm run build
 
 ## Como o frontend fala com a API
 
-`src/api/client.js` expõe `api.entities.<Entidade>.list/filter/get/create/update/delete`, `api.auth.*` (sessão, desafio, login com Google, logout) e `api.users.inviteUser`, com a mesma forma do antigo SDK da plataforma antiga. Em desenvolvimento, o Vite repassa `/api` para a porta 3001.
+`src/api/client.js` expõe `api.entities.<Entidade>.list/filter/get/create/update/delete`, `api.auth.*` (sessão, desafio, login com Google, logout), `api.users.inviteUser` e `api.anexos` (enviar, remover e link de download), com a mesma forma do antigo SDK da plataforma antiga. Em desenvolvimento, o Vite repassa `/api` para a porta 3001.
 
 Para criar uma tabela nova, adicione um `.jsonc` em `server/entities/` e reinicie a API. As rotas `/api/entities/<Nome>` passam a existir automaticamente.
 
+## Anexos
 
+Os arquivos ficam no próprio MongoDB (GridFS, bucket `arquivos`) e a coleção `Anexo` guarda nome, tamanho e data. Envio, download e remoção passam por `/api/anexos`; a rota genérica `/api/entities/Anexo` só lê. O limite é de 10 MB por arquivo (`ANEXO_MAX_MB`). O download sai sempre como arquivo baixado, nunca aberto como página.
+
+Quem acessa: anexos de documentos seguem a aba Documentos (admin ou e-mails em "Acesso à aba Documentos") e só admins removem; a planilha do cronograma segue a visibilidade do projeto. No plano gratuito do Atlas o banco inteiro tem 512 MB, arquivos incluídos.
