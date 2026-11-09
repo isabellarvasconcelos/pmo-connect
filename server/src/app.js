@@ -5,6 +5,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { createAuth } from './auth.js';
 import { createEntitiesRouter } from './entities.js';
+import { createAnexosRouter } from './anexos.js';
 import { errorHandler, HttpError } from './http.js';
 
 // Política de segurança do navegador: só o próprio site, o login do Google e o CDN do gráfico de Gantt.
@@ -37,6 +38,7 @@ export function createApp({ config, schemas, identity }) {
   app.get('/api/health', (_req, res) => res.json({ ok: true }));
   app.use('/api/auth', auth.router);
   app.post('/api/users/invite', auth.requireAuth, auth.requireAdmin, auth.invite);
+  app.use('/api/anexos', createAnexosRouter({ requireAuth: auth.requireAuth, maxBytes: config.anexoMaxBytes ?? 10 * 1024 * 1024 }));
   app.use('/api/entities', createEntitiesRouter({ schemas, requireAuth: auth.requireAuth, requireAdmin: auth.requireAdmin }));
 
   app.use('/api', () => {

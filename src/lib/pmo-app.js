@@ -388,9 +388,9 @@ async function importarExcelCronograma(pid, file){
   }
   for(const rec of created){ if(rec.pred && idMap[rec.pred] && idMap[rec.pred]!==rec.pred){ try{ await api.entities.CronogramaAtividade.update(rec.id,{pred:idMap[rec.pred]}); rec.pred=idMap[rec.pred]; }catch(e){} } }
   cronogramas[pid] = created;
-  if(anexos[pid]){ try{ await api.entities.Anexo.delete(anexos[pid].id); }catch(e){} }
-  try{ anexos[pid]=await api.entities.Anexo.create({projeto_id:pid, tipo:'cronograma', nome:file.name, tamanho:file.size, data:new Date().toLocaleDateString('pt-BR'), importado:true, qtdAtividades:novas.length}); }
-  catch(e){ anexos[pid]={projeto_id:pid, tipo:'cronograma', nome:file.name, tamanho:file.size, data:new Date().toLocaleDateString('pt-BR'), importado:true, qtdAtividades:novas.length}; }
+  // Guarda a planilha importada (o servidor substitui a anterior do projeto).
+  try{ anexos[pid]=await api.anexos.enviar(file, {projetoId:pid, tipo:'cronograma', importado:true, qtdAtividades:novas.length}); }
+  catch(e){ console.error(e); toast('Cronograma importado, mas a planilha não foi guardada: '+(e.message||e)); }
   return novas.length;
 }
 async function exportarCronogramaExcel(p){
@@ -1338,7 +1338,7 @@ function viewDetalhe(){
         // Anexos de documentos
         const anexosList = dAnexos.length ? dAnexos.map(a=>`
           <div class="doc-row">
-            <div><span class="doc-name">${a.nome}</span><br><span class="doc-meta">${fmtBytes(a.tamanho)}, anexado em ${a.data}</span></div>
+            <div>${a.arquivo_id ? `<a class="doc-name doc-link" href="${api.anexos.urlDownload(a.id)}" download>${escapeHtml(a.nome)}</a>` : `<span class="doc-name">${escapeHtml(a.nome)}</span>`}<br><span class="doc-meta">${fmtBytes(a.tamanho)}, anexado em ${a.data}${a.arquivo_id ? '' : '. Registrado antes do envio real de arquivos, sem conteúdo para baixar'}</span></div>
             ${isAdmin()?`<button class="btn-del" aria-label="Remover" data-action="del-doc-anexo" data-id="${p.id}" data-aid="${a.id}">✕</button>`:''}
           </div>`).join('') : '<div class="empty left">Nenhum arquivo anexado.</div>';
 
@@ -1457,7 +1457,7 @@ function viewDetalhe(){
         </div>
       </div>
       <div class="sr-sub">O farol de cada atividade vem do SPI: acima de 0,96 fica no prazo (verde), de 0,92 a 0,96 em risco de atraso (amarelo) e até 0,92 atrasado (vermelho). As colunas de trabalho planejado e concluído são calculadas.</div>
-      ${anexo ? `<div class="gantt-fallback-note spread"><span><b>${anexo.nome}</b> (${fmtBytes(anexo.tamanho)}) — ${anexo.importado ? `importado em ${anexo.data} (${anexo.qtdAtividades} atividades)` : `anexado em ${anexo.data}`}.</span><button class="btn-del" aria-label="Remover" data-action="remover-anexo" data-id="${p.id}">✕</button></div>` : ''}
+      ${anexo ? `<div class="gantt-fallback-note spread"><span>${anexo.arquivo_id ? `<a class="doc-link strong" href="${api.anexos.urlDownload(anexo.id)}" download>${escapeHtml(anexo.nome)}</a>` : `<b>${escapeHtml(anexo.nome)}</b>`} (${fmtBytes(anexo.tamanho)}), ${anexo.importado ? `importado em ${anexo.data} com ${anexo.qtdAtividades} atividades` : `anexado em ${anexo.data}`}.</span><button class="btn-del" aria-label="Remover" data-action="remover-anexo" data-id="${p.id}">✕</button></div>` : ''}
       <div class="scroll-x">
         <table class="list cron-table">
           <tr><th>#</th><th>Farol</th><th>% Concluída</th><th>% Trab. Plan.</th><th>% Trab. Conc.</th><th class="col-tarefa">Tarefa</th><th>Início</th><th>Término</th><th>Duração</th><th>Recursos</th><th>Pred.</th><th>Início LB</th><th>Término LB</th><th></th></tr>
@@ -1784,7 +1784,7 @@ export function initPMOApp() {
     else if(action==='add-diario'){ const txt=(document.getElementById('diarioTexto')||{}).value||''; if(!txt.trim()) return; const pid=el.dataset.id; try{ const rec=await api.entities.DiarioBordo.create({projeto_id:pid, autor:currentUser?currentUser.name:'Usuário', autor_email:currentUser?currentUser.email:'', texto:txt, data:new Date().toLocaleDateString('pt-BR')}); diarios[pid]=diarios[pid]||[]; diarios[pid].push(rec); toast('Apontamento registrado.'); }catch(e){ toast('Erro: '+(e.message||e)); } render(); }
     else if(action==='add-atividade'){ const pid=el.dataset.id; const list=cronogramas[pid]||[]; const last=list[list.length-1]; try{ const rec=await api.entities.CronogramaAtividade.create({projeto_id:pid, nome:'Nova Atividade', pred:last?last.id:'', inicioManual:toISO(new Date()), duracao:5, responsavel:'', progresso:0}); list.push(rec); }catch(e){ list.push({id:guid(), projeto_id:pid, nome:'Nova Atividade', pred:last?last.id:'', inicioManual:toISO(new Date()), duracao:5, responsavel:'', progresso:0}); } cronogramas[pid]=list; render(); }
     else if(action==='del-atividade'){ const pid=el.dataset.id, aid=el.dataset.aid; const list=cronogramas[pid]||[]; try{ await api.entities.CronogramaAtividade.delete(aid); }catch(e){} const affected=list.filter(a=>a.pred===aid); for(const a of affected){ try{ await api.entities.CronogramaAtividade.update(a.id,{pred:''}); }catch(e){} } cronogramas[pid]=list.filter(a=>a.id!==aid).map(a=>a.pred===aid?{...a,pred:''}:a); toast('Atividade removida.'); render(); }
-    else if(action==='remover-anexo'){ const pid=el.dataset.id; if(anexos[pid]){ try{ await api.entities.Anexo.delete(anexos[pid].id); }catch(e){} } delete anexos[pid]; toast('Anexo removido.'); render(); }
+    else if(action==='remover-anexo'){ const pid=el.dataset.id; if(anexos[pid]){ try{ await api.anexos.remover(anexos[pid].id); }catch(e){ toast('Não foi possível remover: '+(e.message||e)); return; } } delete anexos[pid]; toast('Planilha removida.'); render(); }
     else if(action==='add-equipe'){ const pid=el.dataset.id, p=portfolio.find(x=>x.id===pid); if(!p) return; const input=document.getElementById('novaEquipe-'+pid); const email=input?input.value.trim().toLowerCase():''; if(!email||!email.includes('@')){ toast('E-mail inválido.'); return; } p.equipe=p.equipe||[]; if(p.equipe.includes(email)){ toast('E-mail já na equipe.'); return; } try{ await api.entities.EquipeProjeto.create({projeto_id:pid, email}); p.equipe.push(email); toast(email+' adicionado à equipe.'); }catch(e){ toast('Erro: '+(e.message||e)); } render(); }
     else if(action==='del-equipe'){ const pid=el.dataset.id, email=el.dataset.email, p=portfolio.find(x=>x.id===pid); if(!p) return; try{ const recs=await api.entities.EquipeProjeto.filter({projeto_id:pid, email}); for(const r of recs){ await api.entities.EquipeProjeto.delete(r.id); } }catch(e){} p.equipe=(p.equipe||[]).filter(e=>e!==email); toast('Participante removido.'); render(); }
     else if(action==='add-doc-acesso'){ const pid=el.dataset.id, p=portfolio.find(x=>x.id===pid); if(!p) return; const input=document.getElementById('novaDocAcesso-'+pid); const email=input?input.value.trim().toLowerCase():''; if(!email||!email.includes('@')){ toast('E-mail inválido.'); return; } p.docAcessos=p.docAcessos||[]; if(p.docAcessos.includes(email)){ toast('E-mail já tem acesso.'); return; } try{ await api.entities.AcessoDocumento.create({projeto_id:pid, email}); p.docAcessos.push(email); toast(email+' adicionado ao acesso de documentos.'); }catch(e){ toast('Erro: '+(e.message||e)); } render(); }
@@ -1901,7 +1901,7 @@ export function initPMOApp() {
     else if(action==='ver-doc'){ docViewId=el.dataset.doc; render(); }
     else if(action==='fechar-doc'){ docViewId=null; render(); }
     else if(action==='del-doc'){ const pid=el.dataset.id, did=el.dataset.doc; try{ await api.entities.Documento.delete(did); }catch(e){} documentos[pid]=(documentos[pid]||[]).filter(d=>d.id!==did); if(docViewId===did) docViewId=null; toast('Documento removido.'); render(); }
-    else if(action==='del-doc-anexo'){ const pid=el.dataset.id, aid=el.dataset.aid; try{ await api.entities.Anexo.delete(aid); }catch(e){} docAnexos[pid]=(docAnexos[pid]||[]).filter(a=>a.id!==aid); toast('Anexo removido.'); render(); }
+    else if(action==='del-doc-anexo'){ const pid=el.dataset.id, aid=el.dataset.aid; try{ await api.anexos.remover(aid); }catch(e){ toast('Não foi possível remover: '+(e.message||e)); return; } docAnexos[pid]=(docAnexos[pid]||[]).filter(a=>a.id!==aid); toast('Arquivo removido.'); render(); }
     else if(action==='add-oi'){ const pid=el.dataset.id, list=custosOI[pid]||[]; try{ const rec=await api.entities.CustoOI.create({projeto_id:pid, tipoCusto:'OI', numero:'', controladoPMO:'Sim', status:'Aberta', tap:0, atual:0, realizado:0}); list.push(rec); }catch(e){ list.push({id:'oi_'+Date.now(), projeto_id:pid, tipoCusto:'OI', numero:'', controladoPMO:'Sim', status:'Aberta', tap:0, atual:0, realizado:0}); } custosOI[pid]=list; render(); }
     else if(action==='del-oi'){ const pid=el.dataset.id, oid=el.dataset.oid; try{ await api.entities.CustoOI.delete(oid); }catch(e){} custosOI[pid]=(custosOI[pid]||[]).filter(o=>o.id!==oid); toast('Custo removido.'); render(); }
     else if(action==='add-cond'){ const pid=el.dataset.id, list=condPagamento[pid]||[]; try{ const rec=await api.entities.CondicaoPagamento.create({projeto_id:pid, fornecedor:'', pct:0, dataPrevista:''}); list.push(rec); }catch(e){ list.push({id:'cp_'+Date.now(), projeto_id:pid, fornecedor:'', pct:0, dataPrevista:''}); } condPagamento[pid]=list; render(); }
@@ -1916,13 +1916,21 @@ export function initPMOApp() {
       if(!file) return;
       const pid = fileEl.dataset.id;
       if(fileEl.dataset.actionFile==='anexar-cronograma'){
-        try{ toast('Importando...'); const qtd=await importarExcelCronograma(pid,file); toast('Cronograma importado: '+qtd+' atividades.'); render(); }
+        try{ toast('Importando…'); const qtd=await importarExcelCronograma(pid,file); const guardada = anexos[pid] && anexos[pid].nome===file.name; toast('Cronograma importado com '+qtd+' atividades.'+(guardada?'':' A planilha não foi guardada; tente anexar de novo.')); fileEl.value=''; render(); }
         catch(e){ console.error(e); toast('Erro ao importar: '+(e.message||e)); }
       } else if(fileEl.dataset.actionFile==='anexar-doc'){
         const allFiles = fileEl.files;
         docAnexos[pid] = docAnexos[pid] || [];
-        for(const f of allFiles){ try{ const ax=await api.entities.Anexo.create({projeto_id:pid, tipo:'documento', nome:f.name, tamanho:f.size, data:new Date().toLocaleDateString('pt-BR')}); docAnexos[pid].push(ax); }catch(e){ docAnexos[pid].push({id:'da_'+Date.now(), projeto_id:pid, tipo:'documento', nome:f.name, tamanho:f.size, data:new Date().toLocaleDateString('pt-BR')}); } }
-        toast(allFiles.length+' arquivo(s) anexado(s).'); render();
+        const falhas = []; let enviados = 0;
+        for(const f of allFiles){
+          toast(`Enviando ${f.name}…`);
+          try{ docAnexos[pid].push(await api.anexos.enviar(f, {projetoId:pid, tipo:'documento'})); enviados++; }
+          catch(e){ falhas.push(`${f.name}: ${e.message||e}`); }
+        }
+        fileEl.value = '';
+        if(falhas.length) toast(`${enviados ? enviados+' enviado(s). ' : ''}Não foi possível enviar ${falhas.join('; ')}`);
+        else toast(enviados===1 ? 'Arquivo anexado.' : enviados+' arquivos anexados.');
+        render();
       }
       return;
     }

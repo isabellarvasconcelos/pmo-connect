@@ -6,6 +6,7 @@ import { loadConfig } from './config.js';
 import { loadSchemas } from './schemas.js';
 import { createGoogleIdentity } from './google.js';
 import { createAuthIndexes } from './auth.js';
+import { createAnexoIndexes } from './anexos.js';
 import { createApp } from './app.js';
 
 const config = loadConfig();
@@ -32,6 +33,7 @@ if (!mongoUri) {
 // O nome do banco vem de MONGODB_DB (padrão: pmo-connect), mesmo que o endereço não traga nenhum.
 await mongoose.connect(mongoUri, { dbName: process.env.MONGODB_DB || 'pmo-connect' });
 await createAuthIndexes();
+await createAnexoIndexes();
 
 if (!config.googleClientId) console.warn('Aviso: GOOGLE_CLIENT_ID não configurado. O login com Google não vai funcionar.');
 const app = createApp({ config, schemas, identity: createGoogleIdentity(config.googleClientId) });

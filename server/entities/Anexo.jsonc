@@ -35,9 +35,13 @@
       "type": "number",
       "description": "Qtd de atividades importadas (quando tipo=cronograma)"
     },
-    "file_url": {
+    "arquivo_id": {
       "type": "string",
-      "description": "URL do arquivo armazenado (via UploadFile)"
+      "description": "Id do arquivo no GridFS (bucket arquivos). Preenchido pelo servidor em /api/anexos"
+    },
+    "content_type": {
+      "type": "string",
+      "description": "Tipo do arquivo (MIME) informado no envio"
     }
   },
   "required": [

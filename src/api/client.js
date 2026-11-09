@@ -93,4 +93,23 @@ export const api = {
   users: {
     inviteUser: (email, role) => request('POST', '/users/invite', { email, role }),
   },
+
+  // Arquivos dos projetos. O corpo da requisição é o próprio arquivo (sem JSON nem formulário).
+  anexos: {
+    async enviar(file, { projetoId, tipo, importado, qtdAtividades }) {
+      const qs = queryString({ projeto_id: projetoId, tipo, nome: file.name, importado: importado ? '1' : undefined, qtdAtividades });
+      const response = await fetch(`${API_URL}/anexos${qs}`, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': file.type || 'application/octet-stream', 'X-CSRF-Token': csrfToken },
+        body: file,
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new ApiError(data.message || 'Não foi possível enviar o arquivo.', response.status);
+      return data;
+    },
+    remover: (id) => request('DELETE', `/anexos/${encodeURIComponent(id)}`),
+    // Link de download (o cookie de sessão vai junto, porque é o mesmo site).
+    urlDownload: (id) => `${API_URL}/anexos/${encodeURIComponent(id)}/arquivo`,
+  },
 };

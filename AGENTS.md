@@ -8,7 +8,7 @@ App PMO Connect, extraído do Base44 e migrado para backend próprio. Não há m
 
 - `src/`: frontend React. A lógica principal está em `src/lib/pmo-app.js`.
 - `src/api/client.js`: único ponto de acesso à API. Use `api.entities.X`, `api.auth`, `api.users`.
-- `server/src/`: API Express. `entities.js` (CRUD genérico), `auth.js` (login só com Google, sessão em cookie + CSRF, convite), `google.js` (verificação do token).
+- `server/src/`: API Express. `entities.js` (CRUD genérico), `auth.js` (login só com Google, sessão em cookie + CSRF, convite), `google.js` (verificação do token), `anexos.js` (envio e download de arquivos no GridFS, com as mesmas regras de acesso das telas).
 - `server/entities/*.jsonc`: esquemas das tabelas. Uma entidade nova é só um arquivo novo aqui.
 - `server/.env`: configuração local. Nunca versionar nem exibir valores.
 

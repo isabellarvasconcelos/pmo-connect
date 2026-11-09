@@ -205,6 +205,8 @@ export const PMO_STYLES = `
   .pmo-root .doc-row{display:flex;justify-content:space-between;align-items:center;padding:var(--space-3) 0;border-bottom:1px solid var(--color-border);}
   .pmo-root .doc-row:last-child{border-bottom:none;}
   .pmo-root .doc-row .doc-name{font-weight:600;}
+  .pmo-root .doc-link{color:var(--color-primary);text-decoration:underline;text-underline-offset:2px;}
+  .pmo-root .doc-link:hover{color:var(--color-primary-hover);}
   .pmo-root .doc-row .doc-meta{color:var(--color-text-muted);font:var(--text-small);}
 
   .pmo-root .phase-row{display:grid;grid-template-columns:34px 1fr 110px;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--color-border);}
