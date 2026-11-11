@@ -348,11 +348,32 @@ function curvaCombinada(serie){
   const x=i=>padL+i*((W-padL-padR)/Math.max(serie.length-1,1));
   const yP=v=>H-padB-(v/maxP)*(H-padB-padT);
   const yC=v=>H-padB-(v/maxC)*(H-padB-padT);
+  // Os rótulos dos valores são guardados por mês e desenhados no fim, já afastados uns dos outros.
+  const rotulos=[];
   function linha(key,cor,yfn,dash,fmt){
-    const pts=serie.map((p,i)=>typeof p[key]==='number'?{x:x(i),y:yfn(p[key]),v:p[key]}:null).filter(Boolean);
+    const pts=serie.map((p,i)=>typeof p[key]==='number'?{i,x:x(i),y:yfn(p[key]),v:p[key]}:null).filter(Boolean);
     if(!pts.length) return '';
     let s=`<polyline fill="none" style="stroke:${cor}" stroke-width="2.6" ${dash?'stroke-dasharray="6 4"':''} points="${pts.map(p=>p.x+','+p.y).join(' ')}"/>`;
-    pts.forEach(p=>{ s+=`<circle cx="${p.x}" cy="${p.y}" r="3.6" style="fill:${cor}"/>`; const dy=(key==='pr'||key==='cr')?16:-8; s+=`<text x="${p.x}" y="${p.y+dy}" text-anchor="middle" font-weight="600" style="fill:${cor};font-size:var(--font-size-small)">${fmt(p.v)}</text>`; });
+    pts.forEach(p=>{ s+=`<circle cx="${p.x}" cy="${p.y}" r="3.6" style="fill:${cor}"/>`; const dy=(key==='pr'||key==='cr')?16:-8; rotulos.push({i:p.i,x:p.x,y:p.y+dy,cor,txt:fmt(p.v)}); });
+    return s;
+  }
+  function desenharRotulos(){
+    const GAP=13, topo=padT-6, base=H-padB-2, ultimo=serie.length-1;
+    const porMes={}; rotulos.forEach(r=>{ (porMes[r.i]=porMes[r.i]||[]).push(r); });
+    let s='';
+    Object.values(porMes).forEach(lista=>{
+      lista.sort((a,b)=>a.y-b.y);
+      // Empurra para baixo o que encosta no anterior; se passar da base, sobe o grupo todo.
+      for(let k=1;k<lista.length;k++) lista[k].y=Math.max(lista[k].y, lista[k-1].y+GAP);
+      const sobra=lista[lista.length-1].y-base; if(sobra>0) lista.forEach(r=>{ r.y-=sobra; });
+      for(let k=0;k<lista.length;k++) lista[k].y=Math.max(lista[k].y, k? lista[k-1].y+GAP : topo);
+      lista.forEach(r=>{
+        // Nas pontas, o texto fica para dentro do gráfico, longe dos eixos.
+        const anc = r.i===0&&ultimo>0 ? 'start' : (r.i===ultimo&&ultimo>0 ? 'end' : 'middle');
+        const tx = anc==='start' ? r.x+6 : (anc==='end' ? r.x-6 : r.x);
+        s+=`<text x="${tx}" y="${r.y}" text-anchor="${anc}" font-weight="600" class="sr-curve-valor" style="fill:${r.cor}">${r.txt}</text>`;
+      });
+    });
     return s;
   }
   const grid=[0,.25,.5,.75,1].map(f=>{const yy=padT+f*(H-padB-padT); return `<line x1="${padL}" y1="${yy}" x2="${W-padR}" y2="${yy}" style="stroke:var(--color-border)"/>`;}).join('');
@@ -360,7 +381,7 @@ function curvaCombinada(serie){
   const eixoC=temCusto?[0,.5,1].map(f=>`<text x="${W-padR+6}" y="${H-padB-f*(H-padB-padT)+3}" text-anchor="start">${fmtK(maxC*f)}</text>`).join(''):'';
   const labels=serie.map((p,i)=>`<text x="${x(i)}" y="${H-padB+16}" text-anchor="middle">${p.m}</text>`).join('');
   const fmtPct=v=>Math.round(v)+'%';
-  const svg=`<svg class="sr-curve-svg" viewBox="0 0 ${W} ${H}" style="width:100%;height:auto">${grid}${eixoP}${eixoC}${labels}${linha('pp',SR_CORES.pp,yP,true,fmtPct)}${linha('pr',SR_CORES.pr,yP,false,fmtPct)}${temCusto?linha('cp',SR_CORES.cp,yC,true,fmtK):''}${temCusto?linha('cr',SR_CORES.cr,yC,false,fmtK):''}</svg>`;
+  const svg=`<svg class="sr-curve-svg" viewBox="0 0 ${W} ${H}" style="width:100%;height:auto">${grid}${eixoP}${eixoC}${labels}${linha('pp',SR_CORES.pp,yP,true,fmtPct)}${linha('pr',SR_CORES.pr,yP,false,fmtPct)}${temCusto?linha('cp',SR_CORES.cp,yC,true,fmtK):''}${temCusto?linha('cr',SR_CORES.cr,yC,false,fmtK):''}${desenharRotulos()}</svg>`;
   const leg=['pp','pr','cp','cr'].filter(k=>k[0]!=='c'||temCusto).map(k=>`<span><svg width="26" height="8"><line x1="0" y1="4" x2="26" y2="4" style="stroke:${SR_CORES[k]}" stroke-width="2.6" ${k==='pp'||k==='cp'?'stroke-dasharray="6 4"':''}/></svg> ${SR_NOMES[k]}</span>`).join('');
   return svg+`<div class="sr-legend">${leg}</div>`;
 }
