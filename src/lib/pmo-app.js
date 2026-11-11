@@ -725,71 +725,44 @@ const FAROIS = ['vermelho','amarelo','verde','cinza'];
 function dashBase(){
   return getVisiblePortfolio().filter(p=>p.status!=='Concluído' && p.status!=='Cancelado' && (!dashEmpresa || (p.emp||p.empresa)===dashEmpresa));
 }
-function dashKpis(lista){
-  const admin = isAdmin();
+// Números do portfólio que o dashboard usa em mais de um lugar.
+function resumoPortfolio(lista){
   const ativos = lista.filter(p=>p.status==='Em andamento');
-  const comFarol = lista.filter(p=>p.farol && p.farol!=='cinza');
-  const noPrazo = comFarol.filter(p=>p.farol==='verde').length;
-  const atrasados = comFarol.filter(p=>p.farol==='vermelho').length;
+  const conta = {vermelho:0, amarelo:0, verde:0, cinza:0};
+  lista.forEach(p=>{ conta[p.farol||'cinza']++; });
+  const comFarol = lista.length - conta.cinza;
   // Desvio só entre projetos que já têm custo previsto lançado, para não comparar com zero.
   const comCusto = lista.filter(p=>p._metricas && p._metricas.estouroPct!==null);
-  const tap = comCusto.reduce((s,p)=>s+p._metricas.tapTotal,0), prev = comCusto.reduce((s,p)=>s+p._metricas.atualTotal,0);
-  const desvio = tap ? (prev/tap-1)*100 : null;
-  const card = (rot, num, det, clsDet='', acao='', extra='') => {
-    const corpo = `<span class="kpi-rot">${rot}</span><span class="kpi-num">${num}</span><span class="kpi-det ${clsDet}">${det}</span>`;
-    return acao ? `<button type="button" class="kpi ${extra}" ${acao}>${corpo}</button>` : `<div class="kpi ${extra}">${corpo}</div>`;
+  const tapComCusto = comCusto.reduce((s,p)=>s+p._metricas.tapTotal,0);
+  const previsto = comCusto.reduce((s,p)=>s+p._metricas.atualTotal,0);
+  const totais = lista.reduce((acc,p)=>{ const m=p._metricas||{}; acc.tap += m.tapTotal||0; acc.real += m.realTotal||0; return acc; }, {tap:0, real:0});
+  return {
+    ativos: ativos.length, backlog: lista.length-ativos.length, conta, comFarol,
+    noPrazoPct: comFarol ? Math.round(conta.verde/comFarol*100) : null,
+    previsto, desvio: tapComCusto ? (previsto/tapComCusto-1)*100 : null, excesso: previsto-tapComCusto,
+    tap: totais.tap, realizado: totais.real, entregas: proximasEntregas(lista).length,
   };
-  const backlog = lista.length-ativos.length;
-  let html = card('Projetos ativos', ativos.length, backlog ? `+${backlog} no backlog` : 'Nenhum no backlog', '', admin ? 'data-action="goto" data-view="projetos-lista"' : '');
-  html += comFarol.length
-    ? card('No prazo', Math.round(noPrazo/comFarol.length*100)+'%', `${noPrazo} de ${comFarol.length}${atrasados?` · ${atrasados} atrasado${atrasados>1?'s':''}`:''}`, atrasados?'ruim':'bom')
-    : card('No prazo', '—', 'Nenhum projeto com farol calculado');
-  html += desvio===null
-    ? card('Custo previsto', '—', 'Sem custos lançados ainda')
-    : card('Custo previsto', brlCurto(prev), desvio>2 ? `${pctSinal(desvio)} sobre o orçamento` : 'Dentro do orçamento', desvio>10?'ruim':desvio>2?'alerta':'bom');
-  if(admin){
-    const total = pendentes.length+aprovados.length;
-    const destino = pendentes.length ? 'aprovar' : 'abertura';
-    html += card('Aguardando você', total, total ? `${pendentes.length} para aprovar · ${aprovados.length} para abrir` : 'Nada pendente', '', total ? `data-action="goto" data-view="${destino}"` : '', total ? 'destaque' : '');
-  } else {
-    html += card('Entregas em 30 dias', proximasEntregas(lista).length, 'Kickoffs e go-lives');
-  }
-  return `<div class="kpis">${html}</div>`;
 }
-function farolDonut(lista){
-  const counts = {vermelho:0, amarelo:0, verde:0, cinza:0};
-  lista.forEach(p=>{ counts[p.farol||'cinza'] = (counts[p.farol||'cinza']||0)+1; });
-  const total = lista.length || 1;
-  const colorVar = {vermelho:'var(--color-status-bad)', amarelo:'var(--color-status-warn)', verde:'var(--color-status-ok)', cinza:'var(--color-border-control)'};
-  let acc=0; const stops=[];
-  FAROIS.forEach(k=>{ if(counts[k]>0){ const start=acc/total*360; acc+=counts[k]; const end=acc/total*360; stops.push(`${colorVar[k]} ${start}deg ${end}deg`); } });
-  const fundo = stops.length ? `conic-gradient(${stops.join(', ')})` : 'var(--color-track)';
-  return `<div class="donut-wrap">
-    <div class="donut" style="background:${fundo}" role="img" aria-label="${lista.length} projetos no portfólio">
-      <div class="donut-hole"><span class="donut-num">${lista.length}</span><span class="donut-lbl">${lista.length===1?'projeto':'projetos'}</span></div>
-    </div>
-    <ul class="legend legend-filtro">
-      ${FAROIS.map(k=>`<li><button type="button" data-action="dash-farol" data-farol="${k}" aria-pressed="${dashFarol===k}"><span class="dot ${k}"></span><b>${counts[k]}</b> ${STATUS_LABEL[k]} <span class="muted pct">${Math.round(counts[k]/total*100)}%</span></button></li>`).join('')}
-    </ul>
-  </div>
-  <p class="dash-nota">Clique em um farol para ver só esses projetos nos pontos de atenção.</p>`;
+const plural = (n, um, varios) => `${n} ${n===1?um:varios}`;
+
+// Cabeçalho: saudação, data e um resumo do que pede atenção (atrasados e em atenção filtram a lista).
+function dashSaudacao(r, filtroEmp){
+  const primeiroNome = ((currentUser && currentUser.name) || '').split(/\s+/)[0];
+  const data = new Date().toLocaleDateString('pt-BR',{weekday:'long', day:'numeric', month:'long', year:'numeric'});
+  const emAtencao = r.conta.vermelho + r.conta.amarelo;
+  const frase = emAtencao ? (emAtencao===1 ? 'Este projeto precisa da sua atenção.' : 'Estes projetos precisam da sua atenção.') : 'Nenhum projeto precisa de atenção agora.';
+  const filtro = (k, txt) => r.conta[k] ? `<button type="button" class="dash-resumo-item ${k}" data-action="dash-farol" data-farol="${k}" aria-pressed="${dashFarol===k}"><span class="dot ${k}"></span>${txt}</button>` : '';
+  const resumo = filtro('vermelho', plural(r.conta.vermelho,'atrasado','atrasados'))
+    + filtro('amarelo', plural(r.conta.amarelo,'em atenção','em atenção'))
+    + (r.entregas ? `<span class="dash-resumo-item info">${plural(r.entregas,'entrega','entregas')} em 30 dias</span>` : '');
+  return `<div class="dash-topo">
+      <div><h1 class="view-title">Olá${primeiroNome?`, ${escapeHtml(primeiroNome)}`:''}</h1>
+        <div class="view-sub flush">${data.charAt(0).toUpperCase()+data.slice(1)}${dashEmpresa?`, em ${escapeHtml(dashEmpresa)}`:''}. ${frase}</div>
+        ${resumo?`<div class="dash-resumo">${resumo}</div>`:''}</div>
+      ${filtroEmp}
+    </div>`;
 }
-function custosGeralPanel(lista){
-  const totals = lista.reduce((acc,p)=>{ const m=p._metricas||{}; acc.tap += m.tapTotal||0; acc.atual += m.atualTotal||0; acc.real += m.realTotal||0; return acc; }, {tap:0, atual:0, real:0});
-  const cmax = Math.max(totals.tap, totals.atual, totals.real, 1);
-  const bar = (lbl,v,cls) => `<div class="sr-cmp-row ${cls}"><span>${lbl}</span><div class="sr-track"><div class="sr-fill" style="width:${v/cmax*100}%"></div></div><span class="sr-val">${brlCurto(v)}</span></div>`;
-  let leitura = '<div class="dash-leitura nd">Nenhum orçamento TAP lançado ainda. Os totais aparecem quando os projetos tiverem custos na aba Custos.</div>';
-  if(totals.tap>0){
-    const comCusto = lista.filter(p=>p._metricas && p._metricas.estouroPct!==null);
-    const tap = comCusto.reduce((s,p)=>s+p._metricas.tapTotal,0), prev = comCusto.reduce((s,p)=>s+p._metricas.atualTotal,0);
-    const desvio = tap ? (prev/tap-1)*100 : 0;
-    const gasto = Math.round(totals.real/totals.tap*100);
-    leitura = desvio>2
-      ? `<div class="dash-leitura alerta"><span aria-hidden="true">▲</span><div>O custo previsto está <b>${pctSinal(desvio)}</b> acima do orçamento (${brlCurto(prev-tap)}). Já foram gastos <b>${gasto}%</b> do orçamento.</div></div>`
-      : `<div class="dash-leitura ok"><span aria-hidden="true">✓</span><div>O custo previsto está dentro do orçamento. Já foram gastos <b>${gasto}%</b> dele.</div></div>`;
-  }
-  return `${bar('Orçamento TAP', totals.tap, 'tap')}${bar('Custo previsto', totals.atual, '')}${bar('Realizado', totals.real, 'real')}${leitura}`;
-}
+
 // Por que o projeto está em atenção: a justificativa escrita ou o que o cálculo do farol encontrou.
 function motivoAtencao(p){
   if(p.justificativa) return p.justificativa;
@@ -798,39 +771,33 @@ function motivoAtencao(p){
   if(m.estouroPct!==null && m.estouroPct>2) partes.push(`Custo previsto ${brlCurto(m.atualTotal-m.tapTotal)} acima do TAP.`);
   return partes.join(' ');
 }
-function pontosAtencao(lista){
+// Coluna principal: um cartão por projeto atrasado ou em atenção (ou pelo farol escolhido no filtro).
+function dashAtencao(lista){
   const ordem = {vermelho:0, amarelo:1, verde:2, cinza:3};
   const est = p => (p._metricas && p._metricas.estouroPct!==null) ? p._metricas.estouroPct : null;
   let at = dashFarol ? lista.filter(p=>(p.farol||'cinza')===dashFarol) : lista.filter(p=>p.farol==='vermelho'||p.farol==='amarelo');
   at = at.slice().sort((a,b)=>ordem[a.farol||'cinza']-ordem[b.farol||'cinza'] || (est(b)||0)-(est(a)||0));
-  const clsD = p => est(p)===null ? 'muted' : est(p)>10 ? 'ruim' : est(p)>2 ? 'alerta' : '';
-  const txtD = p => est(p)===null ? '—' : pctSinal(est(p));
-  const tag = p => est(p)!==null && est(p)>2 ? '<span class="dash-tag">Custo acima do orçamento</span>' : '';
-  const pill = p => `<span class="farol-pill ${p.farol||'cinza'}"><span class="dot ${p.farol||'cinza'}"></span>${STATUS_LABEL[p.farol||'cinza']}</span>`;
+  const clsD = p => est(p)===null ? '' : est(p)>10 ? 'ruim' : est(p)>2 ? 'alerta' : '';
   const chip = dashFarol ? `<button type="button" class="dash-chip" data-action="dash-farol" data-farol="${dashFarol}" aria-label="Tirar o filtro ${STATUS_LABEL[dashFarol]}">Só “${STATUS_LABEL[dashFarol]}” <span aria-hidden="true">✕</span></button>` : '';
+  const titulo = dashFarol ? `Projetos “${STATUS_LABEL[dashFarol]}”` : 'Precisam de atenção';
   const vazio = dashFarol ? `Nenhum projeto com farol “${STATUS_LABEL[dashFarol]}”.` : 'Nenhum projeto em atenção ou atrasado. Os que precisarem de ação aparecem aqui.';
-  const linhas = at.map(p=>`<tr class="clickable" data-action="goto-project" data-id="${p.id}" tabindex="0">
-      <td><div class="dash-nome">${escapeHtml(p.nome)}${tag(p)}</div>${motivoAtencao(p)?`<div class="dash-motivo">${escapeHtml(motivoAtencao(p))}</div>`:''}</td>
-      <td>${escapeHtml(p.responsavel||'—')}</td><td>${escapeHtml(p.faseAtual||'—')}</td>
-      <td class="num">${escapeHtml(p.dataFim||'—')}</td><td class="num ${clsD(p)}">${txtD(p)}</td><td>${pill(p)}</td></tr>`).join('');
-  const cards = at.map(p=>`<div class="dash-card clickable" data-action="goto-project" data-id="${p.id}" tabindex="0" role="link">
-      <div class="dash-card-l1"><div><div class="dash-nome">${escapeHtml(p.nome)}</div>${motivoAtencao(p)?`<div class="dash-motivo">${escapeHtml(motivoAtencao(p))}</div>`:''}</div>${pill(p)}</div>
-      <div class="dash-motivo">${escapeHtml(p.responsavel||'—')} · ${escapeHtml(p.faseAtual||'—')} · fim ${escapeHtml(p.dataFim||'—')} · custo <b class="${clsD(p)}">${txtD(p)}</b></div></div>`).join('');
-  return `<section class="panel">
-    <div class="dash-ph"><h3 class="flush">Pontos de atenção <span class="muted dash-qtd">(${at.length})</span></h3>${chip}</div>
-    ${at.length ? `<table class="list dash-tabela"><thead><tr><th>Projeto</th><th>Responsável</th><th>Fase</th><th class="num">Fim</th><th class="num">Custo × TAP</th><th>Farol</th></tr></thead><tbody>${linhas}</tbody></table><div class="dash-cards">${cards}</div>` : `<div class="empty">${vazio}</div>`}
+  const cartao = p => { const f = p.farol||'cinza', motivo = motivoAtencao(p);
+    return `<div class="dash-alerta ${f} clickable" data-action="goto-project" data-id="${p.id}" tabindex="0" role="link">
+      <div class="dash-alerta-txt">
+        <div class="dash-alerta-nome">${escapeHtml(p.nome)}</div>
+        ${motivo?`<div class="dash-alerta-motivo">${escapeHtml(motivo)}</div>`:''}
+        <div class="dash-alerta-meta"><span>${escapeHtml(p.responsavel||'Sem responsável')}</span><span>${escapeHtml(p.faseAtual||'Fase a definir')}</span>${p.dataFim?`<span>Termina em ${escapeHtml(p.dataFim)}</span>`:''}</div>
+      </div>
+      <div class="dash-alerta-lado">
+        <span class="farol-pill ${f}"><span class="dot ${f}"></span>${STATUS_LABEL[f]}</span>
+        ${est(p)!==null?`<span class="dash-alerta-desvio ${clsD(p)}">${pctSinal(est(p))}</span><span class="dash-alerta-rot">custo × orçamento</span>`:''}
+      </div></div>`; };
+  return `<section class="dash-secao">
+    <div class="dash-ph"><h2 class="dash-h2">${titulo} <span class="muted dash-qtd">(${at.length})</span></h2>${chip}</div>
+    ${at.length ? at.map(cartao).join('') : `<div class="empty">${vazio}</div>`}
   </section>`;
 }
-function fasesPanel(lista){
-  const cont = SR_FASES.map(f=>lista.filter(p=>p.faseAtual===f).length);
-  const sem = lista.length - cont.reduce((a,b)=>a+b,0);
-  const barra = cont.some(Boolean)
-    ? `<div class="dash-fases" role="img" aria-label="${SR_FASES.map((f,i)=>`${f}: ${cont[i]}`).join(', ')}">${cont.map((c,i)=>c?`<div class="f${i}" style="flex:${c}">${c}</div>`:'').join('')}</div>`
-    : '<div class="empty">Nenhum projeto com fase definida.</div>';
-  return `<section class="panel"><h3>Projetos por fase</h3>${barra}
-    <div class="dash-fases-leg">${SR_FASES.map((f,i)=>`<span><i class="f${i}" aria-hidden="true"></i>${f}<b>${cont[i]}</b></span>`).join('')}</div>
-    ${sem?`<p class="dash-nota">${sem===1?'1 projeto ainda sem fase definida.':sem+' projetos ainda sem fase definida.'}</p>`:''}</section>`;
-}
+
 function proximasEntregas(lista){
   const hoje = new Date(); hoje.setHours(0,0,0,0);
   const limite = new Date(hoje); limite.setDate(limite.getDate()+30);
@@ -838,36 +805,63 @@ function proximasEntregas(lista){
   lista.forEach(p=>[['kickoff','Kickoff'],['golive','Go-live']].forEach(([k,rot])=>{ const d=parseDateBR(p[k]); if(d && d>=hoje && d<=limite) ev.push({p,d,k,rot,dias:Math.round((d-hoje)/864e5)}); }));
   return ev.sort((a,b)=>a.d-b.d);
 }
-function entregasPanel(lista){
+function dashEntregas(lista){
   const ev = proximasEntregas(lista);
   const meses = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
   const quando = d => d===0 ? 'hoje' : d===1 ? 'amanhã' : `em ${d} dias`;
-  return `<section class="panel"><h3>Próximas entregas <span class="muted dash-qtd">· 30 dias</span></h3>
-    ${ev.length ? ev.map(e=>`<div class="dash-entrega clickable" data-action="goto-project" data-id="${e.p.id}" tabindex="0" role="link">
+  return `<section class="panel"><h3>Próximas entregas <span class="muted dash-qtd">nos próximos 30 dias</span></h3>
+    ${ev.length ? ev.map(e=>`<div class="dash-entrega clickable" data-action="goto-project" data-id="${e.p.id}" tabindex="0" role="link" aria-label="${escapeHtml(e.p.nome)}, ${e.rot} em ${e.d.toLocaleDateString('pt-BR')}">
       <div class="dash-data" aria-hidden="true"><b>${e.d.getDate()}</b><span>${meses[e.d.getMonth()]}</span></div>
-      <div class="dash-entrega-o"><div class="dash-nome">${escapeHtml(e.p.nome)}</div><div class="dash-motivo">${e.d.toLocaleDateString('pt-BR')} · ${escapeHtml(e.p.responsavel||'—')}</div></div>
+      <div class="dash-entrega-o"><div class="dash-nome">${escapeHtml(e.p.nome)}</div><div class="dash-motivo">${escapeHtml(e.p.responsavel||'Sem responsável')}</div></div>
       <span class="dash-marco ${e.k}">${e.rot}</span><span class="dash-quando">${quando(e.dias)}</span></div>`).join('')
     : '<div class="empty">Nenhum kickoff ou go-live nos próximos 30 dias. As datas vêm do cadastro de cada projeto.</div>'}</section>`;
 }
+
+// Coluna lateral: os números do portfólio em blocos compactos.
+function dashLado(lista, r){
+  const admin = isAdmin();
+  const num = (valor, rot, det, cls='', acao='') => { const corpo = `<span class="dash-num-v">${valor}</span><span class="dash-num-r">${rot}</span>${det?`<span class="dash-num-d ${cls}">${det}</span>`:''}`;
+    return acao ? `<button type="button" class="dash-num" ${acao}>${corpo}</button>` : `<div class="dash-num">${corpo}</div>`; };
+  const pend = pendentes.length + aprovados.length;
+  const quarto = admin
+    ? num(pend, 'aguardando você', pend ? `${pendentes.length} para aprovar, ${aprovados.length} para abrir` : 'Nada pendente', pend?'alerta':'', pend ? `data-action="goto" data-view="${pendentes.length?'aprovar':'abertura'}"` : '')
+    : num(r.entregas, 'entregas em 30 dias', 'Kickoffs e go-lives');
+  const portfolio = `<div class="dash-numeros">
+      ${num(r.ativos, r.ativos===1?'projeto ativo':'projetos ativos', r.backlog?`Mais ${r.backlog} no backlog`:'Nenhum no backlog', '', admin?'data-action="goto" data-view="projetos-lista"':'')}
+      ${num(r.noPrazoPct===null?'—':r.noPrazoPct+'%', 'no prazo', r.comFarol?`${r.conta.verde} de ${r.comFarol}`:'Sem farol calculado')}
+      ${num(r.desvio===null?'—':brlCurto(r.previsto), 'custo previsto', r.desvio===null?'Sem custos lançados':r.desvio>2?`${pctSinal(r.desvio)} sobre o orçamento`:'Dentro do orçamento', r.desvio===null?'':r.desvio>10?'ruim':r.desvio>2?'alerta':'bom')}
+      ${quarto}
+    </div>`;
+  const total = lista.length;
+  const barra = total ? `<div class="dash-farol-barra" role="img" aria-label="${FAROIS.map(k=>`${r.conta[k]} ${STATUS_LABEL[k]}`).join(', ')}">${FAROIS.filter(k=>r.conta[k]).map(k=>`<i class="${k}" style="flex:${r.conta[k]}"></i>`).join('')}</div>` : '';
+  const farois = `${barra}<ul class="legend-filtro dash-farol-leg">${FAROIS.map(k=>`<li><button type="button" data-action="dash-farol" data-farol="${k}" aria-pressed="${dashFarol===k}"><span class="dot ${k}"></span><b>${r.conta[k]}</b> ${STATUS_LABEL[k]}</button></li>`).join('')}</ul>`;
+  let custos = '<p class="dash-nota flush">Nenhum orçamento TAP lançado ainda. Os totais aparecem quando os projetos tiverem custos na aba Custos.</p>';
+  if(r.tap>0){
+    const gasto = Math.round(r.realizado/r.tap*100);
+    custos = `<div class="dash-custo-l"><span>Realizado</span><b>${brlCurto(r.realizado)} de ${brlCurto(r.tap)}</b></div>
+      <div class="dash-barra" role="img" aria-label="${gasto}% do orçamento gasto"><i style="width:${Math.min(gasto,100)}%"></i></div>
+      ${r.desvio!==null && r.desvio>2
+        ? `<p class="dash-custo-nota alerta"><b>Previsto ${pctSinal(r.desvio)} acima do orçamento</b> (${brlCurto(r.excesso)}).</p>`
+        : `<p class="dash-custo-nota ok">Previsto dentro do orçamento. ${gasto}% já gasto.</p>`}`;
+  }
+  const cont = SR_FASES.map(f=>lista.filter(p=>p.faseAtual===f).length);
+  const maxF = Math.max(...cont, 1), semFase = total - cont.reduce((a,b)=>a+b,0);
+  const fases = `<div class="dash-fases-l">${SR_FASES.map((f,i)=>`<div><span>${f}</span><div class="dash-barra"><i class="f${i}" style="width:${cont[i]/maxF*100}%"></i></div><b>${cont[i]}</b></div>`).join('')}</div>
+    ${semFase?`<p class="dash-nota">${semFase===1?'1 projeto ainda sem fase definida.':semFase+' projetos ainda sem fase definida.'}</p>`:''}`;
+  const bloco = (titulo, corpo) => `<section class="dash-bloco"><h2 class="dash-bloco-t">${titulo}</h2>${corpo}</section>`;
+  return `<aside class="dash-lado" aria-label="Resumo do portfólio">${bloco('Portfólio', portfolio)}${bloco('Faróis', farois)}${bloco('Custos', custos)}${bloco('Fases', fases)}</aside>`;
+}
+
 function viewDashboard(){
   const empresas = [...new Set(getVisiblePortfolio().map(p=>p.emp||p.empresa).filter(Boolean))].sort();
   if(dashEmpresa && !empresas.includes(dashEmpresa)) dashEmpresa = '';
   const lista = dashBase();
-  const hoje = new Date().toLocaleDateString('pt-BR',{day:'numeric', month:'long', year:'numeric'});
+  const r = resumoPortfolio(lista);
   const filtroEmp = empresas.length>1 ? `<div class="field flush dash-empresa"><label for="dashEmpresa">Empresa</label><select id="dashEmpresa"><option value="">Todas as empresas</option>${empresas.map(e=>`<option ${e===dashEmpresa?'selected':''}>${escapeHtml(e)}</option>`).join('')}</select></div>` : '';
-  return `
-    <div class="dash-topo">
-      <div><h1 class="view-title">Dashboard</h1><div class="view-sub flush">Portfólio em ${hoje}${dashEmpresa?` · ${escapeHtml(dashEmpresa)}`:''}. Projetos encerrados ficam de fora.</div></div>
-      ${filtroEmp}
-    </div>
-    ${dashKpis(lista)}
-    <div class="row2 dash-linha">
-      <section class="panel"><h3>Faróis do portfólio</h3>${farolDonut(lista)}</section>
-      <section class="panel"><h3>Custos do portfólio</h3>${custosGeralPanel(lista)}</section>
-    </div>
-    ${pontosAtencao(lista)}
-    <div class="row2 dash-linha">${fasesPanel(lista)}${entregasPanel(lista)}</div>
-  `;
+  return `<div class="dash-grade">
+      <div class="dash-principal">${dashSaudacao(r, filtroEmp)}${dashAtencao(lista)}${dashEntregas(lista)}</div>
+      ${dashLado(lista, r)}
+    </div>`;
 }
 
 /* ===================== LISTA DE PROJETOS (admin) ===================== */
@@ -1937,7 +1931,7 @@ export function initPMOApp() {
       render();
     }
     else if(action==='alternar-tema'){ alternarTema(); }
-    else if(action==='dash-farol'){ const k=el.dataset.farol; const doChip=el.classList.contains('dash-chip'); dashFarol = dashFarol===k ? '' : k; render(); const alvo=document.querySelector(doChip?'.legend-filtro button[data-farol="'+k+'"]':'.legend-filtro button[data-farol="'+k+'"]'); if(alvo) alvo.focus(); }
+    else if(action==='dash-farol'){ const k=el.dataset.farol; dashFarol = dashFarol===k ? '' : k; render(); const alvo=document.querySelector('.legend-filtro button[data-farol="'+k+'"]'); if(alvo) alvo.focus(); }
     else if(action==='calcular-projeto'){ const p=portfolio.find(x=>x.id===el.dataset.id); if(!p) return; const m=calcularMetricas(p); p._metricas=m; p.farol=m.farolGeral; try{ await api.entities.Projeto.update(p.id, {farol:m.farolGeral, custoPrevisto:m.tapTotal, custoRealizado:m.realTotal, prazoPrevisto:m.prevPond, prazoRealizado:m.realPond}); }catch(e){} toast('Farol: '+STATUS_LABEL[m.farolGeral]); render(); }
     else if(action==='salvar-dados-projeto'){ const p=portfolio.find(x=>x.id===el.dataset.id); if(!p) return; const codEl=document.getElementById('editCodigo-'+p.id); const newCode=(codEl?codEl.value:'').trim(); if(!newCode){ toast('Informe o Código.'); return; } if(portfolio.some(x=>x.id!==p.id && (x.codigo||'').trim().toLowerCase()===newCode.toLowerCase())){ toast('Código de projeto já existente'); return; } try{ await api.entities.Projeto.update(p.id, {codigo:newCode}); p.codigo=newCode; toast('Código do projeto salvo.'); }catch(e){ toast('Erro: '+(e.message||e)); } render(); }
     else if(action==='exportar-pdf'){ const p=portfolio.find(x=>x.id===el.dataset.id); if(p) await exportarStatusReportPDF(p); }

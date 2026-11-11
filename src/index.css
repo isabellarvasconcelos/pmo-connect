@@ -147,6 +147,8 @@
     --font-size-small: 0.75rem;   /* 12px */
     --font-size-label: 0.8125rem; /* 13px */
     --font-size-body: 0.875rem;   /* 14px */
+    --font-size-title: 1rem;      /* 16px: nome em cartão de lista */
+    --font-size-stat: 1.375rem;   /* 22px: número de resumo (coluna lateral, desvio, data) */
     --font-size-number: 1.875rem; /* 30px: número grande de indicador */
 
     /* Espaçamento: base de 4px */
