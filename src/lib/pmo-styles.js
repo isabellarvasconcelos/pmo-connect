@@ -1,5 +1,5 @@
 export const PMO_STYLES = `
-  /* Usa só os tokens do design system Farol (src/index.css; regras em docs/design-system.md).
+  /* Usa só os tokens do design system Oceano (src/index.css; regras em docs/design-system.md).
      Os nomes antigos abaixo (--ink-soft, --verde…) são apelidos usados pelo pmo-app.js:
      ficam só dentro de .pmo-root e apontam para os tokens semânticos. */
   .pmo-root{
@@ -12,40 +12,52 @@ export const PMO_STYLES = `
   }
   .pmo-root *{box-sizing:border-box;}
   .pmo-root{margin:0;font:var(--text-body);color:var(--color-text);background:var(--color-page);-webkit-font-smoothing:antialiased;}
-  .pmo-root #app{display:flex;min-height:100vh;}
+  .pmo-root #app{display:flex;min-height:100vh;background:var(--color-chrome);background-attachment:fixed;}
   .pmo-root :focus-visible{outline:2px solid var(--color-focus);outline-offset:2px;}
 
-  /* ===== MENU LATERAL ===== */
-  /* Fixo na altura da tela: não some ao rolar a página. */
-  .pmo-root #sidebar{width:256px;flex-shrink:0;background:var(--color-surface);color:var(--color-text);border-right:1px solid var(--color-border);display:flex;flex-direction:column;position:sticky;top:0;height:100vh;transition:width var(--motion-fast) var(--ease-out);}
+  /* ===== MOLDURA: BARRA SUPERIOR + MENU ===== */
+  /* A moldura escura (tokens --color-chrome-*) envolve a tela; o conteúdo é uma folha clara com o canto arredondado. */
+  .pmo-root .topo{display:none;}
+
+  /* O menu redefine os tokens só dentro dele: tudo o que usa --color-* aqui sai claro sobre o marinho. */
+  .pmo-root #sidebar{
+    --color-surface:var(--color-chrome-surface); --color-surface-muted:var(--color-chrome-hover);
+    --color-text:var(--color-chrome-text); --color-text-muted:var(--color-chrome-text-muted);
+    --color-border:var(--color-chrome-border); --color-border-control:var(--color-chrome-control);
+    --color-primary:var(--color-chrome-accent); --color-primary-soft:var(--color-chrome-active);
+    --color-primary-soft-strong:var(--color-chrome-accent); --color-focus:var(--color-chrome-accent);
+    width:256px;flex-shrink:0;background:transparent;color:var(--color-text);display:flex;flex-direction:column;position:sticky;top:0;height:100vh;
+  }
   .pmo-root .brand{display:flex;align-items:center;justify-content:space-between;gap:var(--space-2);padding:var(--space-5) var(--space-3) var(--space-4) var(--space-5);}
   .pmo-root .brand-logo{height:32px;width:auto;max-width:100%;}
+  .pmo-root #sidebar .logo-claro{display:none;} .pmo-root #sidebar .logo-escuro{display:inline-block;}
   .pmo-root .icone-btn{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;flex-shrink:0;border:0;border-radius:var(--radius-control);background:none;color:var(--color-text-muted);cursor:pointer;}
   .pmo-root .icone-btn:hover{background:var(--color-surface-muted);color:var(--color-text);}
   .pmo-root .icone-btn svg{width:18px;height:18px;transition:transform var(--motion-fast);}
   .pmo-root .menu-corpo{display:flex;flex-direction:column;flex:1;min-height:0;}
   .pmo-root nav{flex:1;min-height:0;overflow-y:auto;padding:var(--space-1) 0 var(--space-3);}
 
-  .pmo-root .nav-item{display:flex;align-items:center;gap:var(--space-3);width:100%;padding:8px var(--space-5);border:0;border-left:3px solid transparent;background:none;font:var(--text-body);font-weight:500;color:var(--color-text-muted);cursor:pointer;text-align:left;position:relative;transition:background var(--motion-fast),color var(--motion-fast);}
+  .pmo-root .nav-item{display:flex;align-items:center;gap:var(--space-3);width:100%;padding:8px var(--space-5);border:0;border-left:3px solid transparent;background:none;font:var(--text-body);font-weight:600;color:var(--color-text-muted);cursor:pointer;text-align:left;position:relative;transition:background var(--motion-fast),color var(--motion-fast);}
   .pmo-root .nav-item:hover{background:var(--color-surface-muted);color:var(--color-text);}
-  .pmo-root .nav-item.active{background:var(--color-primary-soft);color:var(--color-primary);border-left-color:var(--color-primary);font-weight:600;}
+  /* Selecionado: fundo azul, texto claro e traço ciano */
+  .pmo-root .nav-item.active{background:var(--color-primary-soft);color:var(--color-text);border-left-color:var(--color-primary);font-weight:700;}
   .pmo-root .nav-item svg{width:18px;height:18px;flex-shrink:0;}
   .pmo-root .nav-item .rot{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-  /* Contador de pendências: neutro, na cor da marca (vermelho é só para atraso) */
-  .pmo-root .nav-badge{min-width:22px;padding:0 7px;border-radius:var(--radius-pill);background:var(--color-primary-soft-strong);color:var(--color-primary);font:var(--text-small);font-weight:700;line-height:20px;text-align:center;}
+  /* Contador de pendências: ciano (vermelho é só para atraso) */
+  .pmo-root .nav-badge{min-width:22px;padding:0 7px;border-radius:var(--radius-pill);background:var(--color-chrome-accent);color:var(--color-chrome-on-accent);font:var(--text-small);font-weight:700;line-height:20px;text-align:center;}
 
   .pmo-root .nav-grupo{margin-top:var(--space-3);}
-  .pmo-root .nav-grupo-tit{display:flex;align-items:center;justify-content:space-between;width:100%;padding:6px var(--space-4) 6px var(--space-5);border:0;background:none;font:var(--text-small);font-weight:600;color:var(--color-text-muted);cursor:pointer;text-align:left;}
+  .pmo-root .nav-grupo-tit{display:flex;align-items:center;justify-content:space-between;width:100%;padding:6px var(--space-4) 6px var(--space-5);border:0;background:none;font:var(--text-small);font-weight:700;color:var(--color-text-muted);cursor:pointer;text-align:left;}
   .pmo-root .nav-grupo-tit:hover{color:var(--color-text);}
   .pmo-root .nav-grupo-tit svg{width:14px;height:14px;transition:transform var(--motion-fast);}
   .pmo-root .nav-grupo.fechado .nav-grupo-tit svg{transform:rotate(-90deg);}
   .pmo-root .nav-grupo.fechado .nav-grupo-corpo{display:none;}
-  /* Só usados pelo identidade Oceano (src/identidade-oceano.css): barra superior, ícone do grupo e título do submenu */
-  .pmo-root .oceano-topo,.pmo-root .nav-grupo-ico,.pmo-root .nav-grupo-flyout-tit{display:none;}
+  /* Ícone do grupo e título do submenu: só no menu de ícones do computador */
+  .pmo-root .nav-grupo-ico,.pmo-root .nav-grupo-flyout-tit{display:none;}
 
   .pmo-root .tree-item{display:flex;align-items:center;gap:9px;width:100%;padding:6px var(--space-5) 6px 34px;border:0;border-left:3px solid transparent;background:none;font:var(--text-label);color:var(--color-text);cursor:pointer;text-align:left;transition:background var(--motion-fast);}
   .pmo-root .tree-item:hover{background:var(--color-surface-muted);}
-  .pmo-root .tree-item.active{background:var(--color-primary-soft);color:var(--color-primary);border-left-color:var(--color-primary);font-weight:600;}
+  .pmo-root .tree-item.active{background:var(--color-primary-soft);color:var(--color-text);border-left-color:var(--color-primary);font-weight:700;}
   .pmo-root .tree-item .nome{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
   .pmo-root .dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;}
   .pmo-root .dot.verde{background:var(--color-lamp-ok);} .pmo-root .dot.amarelo{background:var(--color-lamp-warn);} .pmo-root .dot.vermelho{background:var(--color-lamp-bad);} .pmo-root .dot.cinza{background:var(--color-border-control);}
@@ -53,49 +65,75 @@ export const PMO_STYLES = `
   .pmo-root .nav-busca svg{position:absolute;left:9px;top:50%;width:14px;height:14px;transform:translateY(-50%);color:var(--color-text-muted);pointer-events:none;}
   .pmo-root .nav-busca input[type="search"]{display:block;width:100%;padding:6px 10px 6px 30px;font:var(--text-label);border:1px solid var(--color-border-control);border-radius:var(--radius-control);background:var(--color-surface);color:var(--color-text);}
   .pmo-root .nav-subs{display:flex;flex-wrap:wrap;gap:0 var(--space-3);padding:2px var(--space-5) 0 34px;}
-  .pmo-root .nav-sub,.pmo-root .nav-mais{border:0;background:none;padding:4px 0;font:var(--text-small);font-weight:500;cursor:pointer;text-align:left;}
+  .pmo-root .nav-sub,.pmo-root .nav-mais{border:0;background:none;padding:4px 0;font:var(--text-small);font-weight:600;cursor:pointer;text-align:left;}
   .pmo-root .nav-sub{color:var(--color-text-muted);text-decoration:underline;text-underline-offset:2px;}
   .pmo-root .nav-sub[aria-expanded="true"]{color:var(--color-text);}
   .pmo-root .nav-sub-lista{flex-basis:100%;margin:0 calc(var(--space-5) * -1) 0 -34px;}
   .pmo-root .nav-mais{color:var(--color-primary);padding:4px var(--space-5) 4px 34px;}
   .pmo-root .nav-vazio{font:var(--text-small);color:var(--color-text-muted);padding:4px var(--space-5) 4px 34px;}
 
-  /* Rodapé: quem está usando e o botão de sair */
+  /* Conta: quem está usando, tema e sair (no computador, no canto direito da barra superior) */
   .pmo-root .user-box{display:flex;align-items:center;gap:var(--space-3);padding:var(--space-3) var(--space-3) var(--space-3) var(--space-4);border-top:1px solid var(--color-border);}
-  .pmo-root .avatar{width:34px;height:34px;border-radius:50%;background:var(--color-primary-soft-strong);color:var(--color-primary);display:flex;align-items:center;justify-content:center;font:var(--text-label);font-weight:700;flex-shrink:0;}
+  .pmo-root .avatar{width:34px;height:34px;border-radius:50%;background:var(--color-chrome-accent);color:var(--color-chrome-on-accent);display:flex;align-items:center;justify-content:center;font:var(--text-label);font-weight:700;flex-shrink:0;}
   .pmo-root .user-box .quem{flex:1;min-width:0;}
-  .pmo-root .user-box .name{font:var(--text-label);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .pmo-root .user-box .name{font:var(--text-label);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
   .pmo-root .user-box .role{font:var(--text-small);color:var(--color-text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
   .pmo-root .user-box .icone-btn+.icone-btn{margin-left:calc(var(--space-2) * -1);}
 
-  .pmo-root .nav-dica{position:fixed;z-index:60;transform:translateY(-50%);background:var(--color-text);color:var(--color-surface);font:var(--text-small);font-weight:500;padding:6px 9px;border-radius:var(--radius-control);white-space:nowrap;pointer-events:none;box-shadow:var(--shadow-overlay);}
+  /* Nome do item ao passar o mouse nos ícones soltos do menu */
+  .pmo-root .nav-dica{position:fixed;z-index:60;transform:translateY(-50%);background:var(--color-text);color:var(--color-surface);font:var(--text-small);font-weight:600;padding:6px 9px;border-radius:var(--radius-control);white-space:nowrap;pointer-events:none;box-shadow:var(--shadow-overlay);}
 
-  /* Recolhido (só no computador): só ícones, nome ao passar o mouse */
+  /* Computador: barra superior + menu de ícones; cada grupo abre um submenu ao passar o mouse ou com Tab */
   @media (min-width:861px){
-    .pmo-root #sidebar.collapsed{width:64px;}
-    .pmo-root #sidebar.collapsed .brand{flex-direction:column;gap:var(--space-2);padding:var(--space-4) 0 var(--space-2);}
-    .pmo-root #sidebar.collapsed .brand-logo{height:30px;width:30px;object-fit:cover;object-position:left;}
-    .pmo-root #sidebar.collapsed .recolher-btn svg{transform:rotate(180deg);}
-    .pmo-root #sidebar.collapsed .rot,.pmo-root #sidebar.collapsed .grupo-projetos,.pmo-root #sidebar.collapsed .user-box .quem{display:none;}
-    .pmo-root #sidebar.collapsed .nav-grupo-tit{padding:0;height:1px;margin:var(--space-2) var(--space-3);background:var(--color-border);overflow:hidden;color:transparent;}
-    .pmo-root #sidebar.collapsed .nav-grupo.fechado .nav-grupo-corpo{display:block;}
-    .pmo-root #sidebar.collapsed .nav-item{justify-content:center;padding:10px 0;}
-    .pmo-root #sidebar.collapsed .nav-badge{position:absolute;top:2px;right:8px;min-width:18px;padding:0 4px;font-size:10px;line-height:16px;}
-    .pmo-root #sidebar.collapsed .user-box{flex-direction:column;padding:var(--space-3) 0;}
+    .pmo-root .topo{display:flex;align-items:center;gap:var(--space-4);position:sticky;top:0;z-index:20;height:var(--size-topbar);padding:0 var(--space-6);background:var(--color-chrome-top);}
+    .pmo-root .topo-logo{height:30px;width:auto;}
+    .pmo-root .topo-sep{width:1px;height:28px;background:var(--color-chrome-divider);}
+    .pmo-root .topo-produto{font:var(--text-chrome-title);color:var(--color-chrome-title);}
+
+    .pmo-root #app{min-height:calc(100vh - var(--size-topbar));}
+    .pmo-root #sidebar{width:var(--size-rail);top:var(--size-topbar);height:calc(100vh - var(--size-topbar));z-index:30;}
+    .pmo-root #sidebar .brand{display:none;}
+    .pmo-root #sidebar nav{overflow:visible;padding-top:var(--space-4);}
+
+    /* Ícones: itens soltos e títulos de grupo viram quadrados; o nome fica só para leitor de tela */
+    .pmo-root #navContainer > .nav-item,.pmo-root #sidebar .nav-grupo-tit{justify-content:center;width:var(--size-rail-item);height:var(--size-rail-item);padding:0;margin:var(--space-1) auto;border:0;border-radius:var(--radius-card);color:var(--color-chrome-text);position:relative;}
+    .pmo-root #navContainer > .nav-item svg,.pmo-root #sidebar .nav-grupo-ico svg{width:22px;height:22px;}
+    .pmo-root #navContainer > .nav-item .rot,.pmo-root #sidebar .nav-grupo-nome{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;}
+    .pmo-root #sidebar .nav-grupo-tit > svg{display:none;}
+    .pmo-root #sidebar .nav-grupo-ico{display:flex;}
+    .pmo-root #sidebar .nav-grupo{position:relative;margin-top:0;}
+    .pmo-root #navContainer > .nav-item .nav-badge{position:absolute;top:2px;right:0;min-width:18px;padding:0 4px;font-size:10px;line-height:16px;}
+    /* Ativo (ou grupo que contém a tela atual): fundo azul e traço ciano encostado na borda do menu */
+    .pmo-root #navContainer > .nav-item.active,.pmo-root #sidebar .nav-grupo:has(.active) > .nav-grupo-tit,
+    .pmo-root #sidebar .nav-grupo:hover > .nav-grupo-tit,.pmo-root #sidebar .nav-grupo:focus-within > .nav-grupo-tit{background:var(--color-chrome-active);}
+    .pmo-root #navContainer > .nav-item.active::before,.pmo-root #sidebar .nav-grupo:has(.active) > .nav-grupo-tit::before{content:"";position:absolute;left:calc(var(--space-4) * -1);top:var(--space-2);bottom:var(--space-2);width:4px;border-radius:0 4px 4px 0;background:var(--color-chrome-accent);}
+
+    /* Submenu: aberto ou fechado no celular, aqui sempre aparece ao lado do ícone */
+    .pmo-root #sidebar .nav-grupo .nav-grupo-corpo{display:none;position:absolute;left:68px;top:calc(var(--space-2) * -1);width:300px;max-height:calc(100vh - var(--size-topbar) - var(--space-8));overflow-y:auto;padding:var(--space-5) var(--space-2) var(--space-4);background:var(--color-chrome-surface);border-radius:var(--radius-panel);box-shadow:var(--shadow-flyout);}
+    .pmo-root #sidebar .nav-grupo:hover .nav-grupo-corpo,.pmo-root #sidebar .nav-grupo:focus-within .nav-grupo-corpo{display:block;}
+    .pmo-root #sidebar .nav-grupo-flyout-tit{display:block;padding:0 var(--space-4) var(--space-3);font:var(--text-chrome-title);color:var(--color-chrome-title);}
+    .pmo-root #sidebar .nav-grupo-corpo .nav-item{border-left:0;border-radius:var(--radius-control);padding:10px var(--space-4);font-weight:700;color:var(--color-chrome-text);}
+    .pmo-root #sidebar .nav-grupo-corpo .tree-item{border-left:0;border-radius:var(--radius-control);padding-left:var(--space-4);}
+    .pmo-root #sidebar .nav-grupo-corpo .nav-busca{margin-left:var(--space-4);margin-right:var(--space-4);}
+    .pmo-root #sidebar .nav-grupo-corpo .nav-subs,.pmo-root #sidebar .nav-grupo-corpo .nav-mais,.pmo-root #sidebar .nav-grupo-corpo .nav-vazio{padding-left:var(--space-4);}
+    .pmo-root #sidebar .nav-grupo-corpo .nav-sub-lista{margin:0 calc(var(--space-5) * -1) 0 calc(var(--space-4) * -1);}
+
+    .pmo-root #sidebar .user-box{position:fixed;top:0;right:var(--space-6);height:var(--size-topbar);max-width:360px;padding:0 0 0 var(--space-4);border-top:0;border-left:1px solid var(--color-chrome-divider);}
   }
 
   /* ===== ÁREA PRINCIPAL ===== */
-  .pmo-root #main{flex:1;min-width:0;padding:var(--space-8) var(--space-10) 60px;}
+  .pmo-root #main{flex:1;min-width:0;padding:var(--space-8) var(--space-10) 60px;background:var(--color-page);}
+  @media (min-width:861px){ .pmo-root #main{border-top-left-radius:var(--radius-sheet);min-height:calc(100vh - var(--size-topbar));} }
   .pmo-root .view-title{font:var(--text-display);letter-spacing:-.015em;margin:0 0 var(--space-1);}
   .pmo-root .view-sub{font:var(--text-body);color:var(--color-text-muted);margin:0 0 var(--space-6);}
 
   .pmo-root .kpi-row{display:grid;grid-template-columns:repeat(4,1fr);gap:var(--space-4);margin-bottom:var(--space-6);}
-  .pmo-root .kpi-card{background:var(--color-surface);border:1px solid var(--color-border);border-radius:var(--radius-panel);padding:var(--space-5);}
-  .pmo-root .kpi-card .num{font-size:var(--font-size-number);font-weight:700;line-height:1;letter-spacing:-.02em;}
+  .pmo-root .kpi-card{background:var(--color-card);border:1px solid transparent;border-radius:var(--radius-card);padding:var(--space-5) var(--space-6);}
+  .pmo-root .kpi-card .num{font-size:var(--font-size-number);font-weight:800;line-height:1;letter-spacing:-.02em;}
   .pmo-root .kpi-card .lbl{font:var(--text-label);color:var(--color-text-muted);margin-top:var(--space-2);}
   .pmo-root .kpi-card.verde .num{color:var(--color-status-ok);} .pmo-root .kpi-card.amarelo .num{color:var(--color-status-warn);} .pmo-root .kpi-card.vermelho .num{color:var(--color-status-bad);}
 
-  .pmo-root .panel{background:var(--color-surface);border:1px solid var(--color-border);border-radius:var(--radius-panel);padding:var(--space-5) var(--space-6);margin-bottom:var(--space-4);}
+  .pmo-root .panel{background:var(--color-surface);border:1px solid var(--color-border);border-radius:var(--radius-panel);padding:var(--space-6);margin-bottom:var(--space-4);}
   .pmo-root .panel h3{font:var(--text-heading);color:var(--color-text);margin:0 0 var(--space-4);}
 
   /* ===== DASHBOARD ===== */
@@ -176,7 +214,7 @@ export const PMO_STYLES = `
   .pmo-root .gauge-wrap .g-label{font:var(--text-label);font-weight:700;}
 
   /* ===== BOTÕES ===== */
-  .pmo-root .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid transparent;border-radius:var(--radius-button);padding:9px var(--space-4);font:var(--text-body);font-weight:600;cursor:pointer;transition:color var(--motion-fast),background-color var(--motion-fast),border-color var(--motion-fast);}
+  .pmo-root .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid transparent;border-radius:var(--radius-button);padding:9px var(--space-4);font:var(--text-body);font-weight:700;cursor:pointer;transition:color var(--motion-fast),background-color var(--motion-fast),border-color var(--motion-fast);}
   .pmo-root .btn:disabled{opacity:.55;cursor:not-allowed;}
   .pmo-root .btn-primary{background:var(--color-primary);color:var(--color-on-primary);border-color:var(--color-primary);} .pmo-root .btn-primary:hover{background:var(--color-primary-hover);border-color:var(--color-primary-hover);}
   .pmo-root .btn-ghost{background:var(--color-surface);color:var(--color-text);border-color:var(--color-border-control);} .pmo-root .btn-ghost:hover{background:var(--color-surface-muted);}
@@ -284,7 +322,7 @@ export const PMO_STYLES = `
   @keyframes pmo-pulso{50%{opacity:.55;}}
   /* Painel dentro de painel vira seção: separada por linha e espaço, sem caixa */
   .pmo-root .panel .panel{border:0;border-top:1px solid var(--color-border);border-radius:0;background:transparent;padding:var(--space-5) 0 0;margin:var(--space-5) 0 0;}
-  .pmo-root .panel .panel.soft{background:var(--color-surface-muted);border:0;border-radius:var(--radius-panel);padding:var(--space-5);}
+  .pmo-root .panel .panel.soft{background:var(--color-card);border:0;border-radius:var(--radius-card);padding:var(--space-5);}
 
 
 
@@ -375,9 +413,9 @@ export const PMO_STYLES = `
   .pmo-root .view-sub.flush{margin:var(--space-1) 0 0;}
   .pmo-root .dash-empresa{min-width:200px;}
   .pmo-root .kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--space-4);margin-bottom:var(--space-4);}
-  .pmo-root .kpi{display:flex;flex-direction:column;align-items:flex-start;gap:var(--space-1);text-align:left;font:inherit;color:var(--color-text);background:var(--color-surface);border:1px solid var(--color-border);border-radius:var(--radius-panel);padding:var(--space-4) var(--space-5);min-width:0;}
+  .pmo-root .kpi{display:flex;flex-direction:column;align-items:flex-start;gap:var(--space-1);text-align:left;font:inherit;color:var(--color-text);background:var(--color-card);border:1px solid transparent;border-radius:var(--radius-card);padding:var(--space-5) var(--space-6);min-width:0;}
   .pmo-root button.kpi{cursor:pointer;transition:border-color var(--motion-fast) var(--ease-out);}
-  .pmo-root button.kpi:hover{border-color:var(--color-primary-muted);}
+  .pmo-root button.kpi:hover{border-color:var(--color-primary);}
   .pmo-root .kpi-rot{font:var(--text-label);color:var(--color-text-muted);}
   .pmo-root .kpi-num{font-size:var(--font-size-number);font-weight:700;line-height:1.1;letter-spacing:-.01em;white-space:nowrap;}
   .pmo-root .kpi-det{font:var(--text-small);color:var(--color-text-muted);}
@@ -444,8 +482,8 @@ export const PMO_STYLES = `
 
   @media (max-width:860px){
     .pmo-root #app{flex-direction:column;}
-    .pmo-root #sidebar,.pmo-root #sidebar.collapsed{width:100%;height:auto;border-right:0;border-bottom:1px solid var(--color-border);padding:0;position:sticky;top:0;z-index:20;max-height:100vh;overflow-y:auto;}
-    .pmo-root #sidebar .brand,.pmo-root #sidebar.collapsed .brand{display:flex !important;align-items:center;justify-content:space-between;padding:var(--space-2) var(--space-4);}
+    .pmo-root #sidebar{width:100%;height:auto;background:var(--color-chrome-top);padding:0;position:sticky;top:0;z-index:20;max-height:100vh;overflow-y:auto;}
+    .pmo-root #sidebar .brand{display:flex !important;align-items:center;justify-content:space-between;padding:var(--space-2) var(--space-4);}
     .pmo-root .brand-logo{height:28px;width:auto;}
     .pmo-root .menu-mobile{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;padding:0 var(--space-4);border:1px solid var(--color-border-control);border-radius:var(--radius-button);background:var(--color-surface);color:var(--color-text);font:var(--text-body);font-weight:600;cursor:pointer;}
     .pmo-root #sidebar.menu-aberto .menu-mobile{background:var(--color-primary-soft);border-color:var(--color-primary);color:var(--color-primary);}
@@ -461,7 +499,6 @@ export const PMO_STYLES = `
     .pmo-root .dash-empresa{width:100%;}
     .pmo-root .dash-empresa select{font-size:16px;min-height:44px;}
     .pmo-root .dash-entrega,.pmo-root .dash-card,.pmo-root .legend-filtro button{min-height:44px;}
-    .pmo-root .recolher-btn{display:none !important;}
     .pmo-root #main{padding:var(--space-5) var(--space-4) 48px;}
     .pmo-root .kpi-row,.pmo-root .row2,.pmo-root .meta-grid,.pmo-root .sk-grade{grid-template-columns:minmax(0,1fr);}
     .pmo-root #main,.pmo-root .panel{min-width:0;max-width:100%;}

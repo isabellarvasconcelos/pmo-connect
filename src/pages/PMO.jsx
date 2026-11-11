@@ -45,21 +45,17 @@ export default function PMO() {
 
   return (
     <div className="pmo-root" ref={rootRef}>
-      {/* Identidade Oceano: barra superior, só aparece com ?identidade=oceano (src/identidade-oceano.css) */}
-      <header className="oceano-topo">
-        <img src="/logo-branco.svg" alt="PMO Connect" className="oceano-topo-logo" />
-        <span className="oceano-topo-sep" aria-hidden="true" />
-        <span className="oceano-topo-produto">Portfólio de projetos</span>
+      {/* Barra superior (só no computador; no celular o logo fica na barra do menu) */}
+      <header className="topo">
+        <img src="/logo-branco.svg" alt="PMO Connect" className="topo-logo" />
+        <span className="topo-sep" aria-hidden="true" />
+        <span className="topo-produto">Portfólio de projetos</span>
       </header>
       <div id="app">
         <aside id="sidebar">
           <div className="brand" id="brandArea">
             <img src="/logo.svg" alt="PMO Connect" className="brand-logo logo-claro" />
             <img src="/logo-branco.svg" alt="PMO Connect" className="brand-logo logo-escuro" />
-            {/* Computador: recolhe o menu para só ícones */}
-            <button type="button" className="icone-btn recolher-btn" data-action="toggle-sidebar" aria-label="Recolher menu" title="Recolher menu" aria-expanded="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M11 17l-5-5 5-5M18 17l-5-5 5-5" /></svg>
-            </button>
             {/* Celular: abre e fecha o menu */}
             <button type="button" className="menu-mobile" data-action="toggle-mobile-menu" aria-expanded="false" aria-controls="menuMobile">
               Menu

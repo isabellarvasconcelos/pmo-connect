@@ -130,7 +130,6 @@ let dashEmpresa = '';   // filtro de empresa do dashboard
 let dashFarol = '';     // farol escolhido na legenda do dashboard
 let navTodos = false;
 const NAV_LIMITE = 8;
-let sidebarCollapsed = false;
 let currentUser = null;
 
 async function loadCurrentUser(){
@@ -305,7 +304,6 @@ function svgIcon(name){
     logout:'<path d="M15 12H4M8 8l-4 4 4 4M14 4h5a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-5"/>',
     busca:'<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>',
     seta:'<path d="M6 9l6 6 6-6"/>',
-    recolher:'<path d="M11 17l-5-5 5-5M18 17l-5-5 5-5"/>',
   };
   if(!P[name]) return '';
   return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[name]}</svg>`;
@@ -664,26 +662,18 @@ function renderNav(){
   const emAndamento = vis.filter(p=>p.status==='Em andamento');
   const backlog = vis.filter(p=>!p.status || p.status==='Backlog');
   const encerrados = vis.filter(p=>p.status==='Concluído' || p.status==='Cancelado');
-  // Identidade Oceano: o menu vira trilho de ícones com submenu, então o modo recolhido não se aplica.
-  const identidadeOceano = document.documentElement.dataset.identidade==='oceano';
-  const collapsed = sidebarCollapsed && !identidadeOceano;
   const admin = isAdmin();
-
-  const sidebar = document.getElementById('sidebar');
-  if(sidebar){ sidebar.style.width=''; sidebar.classList.toggle('collapsed', collapsed); }
-  const btn = document.querySelector('[data-action="toggle-sidebar"].recolher-btn');
-  if(btn){ btn.setAttribute('aria-label', collapsed?'Expandir menu':'Recolher menu'); btn.title = btn.getAttribute('aria-label'); btn.setAttribute('aria-expanded', String(!collapsed)); }
 
   const item = (view, icone, nome, cont) => {
     const ativo = currentView===view;
     return `<button type="button" class="nav-item ${ativo?'active':''}" data-action="goto" data-view="${view}" data-nome="${nome}"${ativo?' aria-current="page"':''}>${svgIcon(icone)}<span class="rot">${nome}</span>${cont?`<span class="nav-badge" aria-label="${cont} pendente${cont>1?'s':''}">${cont}</span>`:''}</button>`;
   };
-  // O ícone e o título repetido só aparecem no identidade Oceano (trilho de ícones com submenu).
-  // No identidade Oceano, clicar no ícone do grupo leva a uma tela dele (destino = atributos do botão); o submenu abre ao passar o mouse.
+  // No computador o menu é de ícones: o ícone do grupo leva a uma tela dele (destino = atributos do botão) e o submenu abre ao passar o mouse.
+  // No celular o menu é uma lista, e o título do grupo abre e fecha o grupo.
+  const menuDeIcones = window.matchMedia && window.matchMedia('(min-width:861px)').matches;
   const grupo = (id, titulo, corpo, icone, destino) => {
     if(!corpo) return '';
-    const trilhoOceano = identidadeOceano && window.matchMedia && window.matchMedia('(min-width:861px)').matches; // no celular o título continua abrindo/fechando o grupo
-    const acao = trilhoOceano && destino ? destino :`data-action="toggle-nav-grupo" data-grupo="${id}" aria-expanded="${navGrupos[id]}"`;
+    const acao = menuDeIcones && destino ? destino :`data-action="toggle-nav-grupo" data-grupo="${id}" aria-expanded="${navGrupos[id]}"`;
     return `<div class="nav-grupo grupo-${id}${navGrupos[id]?'':' fechado'}"><button type="button" class="nav-grupo-tit" ${acao}><span class="nav-grupo-ico" aria-hidden="true">${svgIcon(icone)}</span><span class="nav-grupo-nome">${titulo}</span>${svgIcon('seta')}</button><div class="nav-grupo-corpo"><div class="nav-grupo-flyout-tit" aria-hidden="true">${titulo}</div>${corpo}</div></div>`;
   };
   const irPara = (view) => `data-action="goto" data-view="${view}"`;
@@ -706,8 +696,6 @@ function renderNav(){
   const pendSolic = solicitacoesAcesso.filter(s=>!s.aprovado&&!s.bloqueado).length;
   let html = item('dashboard','dashboard','Dashboard');
   if(admin) html += item('projetos-lista','list','Lista de projetos');
-  // Recolhido, quem não é admin abre os projetos expandindo o menu.
-  if(collapsed && !admin) html += `<button type="button" class="nav-item" data-action="toggle-sidebar" data-nome="Meus projetos">${svgIcon('folder')}<span class="rot">Meus projetos</span></button>`;
   // Projetos: admin vai para a lista; os demais, para o primeiro projeto ativo (sem nenhum, só abre o grupo).
   const destinoProjetos = admin ? irPara('projetos-lista') : (emAndamento[0] ? `data-action="goto-project" data-id="${emAndamento[0].id}"` : null);
   html += grupo('projetos', `Projetos ativos (${emAndamento.length})`, projetos, 'folder', destinoProjetos);
@@ -1908,7 +1896,6 @@ export function initPMOApp() {
     else if(action==='aplicar-filtros-projetos'){ window.__aplicarFiltrosProjetos(); }
     else if(action==='limpar-filtros-projetos'){ window.__limparFiltrosProjetos(); }
     else if(action==='goto-project'){ currentView='detalhe'; currentProjectId=el.dataset.id; currentTab='informacao'; resetAumentoView(); render(); }
-    else if(action==='toggle-sidebar'){ sidebarCollapsed=!sidebarCollapsed; renderNav(); }
     else if(action==='toggle-group'){ const g=el.dataset.group; treeOpen[g]=!treeOpen[g]; renderNav(); }
     else if(action==='toggle-nav-grupo'){ const g=el.dataset.grupo; navGrupos[g]=!navGrupos[g]; renderNav(); }
     else if(action==='nav-ver-todos'){ navTodos=true; renderNav(); }
@@ -2208,8 +2195,8 @@ export function initPMOApp() {
   // Menu recolhido: o nome do item aparece ao lado (fora da área que rola, para não ser cortado).
   let dica = null;
   const mostrarDica = (ev) => {
-    // No identidade Oceano, os itens soltos do trilho de ícones (Dashboard, Lista) também mostram o nome.
-    const el = ev.target.closest && ev.target.closest('#sidebar.collapsed [data-nome], [data-identidade="oceano"] #navContainer > .nav-item[data-nome]');
+    // Itens soltos do menu de ícones (Dashboard, Lista): o nome aparece ao lado, só no computador.
+    const el = ev.target.closest && window.matchMedia('(min-width:861px)').matches && ev.target.closest('#navContainer > .nav-item[data-nome]');
     if(!el){ if(dica) dica.hidden = true; return; }
     const r = el.getBoundingClientRect();
     if(!dica){ dica = document.createElement('div'); dica.className = 'nav-dica'; dica.setAttribute('role','tooltip'); document.querySelector('.pmo-root').appendChild(dica); }
