@@ -339,6 +339,8 @@ export const PMO_STYLES = `
   .pmo-root .sr-legend{display:flex;gap:16px;flex-wrap:wrap;margin-top:12px;font-size:var(--font-size-small);align-items:center;color:var(--ink-soft);}
   .pmo-root .sr-note{font-size:var(--font-size-small);color:var(--ink-soft);margin-top:10px;line-height:1.55;}
   .pmo-root .sr-curve-svg text{font-family:inherit;font-size:var(--font-size-small);fill:var(--ink-soft);}
+  /* Valores dos pontos: contorno na cor do painel para continuarem legíveis por cima das linhas */
+  .pmo-root .sr-curve-svg .sr-curve-valor{paint-order:stroke;stroke:var(--color-surface);stroke-width:3px;stroke-linejoin:round;}
 
   /* ===== GANTT (Frappe Gantt — MIT) ===== */
   /* Cores do Frappe Gantt ligadas aos tokens, para o claro e o escuro */
