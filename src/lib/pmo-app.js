@@ -664,7 +664,9 @@ function renderNav(){
   const emAndamento = vis.filter(p=>p.status==='Em andamento');
   const backlog = vis.filter(p=>!p.status || p.status==='Backlog');
   const encerrados = vis.filter(p=>p.status==='Concluído' || p.status==='Cancelado');
-  const collapsed = sidebarCollapsed;
+  // Identidade Oceano: o menu vira trilho de ícones com submenu, então o modo recolhido não se aplica.
+  const identidadeOceano = document.documentElement.dataset.identidade==='oceano';
+  const collapsed = sidebarCollapsed && !identidadeOceano;
   const admin = isAdmin();
 
   const sidebar = document.getElementById('sidebar');
@@ -676,7 +678,15 @@ function renderNav(){
     const ativo = currentView===view;
     return `<button type="button" class="nav-item ${ativo?'active':''}" data-action="goto" data-view="${view}" data-nome="${nome}"${ativo?' aria-current="page"':''}>${svgIcon(icone)}<span class="rot">${nome}</span>${cont?`<span class="nav-badge" aria-label="${cont} pendente${cont>1?'s':''}">${cont}</span>`:''}</button>`;
   };
-  const grupo = (id, titulo, corpo) => corpo ? `<div class="nav-grupo grupo-${id}${navGrupos[id]?'':' fechado'}"><button type="button" class="nav-grupo-tit" data-action="toggle-nav-grupo" data-grupo="${id}" aria-expanded="${navGrupos[id]}"><span>${titulo}</span>${svgIcon('seta')}</button><div class="nav-grupo-corpo">${corpo}</div></div>` : '';
+  // O ícone e o título repetido só aparecem no identidade Oceano (trilho de ícones com submenu).
+  // No identidade Oceano, clicar no ícone do grupo leva a uma tela dele (destino = atributos do botão); o submenu abre ao passar o mouse.
+  const grupo = (id, titulo, corpo, icone, destino) => {
+    if(!corpo) return '';
+    const trilhoOceano = identidadeOceano && window.matchMedia && window.matchMedia('(min-width:861px)').matches; // no celular o título continua abrindo/fechando o grupo
+    const acao = trilhoOceano && destino ? destino :`data-action="toggle-nav-grupo" data-grupo="${id}" aria-expanded="${navGrupos[id]}"`;
+    return `<div class="nav-grupo grupo-${id}${navGrupos[id]?'':' fechado'}"><button type="button" class="nav-grupo-tit" ${acao}><span class="nav-grupo-ico" aria-hidden="true">${svgIcon(icone)}</span><span class="nav-grupo-nome">${titulo}</span>${svgIcon('seta')}</button><div class="nav-grupo-corpo"><div class="nav-grupo-flyout-tit" aria-hidden="true">${titulo}</div>${corpo}</div></div>`;
+  };
+  const irPara = (view) => `data-action="goto" data-view="${view}"`;
   const projItem = (p) => { const ativo = currentView==='detalhe'&&currentProjectId===p.id; return `<button type="button" class="tree-item ${ativo?'active':''}" data-action="goto-project" data-id="${p.id}" title="${escapeHtml(p.nome)}"${ativo?' aria-current="page"':''}><span class="dot ${p.farol||'cinza'}"></span><span class="nome">${escapeHtml(p.nome)}</span></button>`; };
 
   // Projetos ativos: busca aparece quando passam de NAV_LIMITE; sem busca, mostra NAV_LIMITE e "ver todos".
@@ -698,12 +708,14 @@ function renderNav(){
   if(admin) html += item('projetos-lista','list','Lista de projetos');
   // Recolhido, quem não é admin abre os projetos expandindo o menu.
   if(collapsed && !admin) html += `<button type="button" class="nav-item" data-action="toggle-sidebar" data-nome="Meus projetos">${svgIcon('folder')}<span class="rot">Meus projetos</span></button>`;
-  html += grupo('projetos', `Projetos ativos (${emAndamento.length})`, projetos);
+  // Projetos: admin vai para a lista; os demais, para o primeiro projeto ativo (sem nenhum, só abre o grupo).
+  const destinoProjetos = admin ? irPara('projetos-lista') : (emAndamento[0] ? `data-action="goto-project" data-id="${emAndamento[0].id}"` : null);
+  html += grupo('projetos', `Projetos ativos (${emAndamento.length})`, projetos, 'folder', destinoProjetos);
   html += grupo('entrada', 'Entrada de projetos',
     item('solicitar','solicitar','Solicitar projeto') +
-    (admin ? item('aprovar','aprovar','Aprovar solicitações', pendentes.length) + item('abertura','abrir','Abrir projetos', aprovados.length) + item('criar','criar','Criar projeto') : ''));
+    (admin ? item('aprovar','aprovar','Aprovar solicitações', pendentes.length) + item('abertura','abrir','Abrir projetos', aprovados.length) + item('criar','criar','Criar projeto') : ''), 'solicitar', irPara('solicitar'));
   if(admin) html += grupo('admin', 'Administração',
-    item('usuarios','users','Usuários e acessos', pendSolic) + item('equipes','groups','Equipes') + item('artefatos','artefatos','Artefatos') + item('configuracao','config','Configuração'));
+    item('usuarios','users','Usuários e acessos', pendSolic) + item('equipes','groups','Equipes') + item('artefatos','artefatos','Artefatos') + item('configuracao','config','Configuração'), 'config', irPara('usuarios'));
 
   const focado = document.activeElement && document.activeElement.id==='navBusca';
   nav.innerHTML = html;
@@ -2196,7 +2208,8 @@ export function initPMOApp() {
   // Menu recolhido: o nome do item aparece ao lado (fora da área que rola, para não ser cortado).
   let dica = null;
   const mostrarDica = (ev) => {
-    const el = ev.target.closest && ev.target.closest('#sidebar.collapsed [data-nome]');
+    // No identidade Oceano, os itens soltos do trilho de ícones (Dashboard, Lista) também mostram o nome.
+    const el = ev.target.closest && ev.target.closest('#sidebar.collapsed [data-nome], [data-identidade="oceano"] #navContainer > .nav-item[data-nome]');
     if(!el){ if(dica) dica.hidden = true; return; }
     const r = el.getBoundingClientRect();
     if(!dica){ dica = document.createElement('div'); dica.className = 'nav-dica'; dica.setAttribute('role','tooltip'); document.querySelector('.pmo-root').appendChild(dica); }

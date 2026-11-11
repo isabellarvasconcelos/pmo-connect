@@ -40,6 +40,8 @@ export const PMO_STYLES = `
   .pmo-root .nav-grupo-tit svg{width:14px;height:14px;transition:transform var(--motion-fast);}
   .pmo-root .nav-grupo.fechado .nav-grupo-tit svg{transform:rotate(-90deg);}
   .pmo-root .nav-grupo.fechado .nav-grupo-corpo{display:none;}
+  /* Só usados pelo identidade Oceano (src/identidade-oceano.css): barra superior, ícone do grupo e título do submenu */
+  .pmo-root .oceano-topo,.pmo-root .nav-grupo-ico,.pmo-root .nav-grupo-flyout-tit{display:none;}
 
   .pmo-root .tree-item{display:flex;align-items:center;gap:9px;width:100%;padding:6px var(--space-5) 6px 34px;border:0;border-left:3px solid transparent;background:none;font:var(--text-label);color:var(--color-text);cursor:pointer;text-align:left;transition:background var(--motion-fast);}
   .pmo-root .tree-item:hover{background:var(--color-surface-muted);}

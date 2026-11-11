@@ -45,6 +45,12 @@ export default function PMO() {
 
   return (
     <div className="pmo-root" ref={rootRef}>
+      {/* Identidade Oceano: barra superior, só aparece com ?identidade=oceano (src/identidade-oceano.css) */}
+      <header className="oceano-topo">
+        <img src="/logo-branco.svg" alt="PMO Connect" className="oceano-topo-logo" />
+        <span className="oceano-topo-sep" aria-hidden="true" />
+        <span className="oceano-topo-produto">Portfólio de projetos</span>
+      </header>
       <div id="app">
         <aside id="sidebar">
           <div className="brand" id="brandArea">
