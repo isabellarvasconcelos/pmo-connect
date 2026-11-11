@@ -48,8 +48,6 @@ export default function PMO() {
       {/* Barra superior (só no computador; no celular o logo fica na barra do menu) */}
       <header className="topo">
         <img src="/logo-branco.svg" alt="PMO Connect" className="topo-logo" />
-        <span className="topo-sep" aria-hidden="true" />
-        <span className="topo-produto">Portfólio de projetos</span>
       </header>
       <div id="app">
         <aside id="sidebar">

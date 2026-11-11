@@ -15,7 +15,11 @@ A identidade vem do próprio vocabulário do PMO: **farol, fases e status**, den
 
 ## Logo
 
-Símbolo das fases (um quadrado marinho com as fases do projeto subindo até a atual, em destaque) ao lado de "PMO Connect" em Schibsted Grotesk Bold, com o texto já convertido em desenho.
+Símbolo do anel de progresso: um anel de conclusão aberto (que também lembra o "C" de Connect) com três barras de cronograma subindo até um marco. Ao lado, "PMO" em Nunito Sans ExtraBold e "Connect" em Nunito Sans Regular, com o texto já convertido em desenho.
+
+- **Fundo escuro** (`logo-branco.svg`): anel, última barra e marco em ciano (`#06DBFE`), demais barras e "PMO" em branco, "Connect" em ciano.
+- **Fundo claro** (`logo.svg`): anel, última barra e marco em azul (`#0078B2`), demais barras e "PMO" em marinho (`#002436`), "Connect" em azul.
+- **Ícone** (`icone.svg`): a versão de fundo escuro dentro de um quadrado marinho com cantos de 16px.
 
 | Arquivo | Uso |
 | :--- | :--- |
@@ -23,7 +27,7 @@ Símbolo das fases (um quadrado marinho com as fases do projeto subindo até a a
 | `public/logo-branco.svg` | Logo horizontal em fundo marinho ou escuro (barra superior, barra do celular). |
 | `public/icone.svg`, `favicon-32.png`, `apple-touch-icon.png`, `icone-192.png`, `icone-512.png` | Ícone da aba, da tela inicial do celular e do `manifest.json`. |
 
-Não estique, não troque a cor por outra que não seja o marinho da marca ou branco e mantenha ao redor um respiro de pelo menos metade da altura do símbolo. Na barra superior o logo tem 30px de altura; na barra do celular, 28px. Os PNGs saem do `icone.svg` (no Mac: `qlmanage -t -s 512` e `sips -z`).
+Não estique, não troque as cores por outras além das descritas acima e mantenha ao redor um respiro de pelo menos metade da altura do símbolo. Na barra superior o logo tem 36px de altura e fica sozinho, sem texto ao lado; na barra do celular, 28px. Os PNGs saem do `icone.svg` (no Mac: `qlmanage -t -s 512` e `sips -z`).
 
 ## Tokens
 
@@ -40,7 +44,7 @@ Regras:
 - Espaçamento: sempre a escala `--space-1` a `--space-10` (base de 4px).
 - Raio cresce com a hierarquia: campo e aba `--radius-control` (6px), botão `--radius-button` (10px), cartão cinza e ícone do menu `--radius-card` (12px), painel, submenu e cabeçalho do projeto `--radius-panel`/`--radius-header` (16px), folha de conteúdo `--radius-sheet` (24px), etiqueta `--radius-pill`.
 - Sombra só no que flutua: toast e menus em `--shadow-overlay`, submenu do menu de ícones em `--shadow-flyout`. Painéis usam borda.
-- Moldura: `--color-chrome` (degradê do menu), `--color-chrome-top` (barra superior), `--color-chrome-surface` (submenu), `--color-chrome-active` (item selecionado), `--color-chrome-accent` (traço e contadores em ciano), `--color-chrome-title` (nome do produto e título do submenu). Medidas em `--size-topbar`, `--size-rail` e `--size-rail-item`.
+- Moldura: `--color-chrome` (degradê do menu), `--color-chrome-top` (barra superior), `--color-chrome-surface` (submenu), `--color-chrome-active` (item selecionado), `--color-chrome-accent` (traço e contadores em ciano), `--color-chrome-title` (título do submenu). Medidas em `--size-topbar`, `--size-rail` e `--size-rail-item`.
 - Gráficos: na curva S, prazo previsto em marinho e realizado em azul; custo previsto em cinza e realizado em roxo. Nas barras de custo, orçamento TAP em `--color-chart-budget` (cinza), custo previsto em `--color-chart-forecast` (azul claro) e realizado em `--color-chart-actual` (azul da marca).
 
 ### Status
@@ -70,7 +74,7 @@ As cores "luz" são vivas e servem só para pontos e para o farol. Para texto, u
 
 | Componente | Classe | Quando usar |
 | :--- | :--- | :--- |
-| Barra superior | `.topo` | Só no computador: logo branco, separador e "Portfólio de projetos" em ciano; nome, tema e "Sair" no canto direito. |
+| Barra superior | `.topo` | Só no computador: logo branco à esquerda, sem texto ao lado; nome, tema e "Sair" no canto direito. |
 | Menu de ícones | `#sidebar`, `.nav-item`, `.nav-grupo`, `.nav-grupo-corpo`, `.tree-item`, `.nav-badge` | No computador: ícones de 48px; Dashboard e Lista mostram o nome ao passar o mouse. Cada grupo (projetos ativos, entrada de projetos, administração) leva a uma tela ao clicar e abre um submenu ao passar o mouse ou com Tab. Selecionado: fundo azul e traço ciano. Busca de projetos a partir de 9 ativos. No celular vira uma lista que abre no botão "Menu", e o título do grupo abre e fecha o grupo. |
 | Indicador (KPI) | `.kpis`, `.kpi`, `.kpi-num`, `.kpi-det` | Cartão cinza sem borda (`--color-card`). Número grande com rótulo e uma linha de leitura colorida pelo status (`.bom`, `.alerta`, `.ruim`). Só vira botão quando leva a outra tela. `.destaque` (fundo da marca) só para o que pede ação da pessoa. 4 por linha no computador, 2 abaixo de 1100px. |
 | Leitura pronta | `.dash-leitura` (`.ok`, `.alerta`, `.nd`) | Frase que traduz um gráfico (ex.: "previsto +10% acima do orçamento"). Vai embaixo do gráfico, nunca no lugar dele. |
