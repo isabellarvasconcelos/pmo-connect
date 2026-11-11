@@ -86,9 +86,7 @@ export const PMO_STYLES = `
   /* Computador: barra superior + menu de ícones; cada grupo abre um submenu ao passar o mouse ou com Tab */
   @media (min-width:861px){
     .pmo-root .topo{display:flex;align-items:center;gap:var(--space-4);position:sticky;top:0;z-index:20;height:var(--size-topbar);padding:0 var(--space-6);background:var(--color-chrome-top);}
-    .pmo-root .topo-logo{height:30px;width:auto;}
-    .pmo-root .topo-sep{width:1px;height:28px;background:var(--color-chrome-divider);}
-    .pmo-root .topo-produto{font:var(--text-chrome-title);color:var(--color-chrome-title);}
+    .pmo-root .topo-logo{height:36px;width:auto;}
 
     .pmo-root #app{min-height:calc(100vh - var(--size-topbar));}
     .pmo-root #sidebar{width:var(--size-rail);top:var(--size-topbar);height:calc(100vh - var(--size-topbar));z-index:30;}
