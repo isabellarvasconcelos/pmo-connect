@@ -3,31 +3,40 @@
 @tailwind utilities;
 
 /*
-  Design system "Farol" do PMO Connect (marca em azul-aço). Regras de uso em docs/design-system.md.
+  Design system "Oceano" do PMO Connect (marinho, azul e ciano). Regras de uso em docs/design-system.md.
   Camadas: primitivos (valores crus) → semânticos (propósito) → compatibilidade com Tailwind/shadcn.
   Telas e componentes usam só os semânticos (--color-*, --space-*, --radius-*, --text-*).
 */
 @layer base {
   :root {
     /* ---------- 1. Primitivos: só os semânticos usam ---------- */
-    /* Marca: azul-aço */
-    --marca-50: #E9F0F6;
-    --marca-100: #D2E0EC;
-    --marca-400: #6B8FB0;
-    --marca-700: #24476B; /* cor da marca */
-    --marca-800: #1B3652;
+    /* Marinho: barra superior, menu e textos fortes */
+    --marinho-950: #002436;
+    --marinho-900: #0C2F3C;
+    --marinho-700: #025A87;
+    /* Azul: cor de ação (botões, links, item selecionado) */
+    --azul-700: #005E8C;
+    --azul-600: #0078B2; /* cor da marca */
+    --azul-300: #7FD3F2;
+    /* Ciano: destaque sobre o marinho */
+    --ciano-500: #06DBFE;
+    --ciano-400: #5CD7F0;
+    --ciano-100: #B2F4FE;
+    --ciano-50: #E6F8FE;
+    --roxo-600: #8700F6;
 
-    /* Cinzas levemente azulados, da mesma família da marca */
+    /* Cinzas levemente azulados (ardósia) */
     --cinza-0: #FFFFFF;
-    --cinza-50: #F0F3F5;
-    --cinza-100: #E5EAEE;
-    --cinza-200: #DCE3E8;
-    --cinza-400: #84929E;
-    --cinza-600: #52606C;
-    --cinza-700: #3E4C5A;
-    --cinza-900: #18222B;
+    --cinza-50: #F3F6F7;
+    --cinza-100: #EBEFF0;
+    --cinza-200: #D6DBDD;
+    --cinza-300: #A9B4B9;
+    --cinza-400: #84939A;
+    --cinza-500: #7A8A91;
+    --cinza-600: #4A5E67;
+    --chrome-claro: #B5C9D2;
+    --chrome-controle: #4F6D7A;
 
-    --ambar-600: #B9772A;
     --verde-700: #1E7B4C;
     --ambar-700: #9A5B00;
     --vermelho-700: #B42F25;
@@ -48,33 +57,50 @@
     --noite-500: #5F7080;
     --noite-300: #9DABB7;
     --noite-100: #E4EAEF;
-    --marca-noite-300: #8FB3D6; /* marca clareada para ler sobre fundo escuro */
-    --marca-noite-200: #B3CCE4;
-    --marca-noite-500: #5E86AD;
-    --marca-noite-850: #26405A;
-    --marca-noite-900: #1C2E40;
-    --marca-noite-tinta: #0E1A26; /* texto sobre a marca clareada */
+    --azul-noite-400: #4DBDF0; /* azul clareado para ler sobre fundo escuro */
+    --azul-noite-300: #7FD0F5;
+    --azul-noite-500: #2E9BD0;
+    --azul-noite-850: #0D3A50;
+    --azul-noite-900: #0A2A3A;
+    --azul-noite-tinta: #00202E; /* texto sobre o azul clareado */
+    --ciano-noite-200: #8FE3FA;
+    --roxo-noite: #B57BFF;
     --verde-noite: #5FCB92;
     --ambar-noite: #F2B652;
-    --ambar-noite-grafico: #E2A458;
     --vermelho-noite: #F48A80;
 
     /* ---------- 2. Semânticos: o que telas e componentes usam ---------- */
-    --color-page: var(--cinza-50);
+    --color-page: var(--cinza-0);
     --color-surface: var(--cinza-0);
     --color-surface-muted: var(--cinza-50);
-    --color-text: var(--cinza-900);
+    --color-card: var(--cinza-100); /* cartão cinza sem borda (indicadores, blocos de resumo) */
+    --color-text: var(--marinho-900);
     --color-text-muted: var(--cinza-600);
     --color-border: var(--cinza-200);
     --color-border-control: var(--cinza-400);
-    --color-primary: var(--marca-700);
-    --color-primary-hover: var(--marca-800);
+    --color-primary: var(--azul-600);
+    --color-primary-hover: var(--azul-700);
     --color-on-primary: var(--cinza-0);
-    --color-primary-soft: var(--marca-50);
-    --color-primary-soft-strong: var(--marca-100);
-    --color-primary-muted: var(--marca-400);
-    --color-focus: var(--marca-700);
+    --color-primary-soft: var(--ciano-50);
+    --color-primary-soft-strong: var(--ciano-100);
+    --color-primary-muted: var(--azul-600);
+    --color-focus: var(--azul-600);
     --color-track: var(--cinza-100);
+
+    /* Moldura escura (barra superior, menu de ícones e submenu): igual nos dois temas, só escurece no escuro */
+    --color-chrome: linear-gradient(180deg, #002638 0%, #01334D 55%, #004161 100%);
+    --color-chrome-top: var(--marinho-950);
+    --color-chrome-surface: var(--marinho-900);
+    --color-chrome-text: var(--cinza-0);
+    --color-chrome-text-muted: var(--chrome-claro);
+    --color-chrome-hover: rgb(255 255 255 / 0.08);
+    --color-chrome-border: rgb(255 255 255 / 0.14);
+    --color-chrome-divider: rgb(255 255 255 / 0.24);
+    --color-chrome-control: var(--chrome-controle);
+    --color-chrome-active: var(--marinho-700);
+    --color-chrome-accent: var(--ciano-500);
+    --color-chrome-on-accent: var(--marinho-950);
+    --color-chrome-title: var(--ciano-400);
 
     --color-status-ok: var(--verde-700);
     --color-status-warn: var(--ambar-700);
@@ -85,22 +111,22 @@
     --color-status-bad-bg: color-mix(in srgb, var(--vermelho-700) 10%, var(--cinza-0));
     --color-status-none-bg: var(--cinza-100);
 
-    /* Gráficos (curva S do status report) */
-    --color-chart-plan-progress: var(--marca-700);
-    --color-chart-real-progress: var(--marca-400);
-    --color-chart-plan-cost: var(--cinza-700);
-    --color-chart-real-cost: var(--ambar-600);
+    /* Gráficos (curva S do status report): prazo em marinho/azul, custo em cinza/roxo */
+    --color-chart-plan-progress: var(--marinho-950);
+    --color-chart-real-progress: var(--azul-600);
+    --color-chart-plan-cost: var(--cinza-500);
+    --color-chart-real-cost: var(--roxo-600);
     /* Barras de custo: TAP em cinza, previsto em azul claro, realizado na cor da marca */
-    --color-chart-budget: var(--cinza-400);
-    --color-chart-forecast: var(--marca-400);
-    --color-chart-actual: var(--marca-700);
+    --color-chart-budget: var(--cinza-300);
+    --color-chart-forecast: var(--azul-300);
+    --color-chart-actual: var(--azul-600);
 
     /* Fases do projeto (dashboard), da mais clara à mais escura */
-    --color-phase-1: var(--marca-100);
-    --color-phase-1-text: var(--cinza-900);
-    --color-phase-2: var(--marca-400);
-    --color-phase-3: var(--marca-700);
-    --color-phase-4: var(--cinza-700);
+    --color-phase-1: var(--ciano-100);
+    --color-phase-1-text: var(--marinho-950);
+    --color-phase-2: var(--azul-600);
+    --color-phase-3: var(--marinho-700);
+    --color-phase-4: var(--marinho-950);
 
     --color-lamp-ok: var(--lampada-verde);
     --color-lamp-warn: var(--lampada-ambar);
@@ -108,13 +134,14 @@
     --color-lamp-off: var(--lampada-apagada);
     --color-lamp-housing: var(--caixa-farol);
 
-    /* Tipografia: uma família, Schibsted Grotesk */
-    --font-sans: "Schibsted Grotesk", system-ui, -apple-system, "Segoe UI", sans-serif;
-    --text-display: 700 1.625rem/1.2 var(--font-sans);   /* 26px: nome do projeto, título da tela */
-    --text-heading: 700 0.9375rem/1.35 var(--font-sans); /* 15px: título de painel */
+    /* Tipografia: uma família, Nunito Sans */
+    --font-sans: "Nunito Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --text-display: 800 1.875rem/1.2 var(--font-sans);   /* 30px: nome do projeto, título da tela */
+    --text-heading: 800 1.0625rem/1.35 var(--font-sans); /* 17px: título de painel */
     --text-body: 400 0.875rem/1.5 var(--font-sans);      /* 14px: texto e tabelas */
     --text-label: 500 0.8125rem/1.4 var(--font-sans);    /* 13px: rótulos de campo e de dado */
     --text-small: 400 0.75rem/1.4 var(--font-sans);      /* 12px: metadados */
+    --text-chrome-title: 400 1.375rem/1.2 var(--font-sans); /* 22px: nome do produto na barra e título do submenu */
 
     /* Só o tamanho, para quando o peso vem do componente */
     --font-size-small: 0.75rem;   /* 12px */
@@ -134,56 +161,64 @@
 
     /* Forma: raio cresce com a hierarquia */
     --radius-control: 6px;  /* campos, abas, itens de menu */
-    --radius-button: 8px;
-    --radius-panel: 10px;
-    --radius-header: 12px;  /* cabeçalho do projeto */
+    --radius-button: 10px;
+    --radius-card: 12px;    /* cartões cinza e ícones do menu */
+    --radius-panel: 16px;   /* painéis e submenu */
+    --radius-header: 16px;  /* cabeçalho do projeto */
+    --radius-sheet: 24px;   /* canto da folha de conteúdo junto à moldura */
     --radius-pill: 999px;
+
+    /* Moldura: medidas da barra superior e do menu de ícones */
+    --size-topbar: 64px;
+    --size-rail: 80px;
+    --size-rail-item: 48px;
 
     /* Elevação: painéis usam borda; sombra só no que flutua */
     --shadow-overlay: 0 8px 24px rgb(29 32 36 / 0.18);
+    --shadow-flyout: 0 12px 32px rgb(0 0 0 / 0.35);
 
     /* Movimento */
     --motion-fast: 150ms;
     --ease-out: cubic-bezier(0.2, 0.7, 0.3, 1);
 
     /* ---------- 3. Compatibilidade com Tailwind/shadcn (login, privacidade, componentes ui/) ---------- */
-    --background: 204 20% 95.1%;
-    --foreground: 208 28.4% 13.1%;
+    --background: 0 0% 100%;
+    --foreground: 196 66.7% 14.1%;
     --card: 0 0% 100%;
-    --card-foreground: 208 28.4% 13.1%;
+    --card-foreground: 196 66.7% 14.1%;
     --popover: 0 0% 100%;
-    --popover-foreground: 208 28.4% 13.1%;
-    --primary: 210 49.7% 28%;
+    --popover-foreground: 196 66.7% 14.1%;
+    --primary: 200 100% 34.9%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 207 20.9% 91.6%;
-    --secondary-foreground: 208 28.4% 13.1%;
-    --muted: 204 20% 95.1%;
-    --muted-foreground: 208 13.7% 37.3%;
-    --accent: 208 41.9% 93.9%;
-    --accent-foreground: 210 49.7% 28%;
+    --secondary: 192 14.3% 93.1%;
+    --secondary-foreground: 196 66.7% 14.1%;
+    --muted: 195 15.4% 94.9%;
+    --muted-foreground: 199 16.4% 34.7%;
+    --accent: 195 90.9% 95.7%;
+    --accent-foreground: 200 100% 34.9%;
     --destructive: 4 65.9% 42.5%;
     --destructive-foreground: 0 0% 100%;
-    --border: 205 20.7% 88.6%;
-    --input: 208 11.8% 56.9%;
-    --ring: 210 49.7% 28%;
-    --chart-1: 210 49.7% 28%;
-    --chart-2: 150 61% 30%;
-    --chart-3: 36 100% 30%;
-    --chart-4: 209 30.4% 55.5%;
-    --chart-5: 4 65.9% 42.5%;
-    --radius: 0.5rem;
+    --border: 197 9.3% 85.3%;
+    --input: 200 9.8% 56.1%;
+    --ring: 200 100% 34.9%;
+    --chart-1: 200 100% 10.6%;
+    --chart-2: 200 100% 34.9%;
+    --chart-3: 273 100% 48.2%;
+    --chart-4: 196 81.1% 72.4%;
+    --chart-5: 199 16.4% 34.5%;
+    --radius: 0.625rem;
     --font-heading: var(--font-sans);
     --font-body: var(--font-sans);
     --font-display: var(--font-sans);
     --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
     --sidebar-background: 0 0% 100%;
-    --sidebar-foreground: 208 13.7% 37.3%;
-    --sidebar-primary: 210 49.7% 28%;
+    --sidebar-foreground: 199 16.4% 34.7%;
+    --sidebar-primary: 200 100% 34.9%;
     --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 208 41.9% 93.9%;
-    --sidebar-accent-foreground: 210 49.7% 28%;
-    --sidebar-border: 205 20.7% 88.6%;
-    --sidebar-ring: 210 49.7% 28%;
+    --sidebar-accent: 195 90.9% 95.7%;
+    --sidebar-accent-foreground: 200 100% 34.9%;
+    --sidebar-border: 197 9.3% 85.3%;
+    --sidebar-ring: 200 100% 34.9%;
   }
 
   /* ---------- 4. Modo escuro: troca só os semânticos ----------
@@ -194,18 +229,21 @@
       --color-page: var(--noite-950);
       --color-surface: var(--noite-900);
       --color-surface-muted: var(--noite-850);
+      --color-card: var(--noite-850);
       --color-text: var(--noite-100);
       --color-text-muted: var(--noite-300);
       --color-border: var(--noite-700);
       --color-border-control: var(--noite-500);
-      --color-primary: var(--marca-noite-300);
-      --color-primary-hover: var(--marca-noite-200);
-      --color-on-primary: var(--marca-noite-tinta);
-      --color-primary-soft: var(--marca-noite-900);
-      --color-primary-soft-strong: var(--marca-noite-850);
-      --color-primary-muted: var(--marca-noite-500);
-      --color-focus: var(--marca-noite-300);
+      --color-primary: var(--azul-noite-400);
+      --color-primary-hover: var(--azul-noite-300);
+      --color-on-primary: var(--azul-noite-tinta);
+      --color-primary-soft: var(--azul-noite-900);
+      --color-primary-soft-strong: var(--azul-noite-850);
+      --color-primary-muted: var(--azul-noite-500);
+      --color-focus: var(--azul-noite-400);
       --color-track: var(--noite-800);
+      --color-chrome: linear-gradient(180deg, #001A27 0%, #00263A 55%, #00324B 100%);
+      --color-chrome-top: #001A27;
       --color-status-ok: var(--verde-noite);
       --color-status-warn: var(--ambar-noite);
       --color-status-bad: var(--vermelho-noite);
@@ -214,18 +252,18 @@
       --color-status-warn-bg: color-mix(in srgb, var(--ambar-noite) 16%, var(--noite-900));
       --color-status-bad-bg: color-mix(in srgb, var(--vermelho-noite) 16%, var(--noite-900));
       --color-status-none-bg: var(--noite-800);
-      --color-chart-plan-progress: var(--marca-noite-300);
-      --color-chart-real-progress: var(--marca-noite-500);
+      --color-chart-plan-progress: var(--ciano-100);
+      --color-chart-real-progress: var(--azul-noite-400);
       --color-chart-plan-cost: var(--noite-300);
-      --color-chart-real-cost: var(--ambar-noite-grafico);
+      --color-chart-real-cost: var(--roxo-noite);
       --color-chart-budget: var(--noite-500);
-      --color-chart-forecast: var(--marca-noite-500);
-      --color-chart-actual: var(--marca-noite-300);
-      --color-phase-1: var(--marca-noite-850);
+      --color-chart-forecast: var(--azul-noite-500);
+      --color-chart-actual: var(--ciano-noite-200);
+      --color-phase-1: var(--azul-noite-850);
       --color-phase-1-text: var(--noite-100);
-      --color-phase-2: var(--marca-noite-500);
-      --color-phase-3: var(--marca-noite-300);
-      --color-phase-4: var(--noite-300);
+      --color-phase-2: var(--azul-noite-500);
+      --color-phase-3: var(--azul-noite-400);
+      --color-phase-4: var(--ciano-100);
       --shadow-overlay: 0 8px 24px rgb(0 0 0 / 0.5);
 
       --background: 210 30% 7.8%;
@@ -234,32 +272,32 @@
       --card-foreground: 207 25.6% 91.6%;
       --popover: 208 28.8% 11.6%;
       --popover-foreground: 207 25.6% 91.6%;
-      --primary: 210 46.4% 70%;
-      --primary-foreground: 210 46.2% 10.2%;
+      --primary: 199 84.2% 62.2%;
+      --primary-foreground: 199 100% 9%;
       --secondary: 209 28% 14.7%;
       --secondary-foreground: 207 25.6% 91.6%;
       --muted: 209 28% 14.7%;
       --muted-foreground: 208 15.3% 66.7%;
-      --accent: 210 39.1% 18%;
-      --accent-foreground: 210 46.4% 70%;
+      --accent: 200 70.6% 13.3%;
+      --accent-foreground: 199 84.2% 62.2%;
       --destructive: 5 84.1% 72.9%;
       --destructive-foreground: 210 30% 7.8%;
       --border: 207 22.2% 21.2%;
       --input: 209 14.8% 43.7%;
-      --ring: 210 46.4% 70%;
-      --chart-1: 210 46.4% 70%;
-      --chart-2: 148 50.9% 58.4%;
-      --chart-3: 38 86% 63.5%;
-      --chart-4: 210 32.5% 52.4%;
-      --chart-5: 5 84.1% 72.9%;
+      --ring: 199 84.2% 62.2%;
+      --chart-1: 187 97.1% 84.7%;
+      --chart-2: 199 84.2% 62.2%;
+      --chart-3: 266 100% 74.1%;
+      --chart-4: 199 63% 49.8%;
+      --chart-5: 208 15.3% 66.7%;
       --sidebar-background: 208 28.8% 11.6%;
       --sidebar-foreground: 208 15.3% 66.7%;
-      --sidebar-primary: 210 46.4% 70%;
-      --sidebar-primary-foreground: 210 46.2% 10.2%;
-      --sidebar-accent: 210 39.1% 18%;
-      --sidebar-accent-foreground: 210 46.4% 70%;
+      --sidebar-primary: 199 84.2% 62.2%;
+      --sidebar-primary-foreground: 199 100% 9%;
+      --sidebar-accent: 200 70.6% 13.3%;
+      --sidebar-accent-foreground: 199 84.2% 62.2%;
       --sidebar-border: 207 22.2% 21.2%;
-      --sidebar-ring: 210 46.4% 70%;
+      --sidebar-ring: 199 84.2% 62.2%;
     }
   }
   :root[data-theme="dark"] {
@@ -267,18 +305,21 @@
     --color-page: var(--noite-950);
     --color-surface: var(--noite-900);
     --color-surface-muted: var(--noite-850);
+    --color-card: var(--noite-850);
     --color-text: var(--noite-100);
     --color-text-muted: var(--noite-300);
     --color-border: var(--noite-700);
     --color-border-control: var(--noite-500);
-    --color-primary: var(--marca-noite-300);
-    --color-primary-hover: var(--marca-noite-200);
-    --color-on-primary: var(--marca-noite-tinta);
-    --color-primary-soft: var(--marca-noite-900);
-    --color-primary-soft-strong: var(--marca-noite-850);
-    --color-primary-muted: var(--marca-noite-500);
-    --color-focus: var(--marca-noite-300);
+    --color-primary: var(--azul-noite-400);
+    --color-primary-hover: var(--azul-noite-300);
+    --color-on-primary: var(--azul-noite-tinta);
+    --color-primary-soft: var(--azul-noite-900);
+    --color-primary-soft-strong: var(--azul-noite-850);
+    --color-primary-muted: var(--azul-noite-500);
+    --color-focus: var(--azul-noite-400);
     --color-track: var(--noite-800);
+    --color-chrome: linear-gradient(180deg, #001A27 0%, #00263A 55%, #00324B 100%);
+    --color-chrome-top: #001A27;
     --color-status-ok: var(--verde-noite);
     --color-status-warn: var(--ambar-noite);
     --color-status-bad: var(--vermelho-noite);
@@ -287,18 +328,18 @@
     --color-status-warn-bg: color-mix(in srgb, var(--ambar-noite) 16%, var(--noite-900));
     --color-status-bad-bg: color-mix(in srgb, var(--vermelho-noite) 16%, var(--noite-900));
     --color-status-none-bg: var(--noite-800);
-    --color-chart-plan-progress: var(--marca-noite-300);
-    --color-chart-real-progress: var(--marca-noite-500);
+    --color-chart-plan-progress: var(--ciano-100);
+    --color-chart-real-progress: var(--azul-noite-400);
     --color-chart-plan-cost: var(--noite-300);
-    --color-chart-real-cost: var(--ambar-noite-grafico);
+    --color-chart-real-cost: var(--roxo-noite);
     --color-chart-budget: var(--noite-500);
-    --color-chart-forecast: var(--marca-noite-500);
-    --color-chart-actual: var(--marca-noite-300);
-    --color-phase-1: var(--marca-noite-850);
+    --color-chart-forecast: var(--azul-noite-500);
+    --color-chart-actual: var(--ciano-noite-200);
+    --color-phase-1: var(--azul-noite-850);
     --color-phase-1-text: var(--noite-100);
-    --color-phase-2: var(--marca-noite-500);
-    --color-phase-3: var(--marca-noite-300);
-    --color-phase-4: var(--noite-300);
+    --color-phase-2: var(--azul-noite-500);
+    --color-phase-3: var(--azul-noite-400);
+    --color-phase-4: var(--ciano-100);
     --shadow-overlay: 0 8px 24px rgb(0 0 0 / 0.5);
 
     --background: 210 30% 7.8%;
@@ -307,32 +348,32 @@
     --card-foreground: 207 25.6% 91.6%;
     --popover: 208 28.8% 11.6%;
     --popover-foreground: 207 25.6% 91.6%;
-    --primary: 210 46.4% 70%;
-    --primary-foreground: 210 46.2% 10.2%;
+    --primary: 199 84.2% 62.2%;
+    --primary-foreground: 199 100% 9%;
     --secondary: 209 28% 14.7%;
     --secondary-foreground: 207 25.6% 91.6%;
     --muted: 209 28% 14.7%;
     --muted-foreground: 208 15.3% 66.7%;
-    --accent: 210 39.1% 18%;
-    --accent-foreground: 210 46.4% 70%;
+    --accent: 200 70.6% 13.3%;
+    --accent-foreground: 199 84.2% 62.2%;
     --destructive: 5 84.1% 72.9%;
     --destructive-foreground: 210 30% 7.8%;
     --border: 207 22.2% 21.2%;
     --input: 209 14.8% 43.7%;
-    --ring: 210 46.4% 70%;
-    --chart-1: 210 46.4% 70%;
-    --chart-2: 148 50.9% 58.4%;
-    --chart-3: 38 86% 63.5%;
-    --chart-4: 210 32.5% 52.4%;
-    --chart-5: 5 84.1% 72.9%;
+    --ring: 199 84.2% 62.2%;
+    --chart-1: 187 97.1% 84.7%;
+    --chart-2: 199 84.2% 62.2%;
+    --chart-3: 266 100% 74.1%;
+    --chart-4: 199 63% 49.8%;
+    --chart-5: 208 15.3% 66.7%;
     --sidebar-background: 208 28.8% 11.6%;
     --sidebar-foreground: 208 15.3% 66.7%;
-    --sidebar-primary: 210 46.4% 70%;
-    --sidebar-primary-foreground: 210 46.2% 10.2%;
-    --sidebar-accent: 210 39.1% 18%;
-    --sidebar-accent-foreground: 210 46.4% 70%;
+    --sidebar-primary: 199 84.2% 62.2%;
+    --sidebar-primary-foreground: 199 100% 9%;
+    --sidebar-accent: 200 70.6% 13.3%;
+    --sidebar-accent-foreground: 199 84.2% 62.2%;
     --sidebar-border: 207 22.2% 21.2%;
-    --sidebar-ring: 210 46.4% 70%;
+    --sidebar-ring: 199 84.2% 62.2%;
   }
   :root { color-scheme: light; }
   :root[data-theme="dark"] { color-scheme: dark; }

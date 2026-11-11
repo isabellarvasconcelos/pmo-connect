@@ -4,27 +4,6 @@
     <script>
       // Aplica o tema escolhido antes de pintar a página, para não piscar no claro.
       try { var t = localStorage.getItem('pmo_tema'); if (t === 'dark' || t === 'light') document.documentElement.dataset.theme = t; } catch (e) {}
-      // PROTÓTIPO de identidade: ?identidade=oceano liga, ?identidade=padrao desliga; a escolha fica neste navegador.
-      (function () {
-        var html = document.documentElement, id = 'padrao';
-        try { id = localStorage.getItem('pmo_identidade') || 'padrao'; } catch (e) {}
-        var q = new URLSearchParams(location.search).get('identidade');
-        if (q === 'oceano' || q === 'padrao') { id = q; try { localStorage.setItem('pmo_identidade', q); } catch (e) {} }
-        function aplicar() { if (id === 'oceano') html.dataset.identidade = 'oceano'; else delete html.dataset.identidade; }
-        aplicar();
-        document.addEventListener('DOMContentLoaded', function () {
-          var b = document.createElement('button');
-          b.type = 'button'; b.className = 'identidade-selo';
-          function rotulo() { b.textContent = id === 'oceano' ? 'Identidade Oceano · voltar ao padrão' : 'Ver identidade Oceano'; }
-          b.addEventListener('click', function () {
-            id = id === 'oceano' ? 'padrao' : 'oceano';
-            try { localStorage.setItem('pmo_identidade', id); } catch (e) {}
-            // Recarrega para o menu ser montado de novo no formato da identidade escolhida.
-            var u = new URL(location.href); u.searchParams.set('identidade', id); location.href = u.toString();
-          });
-          rotulo(); document.body.appendChild(b);
-        });
-      })();
     </script>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/icone.svg" />
@@ -33,8 +12,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="manifest" href="/manifest.json" />
     <title>PMO Connect</title>
-    <meta name="theme-color" content="#24476B" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#151E26" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#002436" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#001A27" media="(prefers-color-scheme: dark)" />
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/frappe-gantt/1.2.1/frappe-gantt.min.css">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/frappe-gantt/1.2.1/frappe-gantt.umd.min.js"></script>
   </head>
