@@ -8,6 +8,10 @@ export default defineConfig({
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },
+  // Testes do frontend (npm test). Os da API ficam em server/ e rodam com npm run test:server.
+  test: {
+    include: ['src/**/*.test.js'],
+  },
   server: {
     proxy: {
       '/api': process.env.API_PROXY_TARGET || 'http://localhost:3001',

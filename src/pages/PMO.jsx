@@ -76,7 +76,7 @@ export default function PMO() {
           </div>
         </main>
       </div>
-      <div className="toast" id="toast"></div>
+      <div className="toast" id="toast" role="status" aria-live="polite"></div>
     </div>
   );
 }

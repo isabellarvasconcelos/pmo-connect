@@ -110,6 +110,7 @@
     --color-status-warn-bg: color-mix(in srgb, var(--ambar-700) 10%, var(--cinza-0));
     --color-status-bad-bg: color-mix(in srgb, var(--vermelho-700) 10%, var(--cinza-0));
     --color-status-none-bg: var(--cinza-100);
+    --color-on-status: var(--cinza-0); /* texto sobre barra na cor de status (Gantt) */
 
     /* Gráficos (curva S do status report): prazo em marinho/azul, custo em cinza/roxo */
     --color-chart-plan-progress: var(--marinho-950);
@@ -254,6 +255,7 @@
       --color-status-warn-bg: color-mix(in srgb, var(--ambar-noite) 16%, var(--noite-900));
       --color-status-bad-bg: color-mix(in srgb, var(--vermelho-noite) 16%, var(--noite-900));
       --color-status-none-bg: var(--noite-800);
+      --color-on-status: var(--noite-950);
       --color-chart-plan-progress: var(--ciano-100);
       --color-chart-real-progress: var(--azul-noite-400);
       --color-chart-plan-cost: var(--noite-300);
@@ -330,6 +332,7 @@
     --color-status-warn-bg: color-mix(in srgb, var(--ambar-noite) 16%, var(--noite-900));
     --color-status-bad-bg: color-mix(in srgb, var(--vermelho-noite) 16%, var(--noite-900));
     --color-status-none-bg: var(--noite-800);
+    --color-on-status: var(--noite-950);
     --color-chart-plan-progress: var(--ciano-100);
     --color-chart-real-progress: var(--azul-noite-400);
     --color-chart-plan-cost: var(--noite-300);

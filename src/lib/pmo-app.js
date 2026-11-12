@@ -1,5 +1,6 @@
 import { api } from '@/api/client';
 import { parseExcelCronograma } from '@/lib/pmo-excel-import';
+import { STATUS as STATUS_PROJETO, filtrarProjetos, ordenarProjetos, agruparKanban, escalaGantt, podeMoverPara, kanbanHtml, statusHtml, farolHtml, pessoaHtml, statusDe, farolDe } from '@/lib/projetos-lista';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
 import * as XLSX from 'xlsx';
@@ -112,8 +113,13 @@ let solicitacoesAcesso = [];
 let usersList = [];
 let userPage = 0;
 let projetosPage = 0;
-let projetosFiltros = {};
+// Lista de projetos: abre nos projetos em andamento; a visão escolhida fica guardada neste navegador.
+const PROJETOS_FILTRO_INICIAL = {status:'Em andamento'};
+let projetosFiltros = {...PROJETOS_FILTRO_INICIAL};
 let projetosFiltrosOpen = false;
+let projetosVisao = (()=>{ try{ const v=localStorage.getItem('pmo_projetos_visao'); return ['kanban','gantt','tabela'].includes(v)?v:'kanban'; }catch(e){ return 'kanban'; } })();
+let projetosAgrupar = 'fase';
+let projetosOrdem = {k:'nome', asc:true};
 let equipes = [];
 let equipeMembros = {};
 let configUserEmail = null;
@@ -280,11 +286,20 @@ function getRealName(u){
 function fmtMoney(v){ if(!v && v!==0) return 'a definir'; return v.toLocaleString('pt-BR',{style:'currency',currency:'BRL',minimumFractionDigits:2}); }
 function fmtNum(v){ return (typeof v==='number') ? v.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}) : 'a definir'; }
 function fmtBRL(v){ if(typeof v!=='number') return 'a definir'; return v.toLocaleString('pt-BR',{style:'currency',currency:'BRL',minimumFractionDigits:2}); }
-function toast(msg){
+// Aviso no canto da tela. Com acao ({rotulo, acao}), ganha um botão (ex.: Desfazer) e fica mais tempo.
+let toastTimer = null;
+function toast(msg, acao){
   const t = document.getElementById('toast');
   if(!t) return;
-  t.textContent = msg; t.classList.add('show');
-  setTimeout(()=>t.classList.remove('show'), 2600);
+  t.textContent = msg;
+  if(acao){
+    const b = document.createElement('button'); b.type='button'; b.className='toast-acao'; b.textContent=acao.rotulo;
+    b.addEventListener('click', ()=>{ t.classList.remove('show'); acao.acao(); });
+    t.appendChild(b);
+  }
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=>t.classList.remove('show'), acao ? 8000 : 2600);
 }
 function svgIcon(name){
   const P = {
@@ -298,6 +313,13 @@ function svgIcon(name){
     groups:'<circle cx="12" cy="7" r="3"/><circle cx="5" cy="15" r="2.5"/><circle cx="19" cy="15" r="2.5"/><path d="M8 21c0-2.2 1.8-4 4-4s4 1.8 4 4"/>',
     artefatos:'<path d="M4 4h16v4H4zM5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8M10 12h4"/>',
     config:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1"/>',
+    relogio:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    pendente:'<circle cx="12" cy="12" r="9" stroke-dasharray="3 3"/>',
+    cancelado:'<circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/>',
+    kanban:'<rect x="3" y="4" width="5" height="16" rx="1.5"/><rect x="10" y="4" width="5" height="10" rx="1.5"/><rect x="17" y="4" width="4" height="13" rx="1.5"/>',
+    gantt:'<path d="M4 6h9M8 12h10M6 18h8"/>',
+    filtro:'<path d="M4 5h16l-6 8v5l-4 2v-7z"/>',
+    mais:'<path d="M12 5v14M5 12h14"/>',
     folder:'<path d="M3 6a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6z"/>',
     lua:'<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
     sol:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
@@ -710,6 +732,9 @@ function renderNav(){
   if(focado){ const f=document.getElementById('navBusca'); if(f){ f.focus(); f.setSelectionRange(f.value.length, f.value.length); } }
 }
 
+// Depois de redesenhar a tela, devolve o foco ao controle que a pessoa usou (teclado e leitor de tela não se perdem).
+function focarDepois(seletor){ const alvo = document.querySelector(seletor); if(alvo) alvo.focus(); }
+
 /* ===================== VIEWS — DASHBOARD ===================== */
 // Valor curto para números grandes do dashboard: "R$ 3,43 mi", "R$ 155 mil".
 function brlCurto(v){
@@ -867,89 +892,109 @@ function viewDashboard(){
 /* ===================== LISTA DE PROJETOS (admin) ===================== */
 function viewProjetosLista(){
   if(!isAdmin()) return '<div class="empty">Acesso restrito a administradores.</div>';
-  const f = projetosFiltros || {};
-  const norm = v => (v==null?'':String(v)).toLowerCase().trim();
-  const toD = s => { if(!s) return null; const m=String(s).trim().match(/^(\d{4})-(\d{2})-(\d{2})$/); if(m) return new Date(+m[1],+m[2]-1,+m[3]); return parseDateBR(s); };
-  const filtered = portfolio.filter(p=>{
-    if(f.codigo && !norm(p.codigo).includes(norm(f.codigo))) return false;
-    if(f.nome && !norm(p.nome).includes(norm(f.nome))) return false;
-    if(f.empresa && norm(p.emp||p.empresa)!==norm(f.empresa)) return false;
-    if(f.responsavel && norm(p.responsavel)!==norm(f.responsavel)) return false;
-    if(f.fase && norm(p.faseAtual)!==norm(f.fase)) return false;
-    if(f.status && norm(p.status||'Backlog')!==norm(f.status)) return false;
-    if(f.farol && norm(p.farol)!==norm(f.farol)) return false;
-    const di=parseDateBR(p.dataInicio), df=parseDateBR(p.dataFim);
-    if(f.inicioDe){ const d=toD(f.inicioDe); if(!di||!d||di<d) return false; }
-    if(f.inicioAte){ const d=toD(f.inicioAte); if(!di||!d||di>d) return false; }
-    if(f.fimDe){ const d=toD(f.fimDe); if(!df||!d||df<d) return false; }
-    if(f.fimAte){ const d=toD(f.fimAte); if(!df||!d||df>d) return false; }
-    return true;
-  }).sort((a,b)=>(a.codigo||'').localeCompare(b.codigo||''));
-  const pageSize=15;
-  const totalPages=Math.max(1,Math.ceil(filtered.length/pageSize));
-  if(projetosPage>=totalPages) projetosPage=totalPages-1;
-  if(projetosPage<0) projetosPage=0;
-  const pageItems=filtered.slice(projetosPage*pageSize,(projetosPage+1)*pageSize);
-  const statusBadge=(s)=>{ const cls=s==='Concluído'?'verde':s==='Cancelado'?'vermelho':s==='Em andamento'?'amarelo':'cinza'; return `<span class="farol-pill ${cls}"><span class="dot ${cls}"></span>${escapeHtml(s||'Backlog')}</span>`; };
-  const sel=(opts,val,ph)=>`<option value="">${ph}</option>`+opts.map(o=>`<option value="${escapeHtml(o)}" ${norm(o)===norm(val)?'selected':''}>${escapeHtml(o)}</option>`).join('');
-  const empresas=[...new Set(portfolio.map(p=>p.emp||p.empresa).filter(Boolean))];
-  const resps=[...new Set(portfolio.map(p=>p.responsavel).filter(Boolean))];
-  const fases=[...new Set(portfolio.map(p=>p.faseAtual).filter(Boolean))];
-  const farolOpts=['verde','amarelo','vermelho','cinza'];
-  const statusOpts=['Backlog','Em andamento','Concluído','Cancelado'];
-  const enterKb="if(event.key==='Enter'){event.preventDefault();window.__aplicarFiltrosProjetos();}";
-  const filtrosPanel = `
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:12px;">
-      <div class="field flush"><label>Código</label><input type="text" id="filtroCodigo" value="${escapeHtml(f.codigo||'')}" placeholder="Buscar..." onkeydown="${enterKb}"></div>
-      <div class="field flush"><label>Nome</label><input type="text" id="filtroNome" value="${escapeHtml(f.nome||'')}" placeholder="Buscar..." onkeydown="${enterKb}"></div>
-      <div class="field flush"><label>Empresa</label><select id="filtroEmpresa">${sel(empresas,f.empresa,'Todas')}</select></div>
-      <div class="field flush"><label>Responsável</label><select id="filtroResp">${sel(resps,f.responsavel,'Todos')}</select></div>
-      <div class="field flush"><label>Fase</label><select id="filtroFase">${sel(fases,f.fase,'Todas')}</select></div>
-      <div class="field flush"><label>Status</label><select id="filtroStatus">${sel(statusOpts,f.status,'Todos')}</select></div>
-      <div class="field flush"><label>Farol</label><select id="filtroFarol"><option value="">Todos</option>${farolOpts.map(x=>`<option value="${x}" ${norm(x)===norm(f.farol)?'selected':''}>${STATUS_LABEL[x]}</option>`).join('')}</select></div>
-      <div class="field flush"><label>Início (de)</label><input type="date" id="filtroInicioDe" value="${escapeHtml(f.inicioDe||'')}"></div>
-      <div class="field flush"><label>Início (até)</label><input type="date" id="filtroInicioAte" value="${escapeHtml(f.inicioAte||'')}"></div>
-      <div class="field flush"><label>Fim (de)</label><input type="date" id="filtroFimDe" value="${escapeHtml(f.fimDe||'')}"></div>
-      <div class="field flush"><label>Fim (até)</label><input type="date" id="filtroFimAte" value="${escapeHtml(f.fimAte||'')}"></div>
+  const f = projetosFiltros;
+  const semFarol = filtrarProjetos(portfolio, f, {ignorarFarol:true});
+  const lista = filtrarProjetos(semFarol, {farol:f.farol});
+
+  // Barra: visão, busca, farol, status, empresa e mais filtros. Tudo age na hora.
+  const VISOES = [['kanban','Kanban','kanban'],['gantt','Gantt','gantt'],['tabela','Tabela','list']];
+  const visoes = `<div class="proj-visoes" role="group" aria-label="Visão">${VISOES.map(([k,rot,ic])=>`<button type="button" data-action="projetos-visao" data-visao="${k}" aria-pressed="${projetosVisao===k}">${svgIcon(ic)}${rot}</button>`).join('')}</div>`;
+  const conta = k => semFarol.filter(p=>farolDe(p)===k).length;
+  const farois = ['', 'vermelho','amarelo','verde'].map(k=>`<button type="button" class="proj-chip" data-action="projetos-farol" data-farol="${k}" aria-pressed="${(f.farol||'')===k}">${k?`<span class="dot ${k}"></span>${STATUS_LABEL[k]}`:'Todos'} <span class="proj-chip-n">${k?conta(k):semFarol.length}</span></button>`).join('');
+  const opcoes = (itens, val, todos) => `<option value="">${todos}</option>`+itens.map(o=>`<option value="${escapeHtml(o)}" ${o===val?'selected':''}>${escapeHtml(o)}</option>`).join('');
+  const unicos = campo => [...new Set(portfolio.map(campo).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+  const extras = ['responsavel','fase','inicioDe','inicioAte','fimDe','fimAte'].filter(k=>f[k]).length;
+  const comFiltros = Boolean(f.busca || f.farol || f.empresa || extras);
+  const alterado = comFiltros || f.status!==PROJETOS_FILTRO_INICIAL.status;
+  const barra = `<div class="proj-barra">
+      ${visoes}
+      <label class="proj-busca">${svgIcon('busca')}<input type="search" id="projBusca" data-filtro="busca" value="${escapeHtml(f.busca||'')}" placeholder="Buscar por nome, código ou responsável" aria-label="Buscar por nome, código ou responsável" autocomplete="off"></label>
+      <div class="proj-chips" role="group" aria-label="Farol">${farois}</div>
+      <select id="projStatus" data-filtro="status" aria-label="Status">${opcoes(STATUS_PROJETO, f.status, 'Todos os status')}</select>
+      <select id="projEmpresa" data-filtro="empresa" aria-label="Empresa">${opcoes(unicos(p=>p.emp||p.empresa), f.empresa, 'Todas as empresas')}</select>
+      <button type="button" class="btn btn-ghost btn-sm" data-action="toggle-filtros-projetos" aria-expanded="${projetosFiltrosOpen}">${svgIcon('filtro')}Mais filtros${extras?` (${extras})`:''}</button>
+      ${alterado?'<button type="button" class="proj-limpar" data-action="limpar-filtros-projetos">Limpar filtros</button>':''}
     </div>
-    <div style="display:flex;gap:8px;margin-top:12px;">
-      <button class="btn btn-primary btn-sm" data-action="aplicar-filtros-projetos">Aplicar filtros</button>
-      <button class="btn btn-ghost btn-sm" data-action="limpar-filtros-projetos">Limpar filtros</button>
-    </div>`;
-  const pagControls = filtered.length > pageSize ? `
-    <div class="spread mt-3">
-      <span class="t-label muted">Página ${projetosPage+1} de ${totalPages}, ${filtered.length===1?'1 projeto':filtered.length+' projetos'}</span>
-      <div class="hstack">
-        <button class="btn btn-ghost btn-sm is-disabled" data-action="projetos-page-prev" ${projetosPage===0?'disabled':''}>← anterior</button>
-        <button class="btn btn-ghost btn-sm" data-action="projetos-page-next" ${projetosPage>=totalPages-1?'disabled class="is-disabled"':''}>Próxima →</button>
-      </div>
-    </div>` : `<div class="mt-3 t-label muted">${filtered.length} projeto(s)</div>`;
-  return `
-    <div class="view-title">Lista de projetos</div>
-    <div class="view-sub">Todos os projetos do portfólio, com seus códigos. Visível só para administradores.</div>
-    <div class="panel">
-      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-        <h3 class="flush">Projetos (${filtered.length})</h3>
-        <button class="btn btn-ghost btn-sm" data-action="toggle-filtros-projetos">${projetosFiltrosOpen?'▾ Ocultar Filtros':'▸ Filtros'}</button>
-      </div>
-      ${projetosFiltrosOpen?filtrosPanel:''}
-      <table class="list mt-4">
-        <tr><th>Código</th><th>Nome</th><th>Empresa</th><th>Responsável</th><th>Fase</th><th>Status</th><th>Farol</th><th>Início</th><th>Fim</th></tr>
-        ${pageItems.length ? pageItems.map(p=>`<tr class="clickable" data-action="goto-project" data-id="${p.id}">
-          <td><b>${p.codigo||'—'}</b></td>
-          <td>${p.nome}</td>
-          <td>${p.emp||'—'}</td>
-          <td>${p.responsavel||'—'}</td>
-          <td>${p.faseAtual||'—'}</td>
-          <td>${statusBadge(p.status)}</td>
-          <td><span class="farol-pill ${p.farol}"><span class="dot ${p.farol}"></span>${STATUS_LABEL[p.farol]}</span></td>
-          <td>${p.dataInicio||'—'}</td>
-          <td>${p.dataFim||'—'}</td>
-        </tr>`).join('') : '<tr><td colspan="9" class="muted">Nenhum projeto encontrado com os filtros aplicados.</td></tr>'}
-      </table>
-      ${pagControls}
+    ${projetosFiltrosOpen?`<div class="proj-mais">
+      <div class="field flush"><label for="projResp">Responsável</label><select id="projResp" data-filtro="responsavel">${opcoes(unicos(p=>p.responsavel), f.responsavel, 'Todos')}</select></div>
+      <div class="field flush"><label for="projFase">Fase</label><select id="projFase" data-filtro="fase">${opcoes(SR_FASES, f.fase, 'Todas')}</select></div>
+      <div class="field flush"><label for="projIniDe">Início a partir de</label><input type="date" id="projIniDe" data-filtro="inicioDe" value="${escapeHtml(f.inicioDe||'')}"></div>
+      <div class="field flush"><label for="projIniAte">Início até</label><input type="date" id="projIniAte" data-filtro="inicioAte" value="${escapeHtml(f.inicioAte||'')}"></div>
+      <div class="field flush"><label for="projFimDe">Fim a partir de</label><input type="date" id="projFimDe" data-filtro="fimDe" value="${escapeHtml(f.fimDe||'')}"></div>
+      <div class="field flush"><label for="projFimAte">Fim até</label><input type="date" id="projFimAte" data-filtro="fimAte" value="${escapeHtml(f.fimAte||'')}"></div>
+    </div>`:''}`;
+
+  const vazio = `<div class="empty">Nenhum projeto com esses filtros.${alterado?' <button type="button" class="proj-limpar" data-action="limpar-filtros-projetos">Limpar filtros</button>':''}</div>`;
+  let corpo;
+  if(!lista.length) corpo = vazio;
+  else if(projetosVisao==='kanban'){
+    corpo = `<div class="proj-agrupar">${projetosAgrupar==='fase'?'<span class="proj-dica">Arraste um cartão para outra coluna, ou use as setas, para mudar a fase do projeto.</span>':'<span class="proj-dica">No agrupamento por status os cartões não se movem: o status muda pela tela do projeto.</span>'}
+        <label for="projAgrupar">Agrupar por</label><select id="projAgrupar"><option value="fase" ${projetosAgrupar==='fase'?'selected':''}>Fase</option><option value="status" ${projetosAgrupar==='status'?'selected':''}>Status</option></select></div>
+      ${kanbanHtml(agruparKanban(lista, projetosAgrupar), {agrupar:projetosAgrupar, rotulos:STATUS_LABEL})}`;
+  }
+  else if(projetosVisao==='gantt'){
+    const e = escalaGantt(lista, new Date());
+    if(!e) corpo = '<div class="empty">Nenhum projeto com datas de início e fim. As datas vêm do cadastro de cada projeto.</div>';
+    else {
+      const nomeMes = (d,i) => d.toLocaleDateString('pt-BR',{month:'short'}).replace('.','') + (i===0||d.getMonth()===0 ? ` ${String(d.getFullYear()).slice(2)}` : '');
+      const classe = p => statusDe(p)==='Backlog' ? 'backlog' : (statusDe(p)==='Concluído'||statusDe(p)==='Cancelado') ? 'encerrado' : farolDe(p);
+      corpo = `<div class="proj-gantt-scroll"><div class="proj-gantt" style="--meses:${e.meses.length}">
+          <div class="proj-gantt-h">Projeto</div>
+          <div class="proj-gantt-meses">${e.meses.map((d,i)=>`<span>${nomeMes(d,i)}</span>`).join('')}${e.hoje!==null?`<div class="proj-hoje" style="left:${e.hoje}%"><span>Hoje</span></div>`:''}</div>
+          ${e.linhas.map(({p,esquerda,largura})=>`<div class="proj-gantt-linha" data-action="goto-project" data-id="${escapeHtml(p.id)}" role="link" aria-label="${escapeHtml(p.nome)}, de ${escapeHtml(p.dataInicio)} a ${escapeHtml(p.dataFim)}, ${STATUS_LABEL[farolDe(p)]}">
+            <div class="proj-gantt-proj"><span class="dot ${statusDe(p)==='Em andamento'?farolDe(p):'cinza'}"></span><div><div class="proj-gantt-nome">${escapeHtml(p.nome)}</div><div class="proj-gantt-meta">${escapeHtml(p.codigo||'Sem código')}, ${escapeHtml(p.responsavel||'sem responsável')}</div></div></div>
+            <div class="proj-gantt-tempo">${e.hoje!==null?`<div class="proj-hoje-linha" style="left:${e.hoje}%"></div>`:''}<div class="proj-barra-g ${classe(p)}" style="left:${esquerda}%;width:${largura}%">${escapeHtml(p.faseAtual||'')}</div></div>
+          </div>`).join('')}
+        </div></div>
+        <div class="proj-legenda"><span><i class="verde"></i>No prazo</span><span><i class="amarelo"></i>Atenção</span><span><i class="vermelho"></i>Atrasado</span><span><i class="backlog"></i>Backlog</span><span><i class="encerrado"></i>Concluído ou cancelado</span></div>
+        ${e.semDatas?`<p class="dash-nota">${e.semDatas===1?'1 projeto não aparece porque não tem datas de início e fim.':`${e.semDatas} projetos não aparecem porque não têm datas de início e fim.`}</p>`:''}`;
+    }
+  }
+  else {
+    const COLS = [['nome','Projeto'],['empresa','Empresa'],['responsavel','Responsável'],['fase','Fase'],['fim','Prazo'],['status','Status'],['farol','Farol']];
+    const ordenada = ordenarProjetos(lista, projetosOrdem);
+    const pageSize = 15, totalPages = Math.max(1, Math.ceil(ordenada.length/pageSize));
+    projetosPage = Math.min(Math.max(projetosPage,0), totalPages-1);
+    const pagina = ordenada.slice(projetosPage*pageSize, (projetosPage+1)*pageSize);
+    const fases = p => { const n = SR_FASES.indexOf(p.faseAtual); return `<span class="proj-fases" aria-hidden="true">${SR_FASES.map((_,i)=>`<i class="${i<n?'feita':i===n?'atual':''}"></i>`).join('')}</span>`; };
+    const th = ([c,rot]) => { const ativo = projetosOrdem.k===c; return `<th aria-sort="${ativo?(projetosOrdem.asc?'ascending':'descending'):'none'}"><button type="button" class="proj-ord" data-action="projetos-ordem" data-ordem="${c}">${rot}<span aria-hidden="true">${ativo?(projetosOrdem.asc?'↑':'↓'):'↕'}</span></button></th>`; };
+    corpo = `<div class="panel flush-pad"><table class="list proj-tabela"><thead><tr>${COLS.map(th).join('')}</tr></thead><tbody>
+      ${pagina.map(p=>`<tr class="clickable" data-action="goto-project" data-id="${escapeHtml(p.id)}">
+        <td><div class="proj-nome">${escapeHtml(p.nome)}</div><div class="proj-cod">${escapeHtml(p.codigo||'Sem código')}</div></td>
+        <td>${escapeHtml(p.emp||p.empresa||'—')}</td>
+        <td>${pessoaHtml(p.responsavel)}</td>
+        <td>${escapeHtml(p.faseAtual||'—')}${p.faseAtual?fases(p):''}</td>
+        <td class="proj-prazo">${escapeHtml(p.dataFim||'—')}${p.dataInicio?`<span>desde ${escapeHtml(p.dataInicio)}</span>`:''}</td>
+        <td>${statusHtml(p)}</td>
+        <td>${farolHtml(p, STATUS_LABEL)}</td></tr>`).join('')}
+      </tbody></table></div>
+      ${totalPages>1?`<div class="spread mt-3"><span class="t-label muted">Página ${projetosPage+1} de ${totalPages}</span><div class="hstack">
+        <button type="button" class="btn btn-ghost btn-sm" data-action="projetos-page-prev" ${projetosPage===0?'disabled':''}>Anterior</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-action="projetos-page-next" ${projetosPage>=totalPages-1?'disabled':''}>Próxima</button></div></div>`:''}`;
+  }
+
+  const qtd = lista.length===1 ? '1 projeto' : `${lista.length} projetos`;
+  const recorte = f.status==='Em andamento' ? ' em andamento' : f.status ? ` com status ${f.status.toLowerCase()}` : ' no portfólio';
+  return `<div class="dash-topo">
+      <div><h1 class="view-title">Lista de projetos</h1><div class="view-sub flush">${qtd}${recorte}${comFiltros?', com filtros':''}.</div></div>
+      <button type="button" class="btn btn-primary" data-action="goto" data-view="criar">${svgIcon('mais')}Criar projeto</button>
     </div>
-  `;
+    ${barra}
+    ${corpo}`;
+}
+
+// Muda a fase de um projeto pelo Kanban (arrastando ou pelas setas) e oferece desfazer.
+async function moverFaseProjeto(id, fase, {desfazendo=false}={}){
+  const p = portfolio.find(x=>x.id===id);
+  if(!p || !podeMoverPara(p, fase)) return;
+  const anterior = p.faseAtual || '';
+  try{ await api.entities.Projeto.update(p.id, {faseAtual:fase}); }
+  catch(e){ toast('Não foi possível mudar a fase: '+(e.message||e)+'. Tente de novo.'); return; }
+  p.faseAtual = fase;
+  render();
+  focarDepois(`.proj-card[data-id="${CSS.escape(id)}"] .proj-card-nome`);
+  if(desfazendo) toast(`${p.nome} voltou para ${fase}.`);
+  else toast(`${p.nome} passou para ${fase}.`, anterior && SR_FASES.includes(anterior) ? {rotulo:'Desfazer', acao:()=>moverFaseProjeto(id, anterior, {desfazendo:true})} : null);
 }
 
 /* ===================== VIEW SOLICITAR ===================== */
@@ -1844,13 +1889,6 @@ let clickHandler, changeHandler;
 
 export function initPMOApp() {
   initAumentoGlobals();
-  window.__aplicarFiltrosProjetos = function(){
-    const g=id=>{ const el=document.getElementById(id); return el?el.value:''; };
-    projetosFiltros = { codigo:g('filtroCodigo'), nome:g('filtroNome'), empresa:g('filtroEmpresa'), responsavel:g('filtroResp'), fase:g('filtroFase'), status:g('filtroStatus'), farol:g('filtroFarol'), inicioDe:g('filtroInicioDe'), inicioAte:g('filtroInicioAte'), fimDe:g('filtroFimDe'), fimAte:g('filtroFimAte') };
-    projetosPage=0;
-    render();
-  };
-  window.__limparFiltrosProjetos = function(){ projetosFiltros={}; projetosPage=0; render(); };
 
   window.__updRecurso = function(idx, field, value){
     if(!formRecursos[idx]) return;
@@ -1886,9 +1924,12 @@ export function initPMOApp() {
     else if(action==='user-page-next'){ const tp=Math.max(1,Math.ceil(usersList.length/10)); if(userPage<tp-1) userPage++; render(); }
     else if(action==='projetos-page-prev'){ if(projetosPage>0) projetosPage--; render(); }
     else if(action==='projetos-page-next'){ projetosPage++; render(); }
-    else if(action==='toggle-filtros-projetos'){ projetosFiltrosOpen=!projetosFiltrosOpen; render(); }
-    else if(action==='aplicar-filtros-projetos'){ window.__aplicarFiltrosProjetos(); }
-    else if(action==='limpar-filtros-projetos'){ window.__limparFiltrosProjetos(); }
+    else if(action==='toggle-filtros-projetos'){ projetosFiltrosOpen=!projetosFiltrosOpen; render(); focarDepois('[data-action="toggle-filtros-projetos"]'); }
+    else if(action==='limpar-filtros-projetos'){ projetosFiltros={...PROJETOS_FILTRO_INICIAL}; projetosPage=0; render(); focarDepois('#projBusca'); }
+    else if(action==='projetos-visao'){ projetosVisao=el.dataset.visao; try{ localStorage.setItem('pmo_projetos_visao', projetosVisao); }catch(e){} render(); focarDepois(`[data-action="projetos-visao"][data-visao="${projetosVisao}"]`); }
+    else if(action==='projetos-farol'){ projetosFiltros.farol=el.dataset.farol; projetosPage=0; render(); focarDepois(`[data-action="projetos-farol"][data-farol="${el.dataset.farol}"]`); }
+    else if(action==='projeto-mover-fase'){ await moverFaseProjeto(el.dataset.id, el.dataset.fase); }
+    else if(action==='projetos-ordem'){ const k=el.dataset.ordem; projetosOrdem = {k, asc: projetosOrdem.k===k ? !projetosOrdem.asc : true}; render(); focarDepois(`[data-action="projetos-ordem"][data-ordem="${k}"]`); }
     else if(action==='goto-project'){ currentView='detalhe'; currentProjectId=el.dataset.id; currentTab='informacao'; resetAumentoView(); render(); }
     else if(action==='toggle-group'){ const g=el.dataset.group; treeOpen[g]=!treeOpen[g]; renderNav(); }
     else if(action==='toggle-nav-grupo'){ const g=el.dataset.grupo; navGrupos[g]=!navGrupos[g]; renderNav(); }
@@ -2178,8 +2219,28 @@ export function initPMOApp() {
   document.addEventListener('keydown', keyHandler);
 
   // Busca de projetos no menu: filtra a cada letra.
-  const buscaHandler = (ev) => { if(ev.target && ev.target.id==='navBusca'){ navBusca = ev.target.value; renderNav(); } };
+  const buscaHandler = (ev) => {
+    if(ev.target && ev.target.id==='navBusca'){ navBusca = ev.target.value; renderNav(); }
+    if(ev.target && ev.target.id==='projBusca'){ projetosFiltros.busca = ev.target.value; projetosPage=0; render(); const b=document.getElementById('projBusca'); if(b){ b.focus(); b.setSelectionRange(b.value.length, b.value.length); } }
+  };
   document.addEventListener('input', buscaHandler);
+  // Selects e datas da lista de projetos (data-filtro diz qual filtro) e o agrupamento do Kanban.
+  const projetosFiltroHandler = (ev) => {
+    const el = ev.target; if(!el || !el.closest || !el.closest('#main')) return;
+    if(el.id==='projAgrupar'){ projetosAgrupar = el.value; render(); focarDepois('#projAgrupar'); return; }
+    if(el.dataset && el.dataset.filtro && el.dataset.filtro!=='busca'){ projetosFiltros[el.dataset.filtro] = el.value; projetosPage=0; render(); focarDepois('#'+el.id); }
+  };
+  document.addEventListener('change', projetosFiltroHandler);
+  // Kanban: arrastar um cartão para outra coluna de fase muda a fase do projeto.
+  const limparAlvos = () => document.querySelectorAll('.proj-coluna.alvo').forEach(c=>c.classList.remove('alvo'));
+  const arrastarInicio = (ev) => { const card = ev.target.closest && ev.target.closest('.proj-card[draggable="true"]'); if(!card) return; ev.dataTransfer.setData('text/plain', card.dataset.id); ev.dataTransfer.effectAllowed='move'; card.classList.add('arrastando'); };
+  const arrastarSobre = (ev) => { const col = ev.target.closest && ev.target.closest('.proj-coluna[data-fase]'); if(!col) return; ev.preventDefault(); ev.dataTransfer.dropEffect='move'; if(!col.classList.contains('alvo')){ limparAlvos(); col.classList.add('alvo'); } };
+  const arrastarSoltar = (ev) => { const col = ev.target.closest && ev.target.closest('.proj-coluna[data-fase]'); limparAlvos(); if(!col) return; ev.preventDefault(); const id = ev.dataTransfer.getData('text/plain'); if(id) moverFaseProjeto(id, col.dataset.fase); };
+  const arrastarFim = () => { limparAlvos(); document.querySelectorAll('.proj-card.arrastando').forEach(c=>c.classList.remove('arrastando')); };
+  document.addEventListener('dragstart', arrastarInicio);
+  document.addEventListener('dragover', arrastarSobre);
+  document.addEventListener('drop', arrastarSoltar);
+  document.addEventListener('dragend', arrastarFim);
   const dashEmpresaHandler = (ev) => { if(ev.target && ev.target.id==='dashEmpresa'){ dashEmpresa = ev.target.value; render(); const sel=document.getElementById('dashEmpresa'); if(sel) sel.focus(); } };
   document.addEventListener('change', dashEmpresaHandler);
   const mqTema = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
@@ -2212,14 +2273,17 @@ export function initPMOApp() {
     document.removeEventListener('keydown', keyHandler);
     document.removeEventListener('input', buscaHandler);
     document.removeEventListener('change', dashEmpresaHandler);
+    document.removeEventListener('change', projetosFiltroHandler);
+    document.removeEventListener('dragstart', arrastarInicio);
+    document.removeEventListener('dragover', arrastarSobre);
+    document.removeEventListener('drop', arrastarSoltar);
+    document.removeEventListener('dragend', arrastarFim);
     if(mqTema) mqTema.removeEventListener('change', temaSistemaHandler);
     document.removeEventListener('mouseover', mostrarDica);
     document.removeEventListener('focusin', mostrarDica);
     document.removeEventListener('scroll', esconderDica, true);
     observer.disconnect();
     delete window.__updRecurso;
-    delete window.__aplicarFiltrosProjetos;
-    delete window.__limparFiltrosProjetos;
     destroyAumentoGlobals();
   };
 }
