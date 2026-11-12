@@ -13,7 +13,8 @@
     "dev:server": "npm --prefix server run dev",
     "test:server": "npm --prefix server test",
     "build:all": "npm install --include=dev && npm --prefix server install --omit=dev && npm run build",
-    "start": "npm --prefix server start"
+    "start": "npm --prefix server start",
+    "test": "vitest run"
   },
   "dependencies": {
     "@fontsource/nunito-sans": "^5.3.0",
@@ -97,10 +98,12 @@
     "eslint-plugin-react-refresh": "^0.4.18",
     "eslint-plugin-unused-imports": "^4.3.0",
     "globals": "^15.14.0",
+    "jsdom": "^26.1.0",
     "postcss": "^8.5.3",
     "tailwindcss": "^3.4.17",
     "typescript": "^5.8.2",
-    "vite": "^6.1.0"
+    "vite": "^6.1.0",
+    "vitest": "^3.2.4"
   },
   "engines": {
     "node": ">=22"

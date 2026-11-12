@@ -16,7 +16,8 @@ App PMO Connect, extraído do Base44 e migrado para backend próprio. Não há m
 
 - Textos de interface e mensagens de erro da API em português.
 - Antes de criar ou mudar uma tela, leia `docs/design-system.md` (direção Oceano). Use só os tokens semânticos de `src/index.css`, sem cores ou tamanhos soltos.
-- Antes de concluir mudanças, rode `npm run lint`, `npm run build` e `npm run test:server`.
+- Antes de concluir mudanças, rode `npm run lint`, `npm run build`, `npm test` (frontend) e `npm run test:server` (API).
+- Lógica de tela que dá para separar da API e do DOM vai para um módulo próprio em `src/lib/` com teste ao lado (`*.test.js`, Vitest; use `// @vitest-environment jsdom` quando o teste montar HTML). Exemplo: `src/lib/projetos-lista.js`.
 - Mudanças na API precisam de teste em `server/test/`.
 - O login segue o do Kroma (`~/Documents/dev/kroma-crm`, módulo identity). Não reintroduzir senha nem token em localStorage.
 - O filtro de entidades aceita só igualdade de valores simples. Não abra operadores do MongoDB para o cliente.

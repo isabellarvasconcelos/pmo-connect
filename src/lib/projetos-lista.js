@@ -1,0 +1,150 @@
+// Lógica da Lista de projetos (filtros, ordenação, Kanban e Gantt), sem depender da tela nem da API,
+// para poder ser testada sozinha (projetos-lista.test.js).
+
+export const FASES = ['Iniciação', 'Planejamento', 'Execução', 'Encerramento'];
+export const STATUS = ['Backlog', 'Em andamento', 'Concluído', 'Cancelado'];
+const ORDEM_FAROL = { vermelho: 0, amarelo: 1, verde: 2, cinza: 3 };
+const SEM_FASE = 'Sem fase';
+
+export const statusDe = (p) => p.status || 'Backlog';
+export const farolDe = (p) => p.farol || 'cinza';
+
+export function escapeHtml(s) {
+  if (s == null) return '';
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+const normalizar = (v) => (v == null ? '' : String(v)).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+
+// Datas do cadastro vêm em dd/mm/aaaa; as do campo de calendário, em aaaa-mm-dd.
+export function lerData(s) {
+  if (!s) return null;
+  const txt = String(s).trim();
+  let m = txt.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (m) return new Date(+m[1], +m[2] - 1, +m[3]);
+  m = txt.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  return m ? new Date(+m[3], +m[2] - 1, +m[1]) : null;
+}
+
+export function filtrarProjetos(portfolio, f = {}, { ignorarFarol = false } = {}) {
+  const termo = normalizar(f.busca);
+  const limite = (campo, data, depois) => {
+    if (!f[campo]) return true;
+    const d = lerData(f[campo]);
+    return Boolean(data && d && (depois ? data >= d : data <= d));
+  };
+  return portfolio.filter((p) => {
+    if (termo && !normalizar(`${p.nome} ${p.codigo} ${p.responsavel}`).includes(termo)) return false;
+    if (!ignorarFarol && f.farol && farolDe(p) !== f.farol) return false;
+    if (f.status && statusDe(p) !== f.status) return false;
+    if (f.empresa && (p.emp || p.empresa) !== f.empresa) return false;
+    if (f.responsavel && p.responsavel !== f.responsavel) return false;
+    if (f.fase && p.faseAtual !== f.fase) return false;
+    const ini = lerData(p.dataInicio), fim = lerData(p.dataFim);
+    return limite('inicioDe', ini, true) && limite('inicioAte', ini, false) && limite('fimDe', fim, true) && limite('fimAte', fim, false);
+  });
+}
+
+const CHAVES_ORDEM = {
+  nome: (p) => normalizar(p.nome),
+  empresa: (p) => normalizar(p.emp || p.empresa),
+  responsavel: (p) => normalizar(p.responsavel),
+  fase: (p) => FASES.indexOf(p.faseAtual),
+  fim: (p) => (lerData(p.dataFim) || new Date(8.64e15)).getTime(), // sem fim: por último
+  status: (p) => normalizar(statusDe(p)),
+  farol: (p) => ORDEM_FAROL[farolDe(p)],
+};
+export function ordenarProjetos(lista, { k = 'nome', asc = true } = {}) {
+  const chave = CHAVES_ORDEM[k] || CHAVES_ORDEM.nome;
+  const sentido = asc ? 1 : -1;
+  return lista.slice().sort((a, b) => { const x = chave(a), y = chave(b); return (x > y ? 1 : x < y ? -1 : 0) * sentido; });
+}
+
+// Colunas do Kanban. Por fase, as quatro fases aparecem mesmo vazias (para receber cartões).
+export function agruparKanban(lista, agrupar) {
+  const porFarol = (itens) => itens.slice().sort((a, b) => ORDEM_FAROL[farolDe(a)] - ORDEM_FAROL[farolDe(b)]);
+  if (agrupar === 'status') {
+    return STATUS
+      .map((s) => ({ titulo: s, fase: null, itens: porFarol(lista.filter((p) => statusDe(p) === s)) }))
+      .filter((c) => c.itens.length || c.titulo !== 'Cancelado');
+  }
+  const colunas = FASES.map((fase, i) => ({ titulo: fase, fase, cor: `f${i}`, itens: porFarol(lista.filter((p) => p.faseAtual === fase)) }));
+  const semFase = lista.filter((p) => !FASES.includes(p.faseAtual));
+  if (semFase.length) colunas.push({ titulo: SEM_FASE, fase: null, itens: porFarol(semFase) });
+  return colunas;
+}
+
+// Fase anterior (-1) ou seguinte (+1). Sem fase, avançar leva à primeira.
+export function faseVizinha(faseAtual, direcao) {
+  const i = FASES.indexOf(faseAtual);
+  if (i === -1) return direcao > 0 ? FASES[0] : null;
+  return FASES[i + direcao] || null;
+}
+export const podeMoverPara = (p, fase) => FASES.includes(fase) && p.faseAtual !== fase;
+
+// Escala do Gantt: do 1º dia do mês do primeiro início até um mês depois do mês do último fim.
+// Posições em % da largura. Retorna null quando nenhum projeto tem início e fim válidos.
+export function escalaGantt(lista, hoje = new Date()) {
+  const comDatas = lista
+    .map((p) => ({ p, ini: lerData(p.dataInicio), fim: lerData(p.dataFim) }))
+    .filter((x) => x.ini && x.fim && x.fim >= x.ini)
+    .sort((a, b) => a.ini - b.ini);
+  if (!comDatas.length) return null;
+  const primeiro = new Date(Math.min(...comDatas.map((x) => x.ini)));
+  const ultimo = new Date(Math.max(...comDatas.map((x) => x.fim)));
+  const inicio = new Date(primeiro.getFullYear(), primeiro.getMonth(), 1);
+  const fim = new Date(ultimo.getFullYear(), ultimo.getMonth() + 2, 1);
+  const pos = (d) => ((d - inicio) / (fim - inicio)) * 100;
+  const meses = [];
+  for (let d = new Date(inicio); d < fim; d = new Date(d.getFullYear(), d.getMonth() + 1, 1)) meses.push(d);
+  const dia = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate());
+  return {
+    meses,
+    linhas: comDatas.map(({ p, ini, fim: f }) => {
+      const esquerda = pos(ini);
+      const fimInclusivo = new Date(f.getFullYear(), f.getMonth(), f.getDate() + 1);
+      return { p, esquerda, largura: Math.max(pos(fimInclusivo) - esquerda, 1) };
+    }),
+    semDatas: lista.length - comDatas.length,
+    hoje: dia >= inicio && dia < fim ? pos(dia) : null,
+  };
+}
+
+/* ---------- Kanban em HTML ---------- */
+const svg = (corpo) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${corpo}</svg>`;
+const ICONES_STATUS = {
+  'Em andamento': svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),
+  Backlog: svg('<circle cx="12" cy="12" r="9" stroke-dasharray="3 3"/>'),
+  'Concluído': svg('<circle cx="12" cy="12" r="9"/><path d="M8.5 12.5l2.3 2.3L16 9.5"/>'),
+  Cancelado: svg('<circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/>'),
+};
+const SETA = { '-1': svg('<path d="M15 18l-6-6 6-6"/>'), 1: svg('<path d="M9 18l6-6-6-6"/>') };
+
+export const statusHtml = (p) => `<span class="proj-status">${ICONES_STATUS[statusDe(p)] || ICONES_STATUS.Backlog}${escapeHtml(statusDe(p))}</span>`;
+export const farolHtml = (p, rotulos) => `<span class="farol-pill ${farolDe(p)}"><span class="dot ${farolDe(p)}"></span>${escapeHtml(rotulos[farolDe(p)])}</span>`;
+export function pessoaHtml(nome, curto) {
+  if (!nome) return '<span class="muted">Sem responsável</span>';
+  const iniciais = nome.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
+  return `<span class="proj-pessoa"><span class="proj-av" aria-hidden="true">${escapeHtml(iniciais)}</span>${escapeHtml(curto ? nome.split(/\s+/)[0] : nome)}</span>`;
+}
+
+function cartaoHtml(p, { agrupar, rotulos }) {
+  const porFase = agrupar === 'fase';
+  const mover = porFase ? [-1, 1].map((dir) => {
+    const destino = faseVizinha(p.faseAtual, dir);
+    return destino ? `<button type="button" class="proj-mover" data-action="projeto-mover-fase" data-id="${escapeHtml(p.id)}" data-fase="${escapeHtml(destino)}" aria-label="Mover ${escapeHtml(p.nome)} para ${escapeHtml(destino)}" title="Mover para ${escapeHtml(destino)}">${SETA[dir]}</button>` : '';
+  }).join('') : '';
+  return `<div class="proj-card ${farolDe(p)}" data-id="${escapeHtml(p.id)}"${porFase ? ' draggable="true"' : ''}>
+      <div class="proj-card-l1"><span>${escapeHtml(p.codigo || 'Sem código')}</span>${farolHtml(p, rotulos)}</div>
+      <button type="button" class="proj-card-nome" data-action="goto-project" data-id="${escapeHtml(p.id)}">${escapeHtml(p.nome)}</button>
+      <div class="proj-card-l3">${pessoaHtml(p.responsavel, true)}<span>${escapeHtml(p.emp || p.empresa || '')}${p.dataFim ? `, até ${escapeHtml(p.dataFim)}` : ''}</span></div>
+      ${(statusDe(p) !== 'Em andamento' && porFase) || mover ? `<div class="proj-card-l4">${statusDe(p) !== 'Em andamento' && porFase ? statusHtml(p) : '<span></span>'}${mover ? `<span class="proj-movers">${mover}</span>` : ''}</div>` : ''}
+    </div>`;
+}
+
+export function kanbanHtml(colunas, { agrupar, rotulos }) {
+  return `<div class="proj-kanban" style="--colunas:${colunas.length}">${colunas.map((c) => `<section class="proj-coluna"${agrupar === 'fase' && c.fase ? ` data-fase="${escapeHtml(c.fase)}"` : ''} aria-label="${escapeHtml(c.titulo)}, ${c.itens.length}">
+      <h2 class="proj-coluna-t"><i class="${c.cor || ''}" aria-hidden="true"></i>${escapeHtml(c.titulo)}<span class="proj-coluna-n">${c.itens.length}</span></h2>
+      ${c.itens.length ? c.itens.map((p) => cartaoHtml(p, { agrupar, rotulos })).join('') : '<div class="proj-coluna-vazia">Nenhum projeto aqui</div>'}
+    </section>`).join('')}</div>`;
+}
