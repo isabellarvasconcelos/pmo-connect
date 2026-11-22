@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import mongoose from 'mongoose';
 import { HttpError, toClient } from './http.js';
+import { buscarProjeto, isAdmin, veProjeto, veDocumentos } from './acesso.js';
 
 // Arquivos anexados aos projetos. O conteúdo fica no GridFS (bucket "arquivos") do próprio MongoDB;
 // a coleção Anexo guarda os dados que a tela lista (nome, tamanho, data) e aponta para o arquivo.
@@ -10,12 +11,7 @@ const TIPOS = ['documento', 'cronograma'];
 const NOME_MAX = 200;
 
 const anexosCol = () => mongoose.connection.collection('Anexo');
-const projetos = () => mongoose.connection.collection('Projeto');
-const membros = () => mongoose.connection.collection('EquipeMembro');
 const bucket = () => new mongoose.mongo.GridFSBucket(mongoose.connection.db, { bucketName: 'arquivos' });
-
-const normEmail = (v) => String(v || '').toLowerCase().trim();
-const isAdmin = (user) => user.role === 'admin';
 
 function objectId(id) {
   if (!mongoose.isValidObjectId(id)) throw new HttpError(404, 'Anexo não encontrado');
@@ -23,24 +19,9 @@ function objectId(id) {
 }
 
 async function carregarProjeto(id) {
-  const projeto = mongoose.isValidObjectId(id) ? await projetos().findOne({ _id: new mongoose.Types.ObjectId(id) }) : null;
+  const projeto = await buscarProjeto(id);
   if (!projeto) throw new HttpError(404, 'Projeto não encontrado');
   return projeto;
-}
-
-// Mesmas regras das telas (getVisiblePortfolio e canViewDocs em pmo-app.js), agora também no servidor.
-async function veProjeto(user, projeto) {
-  if (isAdmin(user)) return true;
-  const email = normEmail(user.email);
-  if ((projeto.equipe || []).map(normEmail).includes(email)) return true;
-  if (user.verProjetosEquipe !== false && projeto.equipe_id) {
-    return Boolean(await membros().findOne({ equipe_id: projeto.equipe_id, email }));
-  }
-  return false;
-}
-
-function veDocumentos(user, projeto) {
-  return isAdmin(user) || (projeto.docAcessos || []).map(normEmail).includes(normEmail(user.email));
 }
 
 async function podeAcessar(user, projeto, tipo) {
