@@ -253,3 +253,103 @@ describe('anexos', () => {
     expect((await admin.browser.get('/api/entities/Anexo')).body).toHaveLength(0);
   });
 });
+
+describe('permissões de gravação', () => {
+  async function cenario() {
+    const admin = await signIn('g-admin', 'admin@x.com');
+    const membro = await signIn('g-membro', 'membro@x.com');
+    const time = await signIn('g-time', 'time@x.com');
+    const fora = await signIn('g-fora', 'fora@x.com');
+    const { body: equipe } = await admin.post('/api/entities/Equipe').send({ nome: 'Squad TI' }).expect(201);
+    await admin.post('/api/entities/EquipeMembro').send({ equipe_id: equipe.id, email: 'time@x.com' }).expect(201);
+    const { body: projeto } = await admin
+      .post('/api/entities/Projeto')
+      .send({ nome: 'ERP', codigo: 'PRJ-1', unidade: 'TI', equipe_id: equipe.id })
+      .expect(201);
+    // Como a tela faz: a equipe do projeto fica em EquipeProjeto, não no próprio projeto.
+    await admin.post('/api/entities/EquipeProjeto').send({ projeto_id: projeto.id, email: 'Membro@x.com' }).expect(201);
+    return { admin, membro, time, fora, projeto };
+  }
+
+  it('só admin cria, altera ou apaga projetos, custos, equipes e configuração', async () => {
+    const { membro, projeto } = await cenario();
+    await membro.put(`/api/entities/Projeto/${projeto.id}`).send({ faseAtual: 'Execução' }).expect(403);
+    await membro.post('/api/entities/Projeto').send({ nome: 'Outro', codigo: 'PRJ-2', unidade: 'TI' }).expect(403);
+    await membro.del(`/api/entities/Projeto/${projeto.id}`).expect(403);
+    await membro.post('/api/entities/CustoOI').send({ projeto_id: projeto.id, tipoCusto: 'OI' }).expect(403);
+    await membro.post('/api/entities/EquipeProjeto').send({ projeto_id: projeto.id, email: 'fora@x.com' }).expect(403);
+    await membro.post('/api/entities/Configuracao').send({ nomeOrganizacao: 'X' }).expect(403);
+    await membro.post('/api/entities/Projeto/bulk').send([{ nome: 'Lote', codigo: 'PRJ-3', unidade: 'TI' }]).expect(403);
+    const { body } = await membro.browser.get(`/api/entities/Projeto/${projeto.id}`).expect(200);
+    expect(body.faseAtual).toBeUndefined();
+  });
+
+  it('quem vê o projeto edita cronograma e riscos dele; quem não vê, não', async () => {
+    const { membro, time, fora, projeto } = await cenario();
+    const { body: risco } = await membro.post('/api/entities/Risco').send({ projeto_id: projeto.id, descricao: 'Atraso' }).expect(201);
+    await time.put(`/api/entities/Risco/${risco.id}`).send({ descricao: 'Atraso do fornecedor' }).expect(200);
+    await fora.put(`/api/entities/Risco/${risco.id}`).send({ descricao: 'x' }).expect(403);
+    await fora.del(`/api/entities/Risco/${risco.id}`).expect(403);
+    await fora.post('/api/entities/CronogramaAtividade').send({ projeto_id: projeto.id, nome: 'Kickoff' }).expect(403);
+    await membro.del(`/api/entities/Risco/${risco.id}`).expect(200);
+  });
+
+  it('não deixa levar um registro para um projeto que a pessoa não vê', async () => {
+    const { admin, membro, projeto } = await cenario();
+    const { body: outro } = await admin.post('/api/entities/Projeto').send({ nome: 'Sigiloso', codigo: 'PRJ-9', unidade: 'TI' }).expect(201);
+    await membro.post('/api/entities/Risco').send({ projeto_id: outro.id, descricao: 'x' }).expect(403);
+    const { body: risco } = await membro.post('/api/entities/Risco').send({ projeto_id: projeto.id, descricao: 'x' }).expect(201);
+    await membro.put(`/api/entities/Risco/${risco.id}`).send({ projeto_id: outro.id }).expect(403);
+  });
+
+  it('diário de bordo só recebe novas anotações de quem não é admin', async () => {
+    const { membro, projeto } = await cenario();
+    const { body: nota } = await membro.post('/api/entities/DiarioBordo').send({ projeto_id: projeto.id, texto: 'Reunião feita' }).expect(201);
+    await membro.put(`/api/entities/DiarioBordo/${nota.id}`).send({ texto: 'Outra coisa' }).expect(403);
+    await membro.del(`/api/entities/DiarioBordo/${nota.id}`).expect(403);
+  });
+
+  it('aumento de custo: a equipe pede e os aprovadores configurados agem na fase', async () => {
+    const { admin, membro, fora, projeto } = await cenario();
+    await admin.post('/api/entities/Configuracao').send({ nomeOrganizacao: 'PMO', emailPMO: 'Fora@x.com' }).expect(201);
+    const { body: pedido } = await membro
+      .post('/api/entities/SolicitacaoAumentoCusto')
+      .send({ projeto_id: projeto.id, solicitante_email: 'membro@x.com', justificativa: 'Escopo novo', status: 'Aguardando PMO', fase_atual: 2 })
+      .expect(201);
+    // Com o PMO, quem pediu não mexe mais no pedido, nem no valor.
+    await membro.put(`/api/entities/SolicitacaoAumentoCusto/${pedido.id}`).send({ valor_adicional_solicitado: 999 }).expect(403);
+    await membro.put(`/api/entities/SolicitacaoAumentoCusto/${pedido.id}`).send({ fase2_acao: 'Ciente', status: 'Aprovada' }).expect(403);
+    await fora.put(`/api/entities/SolicitacaoAumentoCusto/${pedido.id}`).send({ fase2_acao: 'Ciente', status: 'Aguardando Gerência', fase_atual: 3 }).expect(200);
+    // Na fase 3 quem age é a gerência, que não foi configurada: o PMO não age de novo.
+    await fora.put(`/api/entities/SolicitacaoAumentoCusto/${pedido.id}`).send({ fase3_acao: 'Aprovar' }).expect(403);
+    await membro.del(`/api/entities/SolicitacaoAumentoCusto/${pedido.id}`).expect(403);
+  });
+
+  it('aumento de custo: só quem pediu edita o rascunho, e no próprio nome', async () => {
+    const { membro, time, projeto } = await cenario();
+    const base = { projeto_id: projeto.id, justificativa: 'x', status: 'Rascunho', fase_atual: 1 };
+    await membro.post('/api/entities/SolicitacaoAumentoCusto').send({ ...base, solicitante_email: 'time@x.com' }).expect(403);
+    const { body: rascunho } = await membro
+      .post('/api/entities/SolicitacaoAumentoCusto')
+      .send({ ...base, solicitante_email: 'Membro@x.com' })
+      .expect(201);
+    await time.put(`/api/entities/SolicitacaoAumentoCusto/${rascunho.id}`).send({ justificativa: 'outra' }).expect(403);
+    await membro.put(`/api/entities/SolicitacaoAumentoCusto/${rascunho.id}`).send({ solicitante_email: 'time@x.com' }).expect(403);
+    await membro
+      .put(`/api/entities/SolicitacaoAumentoCusto/${rascunho.id}`)
+      .send({ justificativa: 'revisada', status: 'Aguardando PMO', fase_atual: 2 })
+      .expect(200);
+  });
+
+  it('qualquer pessoa logada pede projeto e acesso, mas não se aprova', async () => {
+    const { fora } = await cenario();
+    const { body: pedido } = await fora.post('/api/entities/SolicitacaoProjeto').send({ nome: 'Ideia', tipoProjeto: 'TI' }).expect(201);
+    expect(pedido.status).toBe('pendente');
+    await fora.post('/api/entities/SolicitacaoProjeto').send({ nome: 'Ideia', tipoProjeto: 'TI', status: 'aprovado' }).expect(403);
+    await fora.put(`/api/entities/SolicitacaoProjeto/${pedido.id}`).send({ status: 'aprovado' }).expect(403);
+
+    await fora.post('/api/entities/solicitacoesAcesso').send({ email: 'fora@x.com', aprovado: false, bloqueado: false }).expect(201);
+    await fora.post('/api/entities/solicitacoesAcesso').send({ email: 'fora@x.com', aprovado: true }).expect(403);
+    await fora.post('/api/entities/solicitacoesAcesso').send({ email: 'outra@x.com' }).expect(403);
+  });
+});

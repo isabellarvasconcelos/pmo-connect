@@ -41,6 +41,15 @@ A sessão vale 7 dias, fica guardada como hash na coleção `credentials` e é a
 
 **Primeiro acesso:** a primeira pessoa que entrar vira administradora. As seguintes entram como usuárias comuns e pedem acesso pela própria tela. Quando o admin aprova, o papel definido por ele fica valendo no e-mail da pessoa.
 
+**Quem grava o quê** (conferido no servidor, em `server/src/permissoes.js`):
+
+- O admin grava tudo.
+- Quem vê o projeto (está na equipe dele ou na equipe vinculada) cria, altera e apaga atividades do cronograma e riscos, cria anotações no diário de bordo e pede aumento de custo.
+- O aumento de custo é editado só por quem pediu, no próprio nome, enquanto está em rascunho ou devolvido para ajuste. Depois, só avança de fase pelo e-mail que a Configuração indica para aquela fase.
+- No Kanban de projetos, só o admin arrasta os cartões para mudar a fase.
+- Qualquer pessoa logada pede um projeto novo (que entra como pendente) e pede acesso para o próprio e-mail.
+- Projetos, custos, equipes, documentos, modelos, configuração e aprovações são só do admin.
+
 ### Configurar o Google (uma vez)
 
 1. No [Google Cloud Console](https://console.cloud.google.com/apis/credentials), crie um **ID do cliente OAuth** do tipo "Aplicativo da Web".
