@@ -45,6 +45,28 @@ export function filtrarProjetos(portfolio, f = {}, { ignorarFarol = false } = {}
   });
 }
 
+// Filtros em uso, na ordem da barra, para a linha "Filtrando por": cada um com o que mostrar e os campos
+// que o ✕ limpa. Busca e farol ficam de fora porque já aparecem nos próprios controles.
+const FILTROS_SIMPLES = [['status', 'Status'], ['empresa', 'Empresa'], ['responsavel', 'Responsável'], ['fase', 'Fase']];
+const FILTROS_DE_DATA = [['inicio', 'Início'], ['fim', 'Término']];
+export const FILTROS_DO_PAINEL = ['responsavel', 'fase', 'inicio', 'fim'];
+
+const dataCurta = (iso) => { const d = lerData(iso); return d ? d.toLocaleDateString('pt-BR') : iso; };
+
+function intervalo(de, ate) {
+  if (de && ate) return `${dataCurta(de)} a ${dataCurta(ate)}`;
+  return de ? `a partir de ${dataCurta(de)}` : `até ${dataCurta(ate)}`;
+}
+
+export function filtrosAtivos(f = {}) {
+  const ativos = FILTROS_SIMPLES.filter(([id]) => f[id]).map(([id, rotulo]) => ({ id, rotulo, valor: f[id], chaves: [id] }));
+  for (const [id, rotulo] of FILTROS_DE_DATA) {
+    const de = f[`${id}De`], ate = f[`${id}Ate`];
+    if (de || ate) ativos.push({ id, rotulo, valor: intervalo(de, ate), chaves: [`${id}De`, `${id}Ate`] });
+  }
+  return ativos;
+}
+
 const CHAVES_ORDEM = {
   nome: (p) => normalizar(p.nome),
   empresa: (p) => normalizar(p.emp || p.empresa),
