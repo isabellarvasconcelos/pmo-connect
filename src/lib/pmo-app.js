@@ -928,9 +928,9 @@ function viewProjetosLista(){
   let corpo;
   if(!lista.length) corpo = vazio;
   else if(projetosVisao==='kanban'){
-    corpo = `<div class="proj-agrupar">${projetosAgrupar==='fase'?'<span class="proj-dica">Arraste um cartão para outra coluna, ou use as setas, para mudar a fase do projeto.</span>':'<span class="proj-dica">No agrupamento por status os cartões não se movem: o status muda pela tela do projeto.</span>'}
+    corpo = `<div class="proj-agrupar">${projetosAgrupar==='fase' && !isAdmin()?'<span class="proj-dica">Só a administração muda a fase do projeto.</span>':projetosAgrupar==='fase'?'<span class="proj-dica">Arraste um cartão para outra coluna, ou use as setas, para mudar a fase do projeto.</span>':'<span class="proj-dica">No agrupamento por status os cartões não se movem: o status muda pela tela do projeto.</span>'}
         <label for="projAgrupar">Agrupar por</label><select id="projAgrupar"><option value="fase" ${projetosAgrupar==='fase'?'selected':''}>Fase</option><option value="status" ${projetosAgrupar==='status'?'selected':''}>Status</option></select></div>
-      ${kanbanHtml(agruparKanban(lista, projetosAgrupar), {agrupar:projetosAgrupar, rotulos:STATUS_LABEL})}`;
+      ${kanbanHtml(agruparKanban(lista, projetosAgrupar), {agrupar:projetosAgrupar, rotulos:STATUS_LABEL, podeMover:isAdmin()})}`;
   }
   else if(projetosVisao==='gantt'){
     const e = escalaGantt(lista, new Date());
@@ -986,7 +986,7 @@ function viewProjetosLista(){
 // Muda a fase de um projeto pelo Kanban (arrastando ou pelas setas) e oferece desfazer.
 async function moverFaseProjeto(id, fase, {desfazendo=false}={}){
   const p = portfolio.find(x=>x.id===id);
-  if(!p || !podeMoverPara(p, fase)) return;
+  if(!p || !isAdmin() || !podeMoverPara(p, fase)) return;
   const anterior = p.faseAtual || '';
   try{ await api.entities.Projeto.update(p.id, {faseAtual:fase}); }
   catch(e){ toast('Não foi possível mudar a fase: '+(e.message||e)+'. Tente de novo.'); return; }
