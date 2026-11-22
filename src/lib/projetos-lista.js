@@ -128,13 +128,14 @@ export function pessoaHtml(nome, curto) {
   return `<span class="proj-pessoa"><span class="proj-av" aria-hidden="true">${escapeHtml(iniciais)}</span>${escapeHtml(curto ? nome.split(/\s+/)[0] : nome)}</span>`;
 }
 
-function cartaoHtml(p, { agrupar, rotulos }) {
+function cartaoHtml(p, { agrupar, rotulos, podeMover }) {
   const porFase = agrupar === 'fase';
-  const mover = porFase ? [-1, 1].map((dir) => {
+  const movel = porFase && podeMover;
+  const mover = movel ? [-1, 1].map((dir) => {
     const destino = faseVizinha(p.faseAtual, dir);
     return destino ? `<button type="button" class="proj-mover" data-action="projeto-mover-fase" data-id="${escapeHtml(p.id)}" data-fase="${escapeHtml(destino)}" aria-label="Mover ${escapeHtml(p.nome)} para ${escapeHtml(destino)}" title="Mover para ${escapeHtml(destino)}">${SETA[dir]}</button>` : '';
   }).join('') : '';
-  return `<div class="proj-card ${farolDe(p)}" data-id="${escapeHtml(p.id)}"${porFase ? ' draggable="true"' : ''}>
+  return `<div class="proj-card ${farolDe(p)}" data-id="${escapeHtml(p.id)}"${movel ? ' draggable="true"' : ''}>
       <div class="proj-card-l1"><span>${escapeHtml(p.codigo || 'Sem código')}</span>${farolHtml(p, rotulos)}</div>
       <button type="button" class="proj-card-nome" data-action="goto-project" data-id="${escapeHtml(p.id)}">${escapeHtml(p.nome)}</button>
       <div class="proj-card-l3">${pessoaHtml(p.responsavel, true)}<span>${escapeHtml(p.emp || p.empresa || '')}${p.dataFim ? `, até ${escapeHtml(p.dataFim)}` : ''}</span></div>
@@ -142,9 +143,10 @@ function cartaoHtml(p, { agrupar, rotulos }) {
     </div>`;
 }
 
-export function kanbanHtml(colunas, { agrupar, rotulos }) {
+// podeMover: só quem pode gravar o projeto (o admin) arrasta os cartões ou usa as setas.
+export function kanbanHtml(colunas, { agrupar, rotulos, podeMover = false }) {
   return `<div class="proj-kanban" style="--colunas:${colunas.length}">${colunas.map((c) => `<section class="proj-coluna"${agrupar === 'fase' && c.fase ? ` data-fase="${escapeHtml(c.fase)}"` : ''} aria-label="${escapeHtml(c.titulo)}, ${c.itens.length}">
       <h2 class="proj-coluna-t"><i class="${c.cor || ''}" aria-hidden="true"></i>${escapeHtml(c.titulo)}<span class="proj-coluna-n">${c.itens.length}</span></h2>
-      ${c.itens.length ? c.itens.map((p) => cartaoHtml(p, { agrupar, rotulos })).join('') : '<div class="proj-coluna-vazia">Nenhum projeto aqui</div>'}
+      ${c.itens.length ? c.itens.map((p) => cartaoHtml(p, { agrupar, rotulos, podeMover })).join('') : '<div class="proj-coluna-vazia">Nenhum projeto aqui</div>'}
     </section>`).join('')}</div>`;
 }

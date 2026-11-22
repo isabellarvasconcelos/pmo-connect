@@ -145,8 +145,8 @@ describe('escalaGantt', () => {
 
 describe('kanbanHtml', () => {
   const rotulos = { verde: 'No Prazo', amarelo: 'Atenção', vermelho: 'Atrasado', cinza: 'A Definir' };
-  const montar = (lista, agrupar = 'fase') => {
-    document.body.innerHTML = kanbanHtml(agruparKanban(lista, agrupar), { agrupar, rotulos });
+  const montar = (lista, agrupar = 'fase', podeMover = true) => {
+    document.body.innerHTML = kanbanHtml(agruparKanban(lista, agrupar), { agrupar, rotulos, podeMover });
     return document.body;
   };
 
@@ -175,6 +175,12 @@ describe('kanbanHtml', () => {
       .toBe('Mover Portal B2B para Planejamento');
     const fim = tela.querySelector('.proj-card[data-id="Onboarding"]');
     expect(fim.querySelectorAll('[data-action="projeto-mover-fase"]')).toHaveLength(1);
+  });
+
+  it('quem não pode gravar o projeto vê o Kanban por fase sem arrastar nem mover', () => {
+    const tela = montar(PORTFOLIO, 'fase', false);
+    expect(tela.querySelector('[draggable="true"]')).toBeNull();
+    expect(tela.querySelector('[data-action="projeto-mover-fase"]')).toBeNull();
   });
 
   it('no agrupamento por status, nada se arrasta nem tem botão de mover', () => {
