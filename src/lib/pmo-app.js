@@ -1,6 +1,6 @@
 import { api } from '@/api/client';
 import { parseExcelCronograma } from '@/lib/pmo-excel-import';
-import { STATUS as STATUS_PROJETO, filtrarProjetos, ordenarProjetos, agruparKanban, escalaGantt, podeMoverPara, kanbanHtml, statusHtml, farolHtml, pessoaHtml, statusDe, farolDe } from '@/lib/projetos-lista';
+import { STATUS as STATUS_PROJETO, filtrarProjetos, ordenarProjetos, agruparKanban, escalaGantt, podeMoverPara, kanbanHtml, filtrosAtivos, FILTROS_DO_PAINEL, statusHtml, farolHtml, pessoaHtml, statusDe, farolDe } from '@/lib/projetos-lista';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
 import * as XLSX from 'xlsx';
@@ -325,6 +325,7 @@ function svgIcon(name){
     sol:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
     logout:'<path d="M15 12H4M8 8l-4 4 4 4M14 4h5a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-5"/>',
     busca:'<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>',
+    fechar:'<path d="M6 6l12 12M18 6L6 18"/>',
     seta:'<path d="M6 9l6 6 6-6"/>',
   };
   if(!P[name]) return '';
@@ -903,33 +904,46 @@ function viewProjetosLista(){
   const farois = ['', 'vermelho','amarelo','verde'].map(k=>`<button type="button" class="proj-chip" data-action="projetos-farol" data-farol="${k}" aria-pressed="${(f.farol||'')===k}">${k?`<span class="dot ${k}"></span>${STATUS_LABEL[k]}`:'Todos'} <span class="proj-chip-n">${k?conta(k):semFarol.length}</span></button>`).join('');
   const opcoes = (itens, val, todos) => `<option value="">${todos}</option>`+itens.map(o=>`<option value="${escapeHtml(o)}" ${o===val?'selected':''}>${escapeHtml(o)}</option>`).join('');
   const unicos = campo => [...new Set(portfolio.map(campo).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
-  const extras = ['responsavel','fase','inicioDe','inicioAte','fimDe','fimAte'].filter(k=>f[k]).length;
-  const comFiltros = Boolean(f.busca || f.farol || f.empresa || extras);
+  const ativos = filtrosAtivos(f);
+  const noPainel = ativos.filter(a=>FILTROS_DO_PAINEL.includes(a.id)).length;
+  const comFiltros = Boolean(f.busca || f.farol || f.empresa || noPainel);
   const alterado = comFiltros || f.status!==PROJETOS_FILTRO_INICIAL.status;
+  // Campo com o rótulo dentro ("Status  Em andamento"); a borda destaca quando há valor escolhido.
+  const campo = (id, filtro, rotulo, conteudo, valor) => `<label class="proj-sel${valor?' ativo':''}" for="${id}"><span>${rotulo}</span><select id="${id}" data-filtro="${filtro}">${conteudo}</select></label>`;
+  // No Kanban por fase as colunas já separam as fases: o filtro de fase fica desligado.
+  const faseNasColunas = projetosVisao==='kanban' && projetosAgrupar==='fase';
+  const faixa = (id, rotulo, chave) => `<div class="field flush"><label for="proj${id}De">${rotulo}</label><div class="proj-faixa">
+      <input type="date" id="proj${id}De" data-filtro="${chave}De" aria-label="${rotulo} a partir de" value="${escapeHtml(f[chave+'De']||'')}"><span>até</span>
+      <input type="date" id="proj${id}Ate" data-filtro="${chave}Ate" aria-label="${rotulo} até" value="${escapeHtml(f[chave+'Ate']||'')}"></div></div>`;
   const barra = `<div class="proj-barra">
-      ${visoes}
       <label class="proj-busca">${svgIcon('busca')}<input type="search" id="projBusca" data-filtro="busca" value="${escapeHtml(f.busca||'')}" placeholder="Buscar por nome, código ou responsável" aria-label="Buscar por nome, código ou responsável" autocomplete="off"></label>
+      <div class="proj-modo">${visoes}
+        ${projetosVisao==='kanban'?`<label class="proj-sel" for="projAgrupar"><span>Agrupar por</span><select id="projAgrupar"><option value="fase" ${projetosAgrupar==='fase'?'selected':''}>Fase</option><option value="status" ${projetosAgrupar==='status'?'selected':''}>Status</option></select></label>`:''}
+      </div>
+    </div>
+    <div class="proj-barra">
       <div class="proj-chips" role="group" aria-label="Farol">${farois}</div>
-      <select id="projStatus" data-filtro="status" aria-label="Status">${opcoes(STATUS_PROJETO, f.status, 'Todos os status')}</select>
-      <select id="projEmpresa" data-filtro="empresa" aria-label="Empresa">${opcoes(unicos(p=>p.emp||p.empresa), f.empresa, 'Todas as empresas')}</select>
-      <button type="button" class="btn btn-ghost btn-sm" data-action="toggle-filtros-projetos" aria-expanded="${projetosFiltrosOpen}">${svgIcon('filtro')}Mais filtros${extras?` (${extras})`:''}</button>
-      ${alterado?'<button type="button" class="proj-limpar" data-action="limpar-filtros-projetos">Limpar filtros</button>':''}
+      <span class="proj-divisor" aria-hidden="true"></span>
+      ${campo('projStatus', 'status', 'Status', opcoes(STATUS_PROJETO, f.status, 'Todos'), f.status)}
+      ${campo('projEmpresa', 'empresa', 'Empresa', opcoes(unicos(p=>p.emp||p.empresa), f.empresa, 'Todas'), f.empresa)}
+      <button type="button" class="btn btn-ghost btn-sm proj-filtros" data-action="toggle-filtros-projetos" aria-expanded="${projetosFiltrosOpen}">${svgIcon('filtro')}Filtros${noPainel?` <span class="proj-filtros-n" aria-label="${noPainel} em uso">${noPainel}</span>`:''}</button>
     </div>
     ${projetosFiltrosOpen?`<div class="proj-mais">
       <div class="field flush"><label for="projResp">Responsável</label><select id="projResp" data-filtro="responsavel">${opcoes(unicos(p=>p.responsavel), f.responsavel, 'Todos')}</select></div>
-      <div class="field flush"><label for="projFase">Fase</label><select id="projFase" data-filtro="fase">${opcoes(SR_FASES, f.fase, 'Todas')}</select></div>
-      <div class="field flush"><label for="projIniDe">Início a partir de</label><input type="date" id="projIniDe" data-filtro="inicioDe" value="${escapeHtml(f.inicioDe||'')}"></div>
-      <div class="field flush"><label for="projIniAte">Início até</label><input type="date" id="projIniAte" data-filtro="inicioAte" value="${escapeHtml(f.inicioAte||'')}"></div>
-      <div class="field flush"><label for="projFimDe">Fim a partir de</label><input type="date" id="projFimDe" data-filtro="fimDe" value="${escapeHtml(f.fimDe||'')}"></div>
-      <div class="field flush"><label for="projFimAte">Fim até</label><input type="date" id="projFimAte" data-filtro="fimAte" value="${escapeHtml(f.fimAte||'')}"></div>
+      <div class="field flush"><label for="projFase">Fase</label><select id="projFase" data-filtro="fase" ${faseNasColunas?'disabled aria-describedby="projFaseObs"':''}>${opcoes(SR_FASES, f.fase, 'Todas')}</select>${faseNasColunas?'<div class="proj-obs" id="projFaseObs">No Kanban por fase, as colunas já separam as fases.</div>':''}</div>
+      ${faixa('Ini', 'Início', 'inicio')}
+      ${faixa('Fim', 'Término', 'fim')}
+    </div>`:''}
+    ${ativos.length||alterado?`<div class="proj-ativos">${ativos.length?'<span>Filtrando por</span>':''}
+      ${ativos.map(a=>`<span class="proj-tag">${a.rotulo}: <b>${escapeHtml(a.valor)}</b><button type="button" data-action="tirar-filtro-projetos" data-chaves="${a.chaves.join(',')}" aria-label="Tirar filtro de ${a.rotulo.toLowerCase()}">${svgIcon('fechar')}</button></span>`).join('')}
+      ${alterado?'<button type="button" class="proj-limpar" data-action="limpar-filtros-projetos">Limpar filtros</button>':''}
     </div>`:''}`;
 
   const vazio = `<div class="empty">Nenhum projeto com esses filtros.${alterado?' <button type="button" class="proj-limpar" data-action="limpar-filtros-projetos">Limpar filtros</button>':''}</div>`;
   let corpo;
   if(!lista.length) corpo = vazio;
   else if(projetosVisao==='kanban'){
-    corpo = `<div class="proj-agrupar">${projetosAgrupar==='fase' && !isAdmin()?'<span class="proj-dica">Só a administração muda a fase do projeto.</span>':projetosAgrupar==='fase'?'<span class="proj-dica">Arraste um cartão para outra coluna, ou use as setas, para mudar a fase do projeto.</span>':'<span class="proj-dica">No agrupamento por status os cartões não se movem: o status muda pela tela do projeto.</span>'}
-        <label for="projAgrupar">Agrupar por</label><select id="projAgrupar"><option value="fase" ${projetosAgrupar==='fase'?'selected':''}>Fase</option><option value="status" ${projetosAgrupar==='status'?'selected':''}>Status</option></select></div>
+    corpo = `<div class="proj-agrupar">${projetosAgrupar==='fase' && !isAdmin()?'<span class="proj-dica">Só a administração muda a fase do projeto.</span>':projetosAgrupar==='fase'?'<span class="proj-dica">Arraste um cartão para outra coluna, ou use as setas, para mudar a fase do projeto.</span>':'<span class="proj-dica">No agrupamento por status os cartões não se movem: o status muda pela tela do projeto.</span>'}</div>
       ${kanbanHtml(agruparKanban(lista, projetosAgrupar), {agrupar:projetosAgrupar, rotulos:STATUS_LABEL, podeMover:isAdmin()})}`;
   }
   else if(projetosVisao==='gantt'){
@@ -1925,6 +1939,7 @@ export function initPMOApp() {
     else if(action==='projetos-page-prev'){ if(projetosPage>0) projetosPage--; render(); }
     else if(action==='projetos-page-next'){ projetosPage++; render(); }
     else if(action==='toggle-filtros-projetos'){ projetosFiltrosOpen=!projetosFiltrosOpen; render(); focarDepois('[data-action="toggle-filtros-projetos"]'); }
+    else if(action==='tirar-filtro-projetos'){ el.dataset.chaves.split(',').forEach(k=>{ projetosFiltros[k]=''; }); projetosPage=0; render(); focarDepois(document.querySelector('.proj-tag button')?'.proj-tag button':'#projBusca'); }
     else if(action==='limpar-filtros-projetos'){ projetosFiltros={...PROJETOS_FILTRO_INICIAL}; projetosPage=0; render(); focarDepois('#projBusca'); }
     else if(action==='projetos-visao'){ projetosVisao=el.dataset.visao; try{ localStorage.setItem('pmo_projetos_visao', projetosVisao); }catch(e){} render(); focarDepois(`[data-action="projetos-visao"][data-visao="${projetosVisao}"]`); }
     else if(action==='projetos-farol'){ projetosFiltros.farol=el.dataset.farol; projetosPage=0; render(); focarDepois(`[data-action="projetos-farol"][data-farol="${el.dataset.farol}"]`); }
