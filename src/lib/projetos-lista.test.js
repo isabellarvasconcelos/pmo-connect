@@ -2,7 +2,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   FASES, filtrarProjetos, ordenarProjetos, agruparKanban, escalaGantt,
-  faseVizinha, podeMoverPara, kanbanHtml,
+  faseVizinha, podeMoverPara, kanbanHtml, filtrosAtivos, FILTROS_DO_PAINEL,
 } from './projetos-lista.js';
 
 const projeto = (dados) => ({
@@ -198,5 +198,34 @@ describe('kanbanHtml', () => {
   it('mostra um aviso nas colunas vazias', () => {
     const tela = montar([PORTFOLIO[0]]);
     expect(tela.querySelectorAll('.proj-coluna-vazia')).toHaveLength(3);
+  });
+});
+
+describe('filtrosAtivos', () => {
+  it('lista os filtros em uso, na ordem da barra, sem busca nem farol (que já aparecem nos próprios controles)', () => {
+    const f = { busca: 'erp', farol: 'vermelho', status: 'Em andamento', empresa: 'Empresa A', responsavel: 'Marina Costa', fase: 'Execução' };
+    expect(filtrosAtivos(f).map((a) => `${a.rotulo}: ${a.valor}`)).toEqual([
+      'Status: Em andamento', 'Empresa: Empresa A', 'Responsável: Marina Costa', 'Fase: Execução',
+    ]);
+  });
+
+  it('junta início e término em intervalos, aceitando só uma das pontas', () => {
+    const r = filtrosAtivos({ inicioDe: '2026-01-01', inicioAte: '2026-06-30', fimAte: '2026-12-31' });
+    expect(r.map((a) => `${a.rotulo}: ${a.valor}`)).toEqual(['Início: 01/01/2026 a 30/06/2026', 'Término: até 31/12/2026']);
+    expect(filtrosAtivos({ fimDe: '2027-02-01' })[0].valor).toBe('a partir de 01/02/2027');
+  });
+
+  it('diz quais campos cada filtro limpa, para o ✕ tirar o intervalo inteiro', () => {
+    const [inicio] = filtrosAtivos({ inicioDe: '2026-01-01', inicioAte: '2026-06-30' });
+    expect(inicio.chaves).toEqual(['inicioDe', 'inicioAte']);
+  });
+
+  it('não lista nada quando não há filtro', () => {
+    expect(filtrosAtivos({ busca: '', status: '', farol: '' })).toEqual([]);
+  });
+
+  it('marca os filtros do painel, que o botão "Filtros" conta (um intervalo conta uma vez)', () => {
+    const f = { status: 'Em andamento', responsavel: 'Ana Lima', inicioDe: '2026-01-01', inicioAte: '2026-06-30' };
+    expect(filtrosAtivos(f).filter((a) => FILTROS_DO_PAINEL.includes(a.id)).map((a) => a.id)).toEqual(['responsavel', 'inicio']);
   });
 });
