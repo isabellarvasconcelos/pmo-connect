@@ -3,6 +3,7 @@ import { parseExcelCronograma } from '@/lib/pmo-excel-import';
 import { STATUS as STATUS_PROJETO, filtrarProjetos, ordenarProjetos, agruparKanban, escalaGantt, podeMoverPara, kanbanHtml, filtrosAtivos, FILTROS_DO_PAINEL, statusHtml, farolHtml, pessoaHtml, statusDe, farolDe } from '@/lib/projetos-lista';
 import { informacaoHtml } from '@/lib/projeto-informacao';
 import { montarTAP } from '@/lib/tap-pdf';
+import { documentosHtml, modelosQueFaltam } from '@/lib/projeto-documentos';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
 import * as XLSX from 'xlsx';
@@ -78,6 +79,24 @@ const SEED_TEMPLATES = [
      {label:'Justificativa', tipo:'textarea'},
      {label:'Impacto no Cronograma', tipo:'texto'},
    ]},
+  {id:'tpl04', nome:'Termo de encerramento', codigo:'DOC-004', fase:'Encerramento',
+   descricao:'Formaliza o fim do projeto: entregas, objetivos atingidos, pendências e aceite.',
+   campos:[
+     {label:'Entregas realizadas', tipo:'textarea'},
+     {label:'Objetivos atingidos', tipo:'textarea'},
+     {label:'Pendências e responsáveis', tipo:'textarea'},
+     {label:'Custo final (R$)', tipo:'numero'},
+     {label:'Data de encerramento', tipo:'data'},
+     {label:'Aceite (nome de quem aprovou o encerramento)', tipo:'texto'},
+   ]},
+  {id:'tpl05', nome:'Lições aprendidas', codigo:'DOC-005', fase:'Encerramento',
+   descricao:'Registra o que funcionou, o que não funcionou e o que levar para os próximos projetos.',
+   campos:[
+     {label:'O que funcionou bem', tipo:'textarea'},
+     {label:'O que não funcionou', tipo:'textarea'},
+     {label:'Riscos que se concretizaram', tipo:'textarea'},
+     {label:'Recomendações para os próximos projetos', tipo:'textarea'},
+   ]},
 ];
 
 const SEED_CONFIG = {
@@ -110,6 +129,7 @@ let documentos = {};
 let formSolicitarDraft = null;
 let docTemplateAtivo = null;
 let docViewId = null;
+let docEditandoId = null; // documento aberto no formulário para editar (com docTemplateAtivo)
 let siteConfig = {};
 let solicitacoesAcesso = [];
 let usersList = [];
@@ -239,7 +259,8 @@ function renderUserBox(){
 /* ===================== DATA LAYER (banco via entidades) ===================== */
 async function safeList(name){ try{ return await api.entities[name].list(); }catch(e){ return []; } }
 function indexByProjeto(records){ const m={}; records.forEach(r=>{ const pid=r.projeto_id; if(!m[pid]) m[pid]=[]; m[pid].push(r); }); return m; }
-async function seedTemplatesDB(){ for(const t of SEED_TEMPLATES){ try{ await api.entities.DocumentoTemplate.create({nome:t.nome, codigo:t.codigo, descricao:t.descricao, campos:t.campos, ativo:true}); }catch(e){} } }
+// Grava os modelos padrão que faltam no banco (por código). Só o admin pode criar modelos.
+async function seedTemplatesDB(){ for(const t of modelosQueFaltam(SEED_TEMPLATES, templates)){ try{ await api.entities.DocumentoTemplate.create({nome:t.nome, codigo:t.codigo, descricao:t.descricao, campos:t.campos, ...(t.fase?{fase:t.fase}:{}), ativo:true}); }catch(e){} } }
 
 async function loadData(){
   portfolio = await safeList('Projeto');
@@ -258,7 +279,7 @@ async function loadData(){
   const allEquipe = await safeList('EquipeProjeto');
   const allDocAcessos = await safeList('AcessoDocumento');
   portfolio.forEach(p=>{ p.equipe = allEquipe.filter(e=>e.projeto_id===p.id).map(e=>e.email); p.docAcessos = allDocAcessos.filter(d=>d.projeto_id===p.id).map(d=>d.email); });
-  templates = await safeList('DocumentoTemplate'); if(!templates.length){ await seedTemplatesDB(); templates = await safeList('DocumentoTemplate'); }
+  templates = await safeList('DocumentoTemplate'); if(isAdmin() && modelosQueFaltam(SEED_TEMPLATES, templates).length){ await seedTemplatesDB(); templates = await safeList('DocumentoTemplate'); }
   const configs = await safeList('Configuracao'); siteConfig = configs[0] || SEED_CONFIG; if(!configs.length){ try{ const c=await api.entities.Configuracao.create(SEED_CONFIG); siteConfig=c; }catch(e){} }
   solicitacoesAcesso = await safeList('solicitacoesAcesso');
   equipes = await safeList('Equipe');
@@ -511,6 +532,28 @@ async function exportarStatusReportPDF(p){
     pdf.save('Status_Report_' + (p.codigo||p.id) + '.pdf');
     toast('PDF gerado com sucesso.');
   }catch(e){ console.error(e); toast('Erro ao gerar PDF: ' + (e.message||e)); }
+}
+
+// Para o checklist da aba Documentos: atividades gravadas (as sugeridas e não salvas não contam),
+// quantas têm linha de base e a planilha importada, se houver.
+function resumoCronograma(pid){
+  const salvas = (cronogramas[pid]||[]).filter(a=>!a._seeded);
+  return { atividades:salvas.length, comLinhaDeBase:salvas.filter(a=>a.inicioLB||a.terminoLB).length, planilha:anexos[pid] ? anexos[pid].nome : null };
+}
+
+// Anexa arquivos à aba Documentos (pelo botão ou soltando na área da grade).
+async function enviarArquivosDoc(pid, arquivos){
+  if(!arquivos.length) return;
+  docAnexos[pid] = docAnexos[pid] || [];
+  const falhas = []; let enviados = 0;
+  for(const f of arquivos){
+    toast(`Enviando ${f.name}…`);
+    try{ docAnexos[pid].push(await api.anexos.enviar(f, {projetoId:pid, tipo:'documento'})); enviados++; }
+    catch(e){ falhas.push(`${f.name}: ${e.message||e}`); }
+  }
+  if(falhas.length) toast(`${enviados ? enviados+' enviado(s). ' : ''}Não foi possível enviar ${falhas.join('; ')}`);
+  else toast(enviados===1 ? 'Arquivo anexado.' : enviados+' arquivos anexados.');
+  render();
 }
 
 /* ===================== TAP PDF ===================== */
@@ -1404,77 +1447,12 @@ function viewDetalhe(){
     if(!canViewDocs(p) && !isAdmin()){
       tabContent = '<div class="empty">Você não tem acesso à aba de Documentos. Solicite ao administrador.</div>';
     } else {
-      const docs = documentos[p.id] || [];
-      const dAnexos = docAnexos[p.id] || [];
-      const tpl = docTemplateAtivo ? templates.find(t=>t.id===docTemplateAtivo) : null;
-
-      // Bloco TAP automático consolidado
-      const tapBlock = (p.objetivo || p.escopo) ? `
-        <div class="panel" style="background:var(--bg-soft);margin-bottom:18px;">
-          <div class="sr-head"><h3 class="flush">Termo de abertura (TAP)</h3>
-            <button class="btn btn-primary btn-sm" data-action="exportar-tap" data-id="${p.id}">Exportar TAP (PDF)</button>
-          </div>
-          <div style="font-size:12.5px;line-height:1.9;margin-top:12px;">
-            <b>Objetivo:</b> ${p.objetivo||'—'}<br>
-            <b>Justificativa:</b> ${p.justificativa||'—'}<br>
-            <b>Escopo:</b> ${p.escopo||'—'}<br>
-            <b>Fora de Escopo:</b> ${p.foraEscopo||'—'}<br>
-            <b>Critérios de Aceitação:</b> ${p.criterios||'—'}<br>
-            <b>Áreas Impactadas:</b> ${(p.areasImpactadas||[]).join(', ')||'—'}<br>
-            <b>Solicitante:</b> ${p.solicitanteNome||p.responsavel||'—'}${p.solicitanteEmail?' ('+p.solicitanteEmail+')':''}<br>
-            ${p.aprovadorSolicitacao ? `<b>Aprovado por:</b> ${p.aprovadorSolicitacao} em ${p.dataAprovacaoSolicitacao||'—'}<br>` : ''}
-            ${p.pmoAprovador ? `<b>Abertura PMO:</b> ${p.pmoAprovador} em ${p.dataAberturaPMO||'—'}<br><b>Criticidade:</b> ${p.criticidadeLabel||'—'}<br>` : ''}
-          </div>
-          ${(p.recursos||[]).length ? `<table class="list" style="margin-top:10px;max-width:560px;"><tr><th>Item</th><th class="num">Qtd</th><th class="num">Unitário</th><th class="num">Total</th></tr>${(p.recursos||[]).map(r=>`<tr><td>${r.nome}</td><td class="num">${r.qtd||1}</td><td class="num">${fmtBRL(parseFloat(r.valorUnit||r.valor||0))}</td><td class="num">${fmtBRL(parseFloat(r.qtd||1)*parseFloat(r.valorUnit||r.valor||0))}</td></tr>`).join('')}<tr><td colspan="3" class="strong">Total</td><td class="num strong">${fmtBRL(getCustoTotal(p))}</td></tr></table>` : ''}
-        </div>` : '';
-
-      if(tpl){
-        const fields = tpl.campos.map((c,i)=>{
-          const input = c.tipo==='textarea' ? `<textarea data-docfield="${i}"></textarea>` : c.tipo==='numero' ? `<input type="number" step="0.01" data-docfield="${i}">` : c.tipo==='data' ? `<input type="date" data-docfield="${i}">` : `<input type="text" data-docfield="${i}">`;
-          return `<div class="field"><label>${c.label}</label>${input}</div>`;
-        }).join('');
-        tabContent = `<div class="sr-head"><h3 class="flush">Criar documento: ${tpl.nome}</h3><button class="btn btn-ghost btn-sm" data-action="cancelar-doc">Cancelar</button></div>
-          <form id="formDoc">${fields}<button type="button" class="btn btn-primary" data-action="salvar-doc" data-id="${p.id}" data-tpl="${tpl.id}">Salvar documento</button></form>`;
-      } else {
-        const docsList = docs.length ? docs.map(doc=>`
-          <div class="doc-row">
-            <div><span class="doc-name">${doc.templateNome}</span><br><span class="doc-meta">${doc.templateCodigo}, criado em ${doc.dataCriacao}${doc.criadoPor?' por '+doc.criadoPor:''}</span></div>
-            <div class="hstack">
-              <button class="btn btn-ghost btn-sm" data-action="ver-doc" data-doc="${doc.id}">Ver</button>
-              ${isAdmin()?`<button class="btn-del" aria-label="Remover" data-action="del-doc" data-id="${p.id}" data-doc="${doc.id}">✕</button>`:''}
-            </div>
-          </div>`).join('') : '<div class="empty left">Nenhum documento criado ainda.</div>';
-
-        // Anexos de documentos
-        const anexosList = dAnexos.length ? dAnexos.map(a=>`
-          <div class="doc-row">
-            <div>${a.arquivo_id ? `<a class="doc-name doc-link" href="${api.anexos.urlDownload(a.id)}" download>${escapeHtml(a.nome)}</a>` : `<span class="doc-name">${escapeHtml(a.nome)}</span>`}<br><span class="doc-meta">${fmtBytes(a.tamanho)}, anexado em ${a.data}${a.arquivo_id ? '' : '. Registrado antes do envio real de arquivos, sem conteúdo para baixar'}</span></div>
-            ${isAdmin()?`<button class="btn-del" aria-label="Remover" data-action="del-doc-anexo" data-id="${p.id}" data-aid="${a.id}">✕</button>`:''}
-          </div>`).join('') : '<div class="empty left">Nenhum arquivo anexado.</div>';
-
-        let viewBlock = '';
-        const docView = docViewId ? docs.find(d=>d.id===docViewId) : null;
-        if(docView){
-          viewBlock = `<div class="panel mt-4"><div class="sr-head"><h3 class="flush">${docView.templateNome}</h3><button class="btn btn-ghost btn-sm" data-action="fechar-doc">Fechar</button></div>
-            ${Object.entries(docView.valores).map(([k,v])=>`<div class="doc-row"><div class="strong">${k}</div><div style="font-size:12.5px;white-space:pre-wrap;max-width:60%;">${v||'—'}</div></div>`).join('')}</div>`;
-        }
-        tabContent = `
-          ${tapBlock}
-          <div class="sr-head mb-4"><h3 class="flush">Documentos do projeto</h3>
-            ${isAdmin()?`<div class="hstack">
-              <button class="btn btn-ghost btn-sm" data-action="criar-doc" data-tpl="${(templates.find(t=>t.codigo!=='DOC-003')||{}).id||''}">+ Criar documento</button>
-              <label class="btn btn-ghost btn-sm">Anexar arquivo<input type="file" data-action-file="anexar-doc" data-id="${p.id}" class="hidden" multiple></label>
-            </div>`:''}
-          </div>
-          <h3 class="section-title">Templates</h3>
-          ${templates.filter(t=>t.codigo!=='DOC-003').map(t=>`<div class="artefato-card mb-2"><div class="a-top"><span>${t.nome}</span><span class="a-code">${t.codigo}</span></div><div class="a-desc">${t.descricao||''}</div>${isAdmin()?`<div class="mt-2"><button class="btn btn-primary btn-sm" data-action="criar-doc" data-tpl="${t.id}">Criar</button></div>`:''}</div>`).join('')}
-          <h3 class="section-title">Documentos criados (${docs.length})</h3>
-          ${docsList}
-          <h3 class="section-title">Arquivos anexados (${dAnexos.length})</h3>
-          ${anexosList}
-          ${viewBlock}
-        `;
-      }
+      tabContent = documentosHtml(p, {
+        admin:isAdmin(), templates, documentos:documentos[p.id]||[], anexos:docAnexos[p.id]||[], abertoId:docViewId,
+        cronograma: resumoCronograma(p.id),
+        editando: docTemplateAtivo ? {templateId:docTemplateAtivo, documentoId:docEditandoId} : null,
+        urlDownload: (id)=>api.anexos.urlDownload(id),
+      });
     }
   } else if(currentTab==='custos'){
     if(!isAdmin()){ tabContent = '<div class="empty">Acesso restrito a administradores.</div>'; }
@@ -2001,13 +1979,26 @@ export function initPMOApp() {
     else if(action==='exportar-cronograma'){ const p=portfolio.find(x=>x.id===el.dataset.id); if(p) try{ await exportarCronogramaExcel(p); }catch(e){ toast('Erro: '+(e.message||e)); } }
     else if(action==='add-risco'){ const pid=el.dataset.id, list=registroRiscos[pid]||[]; try{ const rec=await api.entities.Risco.create({projeto_id:pid, descricao:'', tipo:'Risco', consequencia:'', nivel:1, probabilidade:1, medida:'Mitigar', plano:'', custo:0, status:'Aberto', obs:''}); list.push(rec); }catch(e){ list.push({id:'r_'+Date.now(), projeto_id:pid, descricao:'', tipo:'Risco', consequencia:'', nivel:1, probabilidade:1, medida:'Mitigar', plano:'', custo:0, status:'Aberto', obs:''}); } registroRiscos[pid]=list; render(); }
     else if(action==='del-risco'){ const pid=el.dataset.id, rid=el.dataset.rid; try{ await api.entities.Risco.delete(rid); }catch(e){} registroRiscos[pid]=(registroRiscos[pid]||[]).filter(r=>r.id!==rid); toast('Risco removido.'); render(); }
-    else if(action==='criar-doc'){ docTemplateAtivo=el.dataset.tpl; docViewId=null; render(); }
-    else if(action==='cancelar-doc'){ docTemplateAtivo=null; render(); }
+    else if(action==='criar-doc'){ docTemplateAtivo=el.dataset.tpl; docEditandoId=null; docViewId=null; render(); focarDepois('#docCampo-0'); }
+    else if(action==='editar-doc'){ docTemplateAtivo=el.dataset.tpl; docEditandoId=el.dataset.doc; docViewId=null; render(); focarDepois('#docCampo-0'); }
+    else if(action==='cancelar-doc'){ docTemplateAtivo=null; docEditandoId=null; render(); }
     else if(action==='salvar-doc'){
-      const pid=el.dataset.id, tplId=el.dataset.tpl, tpl=templates.find(t=>t.id===tplId); if(!tpl) return;
+      const pid=el.dataset.id, tpl=templates.find(t=>t.id===el.dataset.tpl), docId=el.dataset.doc; if(!tpl) return;
       const form=document.getElementById('formDoc'); const valores={};
-      tpl.campos.forEach((c,i)=>{ const inp=form?form.querySelector('[data-docfield="'+i+'"]'):null; valores[c.label]=inp?inp.value:''; });
-      try{ const rec=await api.entities.Documento.create({projeto_id:pid, template_id:tpl.id, templateNome:tpl.nome, templateCodigo:tpl.codigo, valores, dataCriacao:new Date().toLocaleDateString('pt-BR'), criadoPor:currentUser?currentUser.name:'', criadoPor_email:currentUser?currentUser.email:''}); documentos[pid]=documentos[pid]||[]; documentos[pid].push(rec); toast('Documento "'+tpl.nome+'" criado.'); }catch(e){ toast('Erro: '+(e.message||e)); } docTemplateAtivo=null; render();
+      (tpl.campos||[]).forEach((c,i)=>{ const inp=form?form.querySelector('[data-docfield="'+i+'"]'):null; valores[c.label]=inp?inp.value:''; });
+      const hoje=new Date().toLocaleDateString('pt-BR'), quem=currentUser?currentUser.name:'';
+      try{
+        if(docId){
+          const rec=await api.entities.Documento.update(docId, {valores, atualizadoPor:quem, dataAtualizacao:hoje});
+          documentos[pid]=(documentos[pid]||[]).map(d=>d.id===docId?{...d, ...rec}:d);
+          toast('Alterações em "'+tpl.nome+'" salvas.');
+        } else {
+          const rec=await api.entities.Documento.create({projeto_id:pid, template_id:tpl.id, templateNome:tpl.nome, templateCodigo:tpl.codigo, valores, dataCriacao:hoje, criadoPor:quem, criadoPor_email:currentUser?currentUser.email:''});
+          (documentos[pid]=documentos[pid]||[]).push(rec);
+          toast('Documento "'+tpl.nome+'" salvo.');
+        }
+      }catch(e){ toast('Não foi possível salvar: '+(e.message||e)+'. Tente de novo.'); return; }
+      docTemplateAtivo=null; docEditandoId=null; render();
     }
     else if(action==='ver-doc'){ docViewId=el.dataset.doc; render(); }
     else if(action==='fechar-doc'){ docViewId=null; render(); }
@@ -2030,18 +2021,8 @@ export function initPMOApp() {
         try{ toast('Importando…'); const qtd=await importarExcelCronograma(pid,file); const guardada = anexos[pid] && anexos[pid].nome===file.name; toast('Cronograma importado com '+qtd+' atividades.'+(guardada?'':' A planilha não foi guardada; tente anexar de novo.')); fileEl.value=''; render(); }
         catch(e){ console.error(e); toast('Erro ao importar: '+(e.message||e)); }
       } else if(fileEl.dataset.actionFile==='anexar-doc'){
-        const allFiles = fileEl.files;
-        docAnexos[pid] = docAnexos[pid] || [];
-        const falhas = []; let enviados = 0;
-        for(const f of allFiles){
-          toast(`Enviando ${f.name}…`);
-          try{ docAnexos[pid].push(await api.anexos.enviar(f, {projetoId:pid, tipo:'documento'})); enviados++; }
-          catch(e){ falhas.push(`${f.name}: ${e.message||e}`); }
-        }
+        await enviarArquivosDoc(pid, [...fileEl.files]);
         fileEl.value = '';
-        if(falhas.length) toast(`${enviados ? enviados+' enviado(s). ' : ''}Não foi possível enviar ${falhas.join('; ')}`);
-        else toast(enviados===1 ? 'Arquivo anexado.' : enviados+' arquivos anexados.');
-        render();
       }
       return;
     }
@@ -2164,6 +2145,14 @@ export function initPMOApp() {
   document.addEventListener('dragstart', arrastarInicio);
   document.addEventListener('dragover', arrastarSobre);
   document.addEventListener('drop', arrastarSoltar);
+  // Aba Documentos: arquivos soltos na área da grade são anexados ao projeto.
+  const zonaArquivos = (ev) => { const z = ev.target.closest && ev.target.closest('[data-solta-doc]'); return z && ev.dataTransfer && [...ev.dataTransfer.types].includes('Files') ? z : null; };
+  const arquivosSobre = (ev) => { const z = zonaArquivos(ev); if(!z) return; ev.preventDefault(); ev.dataTransfer.dropEffect = 'copy'; z.classList.add('sobre'); };
+  const arquivosSaem = (ev) => { const z = zonaArquivos(ev); if(z && !z.contains(ev.relatedTarget)) z.classList.remove('sobre'); };
+  const arquivosSoltos = (ev) => { const z = zonaArquivos(ev); if(!z) return; ev.preventDefault(); z.classList.remove('sobre'); enviarArquivosDoc(z.dataset.soltaDoc, [...ev.dataTransfer.files]); };
+  document.addEventListener('dragover', arquivosSobre);
+  document.addEventListener('dragleave', arquivosSaem);
+  document.addEventListener('drop', arquivosSoltos);
   document.addEventListener('dragend', arrastarFim);
   const dashEmpresaHandler = (ev) => { if(ev.target && ev.target.id==='dashEmpresa'){ dashEmpresa = ev.target.value; render(); const sel=document.getElementById('dashEmpresa'); if(sel) sel.focus(); } };
   document.addEventListener('change', dashEmpresaHandler);
@@ -2202,6 +2191,7 @@ export function initPMOApp() {
     document.removeEventListener('dragstart', arrastarInicio);
     document.removeEventListener('dragover', arrastarSobre);
     document.removeEventListener('drop', arrastarSoltar);
+    document.removeEventListener('dragover', arquivosSobre); document.removeEventListener('dragleave', arquivosSaem); document.removeEventListener('drop', arquivosSoltos);
     document.removeEventListener('dragend', arrastarFim);
     if(mqTema) mqTema.removeEventListener('change', temaSistemaHandler);
     document.removeEventListener('mouseover', mostrarDica);
