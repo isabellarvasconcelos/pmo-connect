@@ -399,6 +399,55 @@ export const PMO_STYLES = `
   .pmo-root .bar-wrapper.gantt-pending .bar{fill:var(--bg-soft);stroke:var(--border);}
 
 
+  /* ===== ABA INFORMAÇÃO DO PROJETO (projeto-informacao.js) ===== */
+  .pmo-root .inf{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:var(--space-6);align-items:start;}
+  .pmo-root .inf-sec + .inf-sec{margin-top:var(--space-6);padding-top:var(--space-6);border-top:1px solid var(--color-border);}
+  .pmo-root .inf-sec h3{font:var(--text-heading);margin:0 0 var(--space-4);}
+  .pmo-root .inf-objetivo{font-size:var(--font-size-title);line-height:1.5;margin:0 0 var(--space-5);}
+  .pmo-root .inf-campo{margin-bottom:var(--space-4);}
+  .pmo-root .inf-campo .lbl{font:var(--text-label);font-weight:700;color:var(--color-text-muted);margin-bottom:var(--space-1);}
+  .pmo-root .inf-campo p{margin:0;font-size:var(--font-size-body);line-height:1.6;white-space:pre-line;}
+  .pmo-root .inf-2{display:grid;grid-template-columns:1fr 1fr;gap:var(--space-5);}
+  .pmo-root .inf-areas,.pmo-root .inf-tags{display:flex;flex-wrap:wrap;gap:var(--space-2);}
+  .pmo-root .inf-tags{margin-bottom:var(--space-3);}
+  .pmo-root .inf-area,.pmo-root .inf-tag{padding:var(--space-1) var(--space-3);border-radius:var(--radius-pill);font:var(--text-label);}
+  .pmo-root .inf-area{background:var(--color-card);}
+  .pmo-root .inf-tag{background:var(--color-surface);font-weight:700;}
+  .pmo-root .inf-vazio{margin:0;font-size:var(--font-size-body);color:var(--color-text-muted);}
+  .pmo-root .inf-linha{list-style:none;margin:0 0 var(--space-4);padding:0;}
+  .pmo-root .inf-linha li{position:relative;padding:0 0 var(--space-4) var(--space-6);font-size:var(--font-size-body);}
+  .pmo-root .inf-linha li::before{content:"";position:absolute;left:var(--space-1);top:6px;width:10px;height:10px;border-radius:50%;background:var(--color-primary);}
+  .pmo-root .inf-linha li:not(:last-child)::after{content:"";position:absolute;left:var(--space-2);top:18px;bottom:2px;width:2px;background:var(--color-border);}
+  .pmo-root .inf-linha small{display:block;margin-top:var(--space-1);font:var(--text-small);color:var(--color-text-muted);}
+  .pmo-root .inf-lado{display:grid;gap:var(--space-4);}
+  .pmo-root .inf-dados{margin:0;display:grid;grid-template-columns:auto 1fr;gap:var(--space-3) var(--space-4);align-items:center;font-size:var(--font-size-body);}
+  .pmo-root .inf-dados dt{font:var(--text-label);color:var(--color-text-muted);}
+  .pmo-root .inf-dados dd{margin:0;display:flex;justify-content:flex-end;align-items:center;flex-wrap:wrap;gap:var(--space-2);font-weight:700;text-align:right;}
+  .pmo-root .inf-dados select{height:36px;width:auto;padding-top:0;padding-bottom:0;font-weight:700;}
+  .pmo-root .inf-dados input{height:34px;width:160px;}
+  .pmo-root .inf-link{border:0;background:none;padding:0;font:var(--text-label);font-weight:700;color:var(--color-primary);cursor:pointer;text-decoration:underline;text-underline-offset:2px;}
+  .pmo-root .inf-nota{font:var(--text-small);color:var(--color-text-muted);}
+  .pmo-root .inf-sub{margin:0 0 var(--space-2);font:var(--text-small);color:var(--color-text-muted);}
+  .pmo-root .inf-acesso h4{margin:var(--space-5) 0 var(--space-1);font:var(--text-label);font-weight:700;}
+  .pmo-root .inf-acesso > .inf-sub:first-of-type{margin-bottom:0;}
+  .pmo-root .inf-acesso select{height:36px;}
+  .pmo-root .inf-pessoa{display:flex;justify-content:space-between;align-items:center;gap:var(--space-2);padding:var(--space-2) 0;border-bottom:1px solid var(--color-border);font-size:var(--font-size-body);overflow-wrap:anywhere;}
+  .pmo-root .inf-pessoa button{flex-shrink:0;display:grid;place-items:center;width:28px;height:28px;padding:0;border:0;border-radius:50%;background:none;color:var(--color-text-muted);cursor:pointer;}
+  .pmo-root .inf-pessoa button:hover{background:var(--color-surface);color:var(--color-text);}
+  .pmo-root .inf-pessoa svg{width:12px;height:12px;}
+  .pmo-root .inf-add{display:flex;gap:var(--space-2);margin-top:var(--space-2);}
+  .pmo-root .inf-add input{height:34px;flex:1;min-width:0;}
+  /* Em tela estreita: "Dados do projeto" no topo; os outros cartões depois do conteúdo. */
+  @media (max-width:1100px){
+    .pmo-root .inf{display:flex;flex-direction:column;gap:var(--space-5);}
+    .pmo-root .inf-lado{display:contents;}
+    .pmo-root .inf-lado > :first-child{order:-1;}
+  }
+  @media (max-width:640px){
+    .pmo-root .inf-2{grid-template-columns:minmax(0,1fr);}
+    .pmo-root .inf-pessoa button{width:44px;height:44px;} .pmo-root .inf-add input,.pmo-root .inf-add .btn{min-height:44px;}
+  }
+
   /* ===== LISTA DE PROJETOS (Kanban, Gantt e tabela) ===== */
   .pmo-root .proj-barra{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2) var(--space-3);margin-bottom:var(--space-3);}
   .pmo-root .proj-barra select{height:38px;width:auto;}

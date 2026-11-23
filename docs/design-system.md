@@ -87,6 +87,7 @@ As cores "luz" são vivas e servem só para pontos e para o farol. Para texto, u
 | Status do projeto | `.proj-status` | Texto neutro com ícone (relógio, tracejado, visto, x). Nunca usa as cores do farol, para não competir com ele. |
 | Cabeçalho do projeto | `.proj-head` + `.farol` | Só no topo da tela de um projeto. |
 | Fases | `ol.fases` com `li.feita` / `li.atual` | Logo abaixo do cabeçalho do projeto. |
+| Aba Informação do projeto | `.inf` (conteúdo + `.inf-lado`), `.inf-sobre`, `.inf-linha`, `.inf-dados`, `.inf-acesso` | Montada em `src/lib/projeto-informacao.js`. À esquerda, o que o projeto é (objetivo, motivo, escopo, critérios e áreas do TAP; campos vazios ficam de fora) e a linha do tempo da origem. À direita, cartões cinza: dados curtos (`dl.inf-dados`, rótulo à esquerda e valor à direita), OI e pedidos, e "Quem acessa" só para o admin (equipe vinculada, participantes e acesso a documentos). O farol fica só no cabeçalho. Abaixo de 1100px vira uma coluna, com "Dados do projeto" no topo. |
 | Painel | `.panel` + `h3` | Agrupar um assunto. Título em frase normal ("Riscos abertos"), nunca em maiúsculas. |
 | Botão principal | `.btn.btn-primary` | Uma ação principal por tela. |
 | Botão secundário | `.btn.btn-ghost` | Demais ações. |
