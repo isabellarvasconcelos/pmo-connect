@@ -2,6 +2,7 @@ import { api } from '@/api/client';
 import { parseExcelCronograma } from '@/lib/pmo-excel-import';
 import { STATUS as STATUS_PROJETO, filtrarProjetos, ordenarProjetos, agruparKanban, escalaGantt, podeMoverPara, kanbanHtml, filtrosAtivos, FILTROS_DO_PAINEL, statusHtml, farolHtml, pessoaHtml, statusDe, farolDe } from '@/lib/projetos-lista';
 import { informacaoHtml } from '@/lib/projeto-informacao';
+import { montarTAP } from '@/lib/tap-pdf';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
 import * as XLSX from 'xlsx';
@@ -513,48 +514,24 @@ async function exportarStatusReportPDF(p){
 }
 
 /* ===================== TAP PDF ===================== */
-function exportarTAPPDF(p){
-  const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
-  const margin = 18, pageW = pdf.internal.pageSize.getWidth();
-  const usableW = pageW - margin*2;
-  let y = 20;
-  pdf.setFontSize(16); pdf.setTextColor(131,32,35);
-  pdf.text('Termo de Abertura do Projeto (TAP)', margin, y); y += 8;
-  pdf.setFontSize(11); pdf.setTextColor(40);
-  pdf.text(`${p.nome||''} — ${p.codigo||''}`, margin, y); y += 5;
-  pdf.setFontSize(9); pdf.setTextColor(120);
-  pdf.text(`Empresa: ${p.emp||'-'}  |  Solicitante: ${p.solicitanteNome||p.responsavel||'-'}  |  Data: ${p.dataAberturaPMO||new Date().toLocaleDateString('pt-BR')}`, margin, y); y += 4;
-  pdf.setDrawColor(200); pdf.line(margin, y, pageW-margin, y); y += 6;
-  const section = (titulo, texto) => {
-    if(y > 265){ pdf.addPage(); y = 20; }
-    pdf.setFontSize(10); pdf.setTextColor(131,32,35); pdf.setFont(undefined,'bold');
-    pdf.text(titulo, margin, y); y += 5;
-    pdf.setFontSize(9.5); pdf.setTextColor(40); pdf.setFont(undefined,'normal');
-    const lines = pdf.splitTextToSize(texto||'a definir', usableW);
-    lines.forEach(l=>{ if(y>270){pdf.addPage();y=20;} pdf.text(l, margin, y); y+=4.5; });
-    y += 3;
-  };
-  section('Objetivo', p.objetivo);
-  section('Justificativa', p.justificativa);
-  section('Escopo', p.escopo);
-  section('Fora de Escopo', p.foraEscopo);
-  section('Critérios de Aceitação', p.criterios);
-  section('Áreas Impactadas', (p.areasImpactadas||[]).join(', '));
-  // Recursos
-  if(y > 230){ pdf.addPage(); y = 20; }
-  pdf.setFontSize(10); pdf.setTextColor(131,32,35); pdf.setFont(undefined,'bold');
-  pdf.text('Custo Estimado do Projeto', margin, y); y += 5;
-  pdf.setFontSize(9); pdf.setTextColor(40); pdf.setFont(undefined,'normal');
-  (p.recursos||[]).forEach(r=>{
-    const val = parseFloat(r.qtd||1)*parseFloat(r.valorUnit||r.valor||0);
-    pdf.text(`• ${r.nome||'—'}  |  Qtd: ${r.qtd||1}  |  Unitário: ${fmtBRL(parseFloat(r.valorUnit||r.valor||0))}  |  Total: ${fmtBRL(val)}`, margin, y); y+=4.5;
-  });
-  const total = getCustoTotal(p);
-  pdf.setFont(undefined,'bold'); pdf.text(`Total: ${fmtBRL(total)}`, margin, y); y += 6;
-  if(p.aprovadorSolicitacao){ section('Aprovação', `Aprovado por ${p.aprovadorSolicitacao} em ${p.dataAprovacaoSolicitacao||'-'}`); }
-  if(p.pmoAprovador){ section('Abertura PMO', `Aberto por ${p.pmoAprovador} em ${p.dataAberturaPMO||'-'} — Criticidade: ${p.criticidadeLabel||'-'} (${(p.criticidade||0).toFixed(2)})`); }
-  pdf.save('TAP_'+(p.codigo||p.id)+'.pdf');
-  toast('TAP exportado em PDF.');
+// O documento é montado em tap-pdf.js. Aqui só entra o logo branco (SVG desenhado num canvas, em PNG).
+let logoTAP = null;
+async function carregarLogoTAP(){
+  if(logoTAP) return logoTAP;
+  const img = new Image(); img.src = '/logo-branco.svg';
+  await img.decode();
+  const canvas = document.createElement('canvas'); canvas.width = 532; canvas.height = 128;
+  canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+  logoTAP = { dados: canvas.toDataURL('image/png'), proporcao: canvas.width / canvas.height };
+  return logoTAP;
+}
+async function exportarTAPPDF(p){
+  let logo = null;
+  try{ logo = await carregarLogoTAP(); }catch(e){ console.warn('Logo do TAP:', e); }
+  try{
+    montarTAP(p, { logo }).save('TAP_'+(p.codigo||p.id)+'.pdf');
+    toast('TAP exportado em PDF.');
+  }catch(e){ console.error(e); toast('Não foi possível gerar o TAP: '+(e.message||e)+'. Tente de novo.'); }
 }
 
 const FAROL_ORDEM = {vermelho:3, amarelo:2, verde:1, cinza:0};

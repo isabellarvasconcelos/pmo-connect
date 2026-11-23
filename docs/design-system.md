@@ -67,6 +67,7 @@ As cores "luz" são vivas e servem só para pontos e para o farol. Para texto, u
 - **Logo:** na moldura (barra superior e barra do celular) entra sempre `logo-branco.svg`. Nas telas claras (login, privacidade), as duas imagens ficam no HTML com as classes `logo-claro` e `logo-escuro`, e o CSS mostra a certa.
 - **Gantt:** as variáveis `--g-*` do Frappe Gantt apontam para os tokens, em `.pmo-root`.
 - **PDF:** a exportação troca para o tema claro durante a captura, para o documento sair sempre em fundo branco.
+- **TAP em PDF** (`src/lib/tap-pdf.js`): desenhado em vetor, sempre claro. Faixa marinho no topo com `logo-branco.svg`, quadro cinza com a identificação, títulos de seção no azul da marca, custo e aprovações em tabela, três linhas de assinatura e rodapé com código, data e "Página X de Y". Como o PDF não lê variáveis de CSS, as cores ficam no próprio arquivo, copiadas dos tokens do tema claro; se um token mudar, atualize lá também.
 - **Regra:** nunca use cor fixa (`#hex`, `white`, `bg-white`, `text-slate-*`) nem primitivo direto em tela. Se faltar um token, crie o semântico com valor para os dois temas.
 - **Contraste:** azul da marca sobre branco 4,8:1 e branco sobre ele 4,8:1; texto secundário (`#4A5E67`) 6,6:1 no claro. No escuro, texto 13,9:1; texto secundário 7,2:1; verde, âmbar e vermelho sobre o fundo de status de 5,4 a 6,7:1.
 
