@@ -67,6 +67,7 @@ As cores "luz" são vivas e servem só para pontos e para o farol. Para texto, u
 - **Logo:** na moldura (barra superior e barra do celular) entra sempre `logo-branco.svg`. Nas telas claras (login, privacidade), as duas imagens ficam no HTML com as classes `logo-claro` e `logo-escuro`, e o CSS mostra a certa.
 - **Gantt:** as variáveis `--g-*` do Frappe Gantt apontam para os tokens, em `.pmo-root`.
 - **PDF:** a exportação troca para o tema claro durante a captura, para o documento sair sempre em fundo branco.
+- **TAP em PDF** (`src/lib/tap-pdf.js`): desenhado em vetor, sempre claro. Faixa marinho no topo com `logo-branco.svg`, quadro cinza com a identificação, títulos de seção no azul da marca, custo e aprovações em tabela, três linhas de assinatura e rodapé com código, data e "Página X de Y". Como o PDF não lê variáveis de CSS, as cores ficam no próprio arquivo, copiadas dos tokens do tema claro; se um token mudar, atualize lá também.
 - **Regra:** nunca use cor fixa (`#hex`, `white`, `bg-white`, `text-slate-*`) nem primitivo direto em tela. Se faltar um token, crie o semântico com valor para os dois temas.
 - **Contraste:** azul da marca sobre branco 4,8:1 e branco sobre ele 4,8:1; texto secundário (`#4A5E67`) 6,6:1 no claro. No escuro, texto 13,9:1; texto secundário 7,2:1; verde, âmbar e vermelho sobre o fundo de status de 5,4 a 6,7:1.
 
@@ -87,6 +88,7 @@ As cores "luz" são vivas e servem só para pontos e para o farol. Para texto, u
 | Status do projeto | `.proj-status` | Texto neutro com ícone (relógio, tracejado, visto, x). Nunca usa as cores do farol, para não competir com ele. |
 | Cabeçalho do projeto | `.proj-head` + `.farol` | Só no topo da tela de um projeto. |
 | Fases | `ol.fases` com `li.feita` / `li.atual` | Logo abaixo do cabeçalho do projeto. |
+| Aba Informação do projeto | `.inf` (conteúdo + `.inf-lado`), `.inf-sobre`, `.inf-linha`, `.inf-dados`, `.inf-acesso` | Montada em `src/lib/projeto-informacao.js`. À esquerda, o que o projeto é (objetivo, motivo, escopo, critérios e áreas do TAP; campos vazios ficam de fora) e a linha do tempo da origem. À direita, cartões cinza: dados curtos (`dl.inf-dados`, rótulo à esquerda e valor à direita), OI e pedidos, e "Quem acessa" só para o admin (equipe vinculada, participantes e acesso a documentos). O farol fica só no cabeçalho. Abaixo de 1100px vira uma coluna, com "Dados do projeto" no topo. |
 | Painel | `.panel` + `h3` | Agrupar um assunto. Título em frase normal ("Riscos abertos"), nunca em maiúsculas. |
 | Botão principal | `.btn.btn-primary` | Uma ação principal por tela. |
 | Botão secundário | `.btn.btn-ghost` | Demais ações. |

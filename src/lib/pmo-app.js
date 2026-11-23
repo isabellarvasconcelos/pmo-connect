@@ -1,6 +1,8 @@
 import { api } from '@/api/client';
 import { parseExcelCronograma } from '@/lib/pmo-excel-import';
 import { STATUS as STATUS_PROJETO, filtrarProjetos, ordenarProjetos, agruparKanban, escalaGantt, podeMoverPara, kanbanHtml, filtrosAtivos, FILTROS_DO_PAINEL, statusHtml, farolHtml, pessoaHtml, statusDe, farolDe } from '@/lib/projetos-lista';
+import { informacaoHtml } from '@/lib/projeto-informacao';
+import { montarTAP } from '@/lib/tap-pdf';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
 import * as XLSX from 'xlsx';
@@ -121,6 +123,7 @@ let projetosVisao = (()=>{ try{ const v=localStorage.getItem('pmo_projetos_visao
 let projetosAgrupar = 'fase';
 let projetosOrdem = {k:'nome', asc:true};
 let equipes = [];
+let editandoCodigoId = null; // projeto com o código em edição na aba Informação
 let equipeMembros = {};
 let configUserEmail = null;
 let formRecursos = [{nome:'', qtd:1, valorUnit:0}];
@@ -511,48 +514,24 @@ async function exportarStatusReportPDF(p){
 }
 
 /* ===================== TAP PDF ===================== */
-function exportarTAPPDF(p){
-  const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
-  const margin = 18, pageW = pdf.internal.pageSize.getWidth();
-  const usableW = pageW - margin*2;
-  let y = 20;
-  pdf.setFontSize(16); pdf.setTextColor(131,32,35);
-  pdf.text('Termo de Abertura do Projeto (TAP)', margin, y); y += 8;
-  pdf.setFontSize(11); pdf.setTextColor(40);
-  pdf.text(`${p.nome||''} — ${p.codigo||''}`, margin, y); y += 5;
-  pdf.setFontSize(9); pdf.setTextColor(120);
-  pdf.text(`Empresa: ${p.emp||'-'}  |  Solicitante: ${p.solicitanteNome||p.responsavel||'-'}  |  Data: ${p.dataAberturaPMO||new Date().toLocaleDateString('pt-BR')}`, margin, y); y += 4;
-  pdf.setDrawColor(200); pdf.line(margin, y, pageW-margin, y); y += 6;
-  const section = (titulo, texto) => {
-    if(y > 265){ pdf.addPage(); y = 20; }
-    pdf.setFontSize(10); pdf.setTextColor(131,32,35); pdf.setFont(undefined,'bold');
-    pdf.text(titulo, margin, y); y += 5;
-    pdf.setFontSize(9.5); pdf.setTextColor(40); pdf.setFont(undefined,'normal');
-    const lines = pdf.splitTextToSize(texto||'a definir', usableW);
-    lines.forEach(l=>{ if(y>270){pdf.addPage();y=20;} pdf.text(l, margin, y); y+=4.5; });
-    y += 3;
-  };
-  section('Objetivo', p.objetivo);
-  section('Justificativa', p.justificativa);
-  section('Escopo', p.escopo);
-  section('Fora de Escopo', p.foraEscopo);
-  section('Critérios de Aceitação', p.criterios);
-  section('Áreas Impactadas', (p.areasImpactadas||[]).join(', '));
-  // Recursos
-  if(y > 230){ pdf.addPage(); y = 20; }
-  pdf.setFontSize(10); pdf.setTextColor(131,32,35); pdf.setFont(undefined,'bold');
-  pdf.text('Custo Estimado do Projeto', margin, y); y += 5;
-  pdf.setFontSize(9); pdf.setTextColor(40); pdf.setFont(undefined,'normal');
-  (p.recursos||[]).forEach(r=>{
-    const val = parseFloat(r.qtd||1)*parseFloat(r.valorUnit||r.valor||0);
-    pdf.text(`• ${r.nome||'—'}  |  Qtd: ${r.qtd||1}  |  Unitário: ${fmtBRL(parseFloat(r.valorUnit||r.valor||0))}  |  Total: ${fmtBRL(val)}`, margin, y); y+=4.5;
-  });
-  const total = getCustoTotal(p);
-  pdf.setFont(undefined,'bold'); pdf.text(`Total: ${fmtBRL(total)}`, margin, y); y += 6;
-  if(p.aprovadorSolicitacao){ section('Aprovação', `Aprovado por ${p.aprovadorSolicitacao} em ${p.dataAprovacaoSolicitacao||'-'}`); }
-  if(p.pmoAprovador){ section('Abertura PMO', `Aberto por ${p.pmoAprovador} em ${p.dataAberturaPMO||'-'} — Criticidade: ${p.criticidadeLabel||'-'} (${(p.criticidade||0).toFixed(2)})`); }
-  pdf.save('TAP_'+(p.codigo||p.id)+'.pdf');
-  toast('TAP exportado em PDF.');
+// O documento é montado em tap-pdf.js. Aqui só entra o logo branco (SVG desenhado num canvas, em PNG).
+let logoTAP = null;
+async function carregarLogoTAP(){
+  if(logoTAP) return logoTAP;
+  const img = new Image(); img.src = '/logo-branco.svg';
+  await img.decode();
+  const canvas = document.createElement('canvas'); canvas.width = 532; canvas.height = 128;
+  canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+  logoTAP = { dados: canvas.toDataURL('image/png'), proporcao: canvas.width / canvas.height };
+  return logoTAP;
+}
+async function exportarTAPPDF(p){
+  let logo = null;
+  try{ logo = await carregarLogoTAP(); }catch(e){ console.warn('Logo do TAP:', e); }
+  try{
+    montarTAP(p, { logo }).save('TAP_'+(p.codigo||p.id)+'.pdf');
+    toast('TAP exportado em PDF.');
+  }catch(e){ console.error(e); toast('Não foi possível gerar o TAP: '+(e.message||e)+'. Tente de novo.'); }
 }
 
 const FAROL_ORDEM = {vermelho:3, amarelo:2, verde:1, cinza:0};
@@ -1420,87 +1399,7 @@ function viewDetalhe(){
   let tabContent = '';
 
   if(currentTab==='informacao'){
-    const ois = ensureCustosOI(p);
-    const numsOI = ois.length ? ois.map(o=>`${o.tipoCusto==='PC'?'PC ':'OI '}${o.numero||'(sem número)'}`).join(', ') : 'Nenhuma OI cadastrada';
-    tabContent = `
-      <div class="meta-grid">
-        <div class="meta-box"><div class="lbl">Responsável</div><div class="val">${p.responsavel}</div></div>
-        <div class="meta-box"><div class="lbl">Farol</div><div class="val"><span class="farol-pill ${p.farol}"><span class="dot ${p.farol}"></span>${STATUS_LABEL[p.farol]}</span></div></div>
-        <div class="meta-box"><div class="lbl">Status</div><div class="val">${isAdmin() ? `<select data-action="alterar-status" aria-label="Status do projeto" data-id="${p.id}" class="in-full"><option value="Backlog" ${p.status==='Backlog'?'selected':''}>Backlog</option><option value="Em andamento" ${p.status==='Em andamento'?'selected':''}>Em andamento</option><option value="Concluído" ${p.status==='Concluído'?'selected':''}>Concluído</option><option value="Cancelado" ${p.status==='Cancelado'?'selected':''}>Cancelado</option></select>` : escapeHtml(p.status||'Backlog')}</div></div>
-        <div class="meta-box"><div class="lbl">Data Início</div><div class="val">${p.dataInicio}</div></div>
-        <div class="meta-box"><div class="lbl">Data Fim</div><div class="val">${p.dataFim}</div></div>
-        <div class="meta-box"><div class="lbl">Equipe</div><div class="val">${p.equipe_id ? (equipes.find(e=>e.id===p.equipe_id)||{}).nome || '—' : '—'}</div></div>
-      </div>
-      <div class="panel mt-2"><h3>OI e pedidos de compra</h3><div class="t-label">${numsOI}</div></div>
-      ${typeof p.criticidade==='number' ? `<div class="panel"><h3>Abertura do projeto (PMO)</h3>
-        <div style="font-size:12.5px;line-height:2;">
-          Criticidade: <b style="color:${p.criticidadeLabel==='Alta'?'var(--vermelho)':p.criticidadeLabel==='Média'?'var(--amarelo)':'var(--verde)'};">${p.criticidade.toFixed(2)} — ${p.criticidadeLabel}</b><br>
-          Código: <b>${p.codigo}</b><br>
-          Aberto por: <b>${p.pmoAprovador||'a definir'}</b> em ${p.dataAberturaPMO||'a definir'}<br>
-          Aprovado por: ${p.aprovadorSolicitacao||'a definir'} em ${p.dataAprovacaoSolicitacao||'a definir'}
-        </div>
-        <button class="btn btn-ghost btn-sm mt-3" data-action="exportar-tap" data-id="${p.id}">Exportar TAP (PDF)</button>
-      </div>` : ''}
-      ${isAdmin() ? `
-      <div class="panel mt-2">
-        <h3>Dados do projeto</h3>
-        <div class="field"><label>Código</label><input type="text" id="editCodigo-${p.id}" value="${escapeHtml(p.codigo||'')}"></div>
-        <button class="btn btn-primary btn-sm mt-2" data-action="salvar-dados-projeto" data-id="${p.id}">Salvar</button>
-      </div>
-      <div class="panel mt-2">
-        <h3>Quem vê este projeto</h3>
-        <div class="sr-sub">Usuários comuns veem apenas projetos em que participam.</div>
-        ${(p.equipe||[]).length ? (p.equipe||[]).map(email=>`<div class="doc-row"><span class="doc-name">${email}</span><button class="btn-del" aria-label="Remover" data-action="del-equipe" data-id="${p.id}" data-email="${email}">✕</button></div>`).join('') : '<div class="empty left">Nenhum participante alocado.</div>'}
-        <div class="field" style="display:flex;gap:8px;align-items:flex-end;margin-top:12px;">
-          <div class="grow"><label>Adicionar e-mail do participante</label><input type="email" id="novaEquipe-${p.id}" placeholder="usuario@empresa.com"></div>
-          <button class="btn btn-primary btn-sm" data-action="add-equipe" data-id="${p.id}">Adicionar</button>
-        </div>
-      </div>
-      <div class="panel mt-2">
-  <h3>Acesso à aba Documentos</h3>
-
-  <div class="sr-sub">
-    Além de admins, estes e-mails também poderão ver a aba Documentos.
-  </div>
-
-  ${(p.docAcessos||[]).length
-    ? (p.docAcessos||[]).map(email=>`
-      <div class="doc-row">
-        <span class="doc-name">${email}</span>
-        <button
-          class="btn-del"
-          data-action="del-doc-acesso"
-          data-id="${p.id}"
-          data-email="${email}">
-          ✕
-        </button>
-      </div>
-    `).join('')
-    : '<div class="empty left">Nenhum acesso extra cadastrado.</div>'
-  }
-
-  <div class="field mt-3">
-    <label for="novaDocAcesso-${p.id}">
-      adicionar e-mail com acesso a documentos
-    </label>
-
-    <div style="display:flex;gap:8px;align-items:flex-end;">
-      <input
-        type="email"
-        id="novaDocAcesso-${p.id}"
-        placeholder="ex.: usuario@empresa.com"
-        class="grow">
-
-      <button
-        class="btn btn-primary btn-sm"
-        data-action="add-doc-acesso"
-        data-id="${p.id}">
-        Adicionar
-      </button>
-    </div>
-  </div>
-</div>` : ''}
-    `;
+    tabContent = informacaoHtml(p, {admin:isAdmin(), equipes, ois:ensureCustosOI(p), editandoCodigo:editandoCodigoId===p.id});
   } else if(currentTab==='documentos'){
     if(!canViewDocs(p) && !isAdmin()){
       tabContent = '<div class="empty">Você não tem acesso à aba de Documentos. Solicite ao administrador.</div>';
@@ -1989,7 +1888,8 @@ export function initPMOApp() {
     else if(action==='alternar-tema'){ alternarTema(); }
     else if(action==='dash-farol'){ const k=el.dataset.farol; dashFarol = dashFarol===k ? '' : k; render(); const alvo=document.querySelector('.legend-filtro button[data-farol="'+k+'"]'); if(alvo) alvo.focus(); }
     else if(action==='calcular-projeto'){ const p=portfolio.find(x=>x.id===el.dataset.id); if(!p) return; const m=calcularMetricas(p); p._metricas=m; p.farol=m.farolGeral; try{ await api.entities.Projeto.update(p.id, {farol:m.farolGeral, custoPrevisto:m.tapTotal, custoRealizado:m.realTotal, prazoPrevisto:m.prevPond, prazoRealizado:m.realPond}); }catch(e){} toast('Farol: '+STATUS_LABEL[m.farolGeral]); render(); }
-    else if(action==='salvar-dados-projeto'){ const p=portfolio.find(x=>x.id===el.dataset.id); if(!p) return; const codEl=document.getElementById('editCodigo-'+p.id); const newCode=(codEl?codEl.value:'').trim(); if(!newCode){ toast('Informe o Código.'); return; } if(portfolio.some(x=>x.id!==p.id && (x.codigo||'').trim().toLowerCase()===newCode.toLowerCase())){ toast('Código de projeto já existente'); return; } try{ await api.entities.Projeto.update(p.id, {codigo:newCode}); p.codigo=newCode; toast('Código do projeto salvo.'); }catch(e){ toast('Erro: '+(e.message||e)); } render(); }
+    else if(action==='editar-codigo'){ editandoCodigoId=currentProjectId; render(); focarDepois('#editCodigo-'+currentProjectId); }
+    else if(action==='salvar-dados-projeto'){ const p=portfolio.find(x=>x.id===el.dataset.id); if(!p) return; const codEl=document.getElementById('editCodigo-'+p.id); const newCode=(codEl?codEl.value:'').trim(); if(!newCode){ toast('Informe o Código.'); return; } if(portfolio.some(x=>x.id!==p.id && (x.codigo||'').trim().toLowerCase()===newCode.toLowerCase())){ toast('Código de projeto já existente'); return; } try{ await api.entities.Projeto.update(p.id, {codigo:newCode}); p.codigo=newCode; editandoCodigoId=null; toast('Código do projeto salvo.'); }catch(e){ toast('Erro: '+(e.message||e)); } render(); }
     else if(action==='exportar-pdf'){ const p=portfolio.find(x=>x.id===el.dataset.id); if(p) await exportarStatusReportPDF(p); }
     else if(action==='exportar-tap'){ const p=portfolio.find(x=>x.id===el.dataset.id); if(p) exportarTAPPDF(p); }
     else if(action==='add-diario'){ const txt=(document.getElementById('diarioTexto')||{}).value||''; if(!txt.trim()) return; const pid=el.dataset.id; try{ const rec=await api.entities.DiarioBordo.create({projeto_id:pid, autor:currentUser?currentUser.name:'Usuário', autor_email:currentUser?currentUser.email:'', texto:txt, data:new Date().toLocaleDateString('pt-BR')}); diarios[pid]=diarios[pid]||[]; diarios[pid].push(rec); toast('Apontamento registrado.'); }catch(e){ toast('Erro: '+(e.message||e)); } render(); }
@@ -2246,6 +2146,15 @@ export function initPMOApp() {
     if(el.dataset && el.dataset.filtro && el.dataset.filtro!=='busca'){ projetosFiltros[el.dataset.filtro] = el.value; projetosPage=0; render(); focarDepois('#'+el.id); }
   };
   document.addEventListener('change', projetosFiltroHandler);
+  // Aba Informação: a equipe vinculada muda na hora (só o admin vê o campo; o servidor confere).
+  const equipeProjetoHandler = async (ev) => {
+    const el = ev.target; const pid = el && el.dataset && el.dataset.equipeProjeto; if(!pid) return;
+    const p = portfolio.find(x=>x.id===pid); if(!p) return;
+    const anterior = p.equipe_id || '';
+    try{ await api.entities.Projeto.update(pid, {equipe_id:el.value}); p.equipe_id = el.value; toast(el.value ? 'Equipe vinculada: '+((equipes.find(e=>e.id===el.value)||{}).nome||'') : 'Projeto sem equipe vinculada.'); }
+    catch(e){ el.value = anterior; toast('Não foi possível mudar a equipe: '+(e.message||e)+'. Tente de novo.'); }
+  };
+  document.addEventListener('change', equipeProjetoHandler);
   // Kanban: arrastar um cartão para outra coluna de fase muda a fase do projeto.
   const limparAlvos = () => document.querySelectorAll('.proj-coluna.alvo').forEach(c=>c.classList.remove('alvo'));
   const arrastarInicio = (ev) => { const card = ev.target.closest && ev.target.closest('.proj-card[draggable="true"]'); if(!card) return; ev.dataTransfer.setData('text/plain', card.dataset.id); ev.dataTransfer.effectAllowed='move'; card.classList.add('arrastando'); };
@@ -2289,6 +2198,7 @@ export function initPMOApp() {
     document.removeEventListener('input', buscaHandler);
     document.removeEventListener('change', dashEmpresaHandler);
     document.removeEventListener('change', projetosFiltroHandler);
+    document.removeEventListener('change', equipeProjetoHandler);
     document.removeEventListener('dragstart', arrastarInicio);
     document.removeEventListener('dragover', arrastarSobre);
     document.removeEventListener('drop', arrastarSoltar);
