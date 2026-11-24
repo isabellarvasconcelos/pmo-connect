@@ -399,6 +399,60 @@ export const PMO_STYLES = `
   .pmo-root .bar-wrapper.gantt-pending .bar{fill:var(--bg-soft);stroke:var(--border);}
 
 
+  /* ===== ABA DOCUMENTOS DO PROJETO (projeto-documentos.js) ===== */
+  .pmo-root .dc-topo{display:flex;justify-content:space-between;align-items:flex-end;gap:var(--space-6);margin-bottom:var(--space-4);}
+  .pmo-root .dc-topo h3,.pmo-root .dc-titulo,.pmo-root .dc-form-cab h3{margin:0;font:var(--text-heading);}
+  .pmo-root .dc-topo p{margin:var(--space-1) 0 0;font-size:var(--font-size-body);color:var(--color-text-muted);}
+  .pmo-root .dc-prog{flex-shrink:0;min-width:200px;text-align:right;}
+  .pmo-root .dc-prog b{font-size:var(--font-size-stat);} .pmo-root .dc-prog span{margin-left:var(--space-2);font:var(--text-label);color:var(--color-text-muted);}
+  .pmo-root .dc-barra{height:6px;margin-top:var(--space-2);border-radius:var(--radius-pill);background:var(--color-track);overflow:hidden;}
+  .pmo-root .dc-barra i{display:block;height:100%;background:var(--color-primary);}
+  .pmo-root .dc-lista{display:grid;gap:var(--space-2);margin-bottom:var(--space-8);}
+  .pmo-root .dc-modelo{display:flex;align-items:center;gap:var(--space-4);padding:var(--space-4) var(--space-5);border:1px solid var(--color-border);border-radius:var(--radius-card);}
+  .pmo-root .dc-modelo.pendente{border-style:dashed;border-color:var(--color-primary);background:var(--color-primary-soft);}
+  .pmo-root .dc-modelo.futuro{background:var(--color-surface-muted);border-color:transparent;}
+  .pmo-root .dc-modelo.futuro .dc-info b{color:var(--color-text-muted);}
+  .pmo-root .dc-marca{flex-shrink:0;display:grid;place-items:center;width:28px;height:28px;border-radius:50%;border:2px solid var(--color-border-control);}
+  .pmo-root .dc-modelo.pronto .dc-marca{border-color:var(--color-status-ok);background:var(--color-status-ok);color:var(--color-on-status);}
+  .pmo-root .dc-modelo.futuro .dc-marca{border-style:dashed;}
+  .pmo-root .dc-marca svg{width:16px;height:16px;}
+  .pmo-root .dc-info{flex:1;min-width:0;}
+  .pmo-root .dc-info small{display:block;margin-bottom:2px;font:var(--text-small);font-weight:700;color:var(--color-text-muted);}
+  .pmo-root .dc-info b{display:block;font-size:var(--font-size-body);overflow-wrap:anywhere;}
+  .pmo-root .dc-info > span{font:var(--text-small);color:var(--color-text-muted);}
+  .pmo-root .dc-acoes{display:flex;align-items:center;gap:var(--space-3);flex-shrink:0;}
+  .pmo-root .dc-link{border:0;background:none;padding:0;font:var(--text-label);font-weight:700;color:var(--color-primary);cursor:pointer;text-decoration:underline;text-underline-offset:2px;}
+  .pmo-root .dc-x{display:grid;place-items:center;width:28px;height:28px;padding:0;border:0;border-radius:50%;background:none;color:var(--color-text-muted);cursor:pointer;}
+  .pmo-root .dc-x:hover{background:var(--color-surface-muted);color:var(--color-text);}
+  .pmo-root .dc-x svg{width:12px;height:12px;}
+  .pmo-root .dc-aberto{margin:0 0 var(--space-2) calc(var(--space-5) + 28px + var(--space-4));display:grid;gap:var(--space-3);}
+  .pmo-root .dc-campos{margin:0;display:grid;grid-template-columns:minmax(140px,220px) 1fr;gap:var(--space-3) var(--space-4);padding:var(--space-4);border-radius:var(--radius-card);background:var(--color-surface-muted);font-size:var(--font-size-body);}
+  .pmo-root .dc-campos dt{font:var(--text-label);font-weight:700;color:var(--color-text-muted);}
+  .pmo-root .dc-campos dd{margin:0;white-space:pre-wrap;line-height:1.5;}
+  .pmo-root .dc-versoes{display:grid;gap:var(--space-2);font-size:var(--font-size-body);}
+  .pmo-root .dc-versoes > b{font:var(--text-label);font-weight:700;color:var(--color-text-muted);}
+  .pmo-root .dc-versao{display:flex;justify-content:space-between;align-items:center;gap:var(--space-3);padding:var(--space-2) 0;border-bottom:1px solid var(--color-border);}
+  .pmo-root .dc-vazio{margin:0;font-size:var(--font-size-body);color:var(--color-text-muted);font-style:italic;}
+  .pmo-root .dc-titulo{margin-bottom:var(--space-3);} .pmo-root .dc-titulo span{font-weight:400;color:var(--color-text-muted);}
+  .pmo-root .dc-grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:var(--space-3);}
+  .pmo-root .dc-solta{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--space-1);min-height:150px;padding:var(--space-4);border:2px dashed var(--color-border-control);border-radius:var(--radius-card);text-align:center;color:var(--color-primary);cursor:pointer;}
+  .pmo-root .dc-solta:hover,.pmo-root .dc-solta.sobre{border-color:var(--color-primary);background:var(--color-primary-soft);}
+  .pmo-root .dc-solta:focus-within{outline:2px solid var(--color-focus);outline-offset:2px;}
+  .pmo-root .dc-solta svg{width:28px;height:28px;margin-bottom:var(--space-1);}
+  .pmo-root .dc-solta b{font-size:var(--font-size-body);color:var(--color-text);} .pmo-root .dc-solta span{font:var(--text-small);color:var(--color-text-muted);}
+  .pmo-root .dc-arq{display:flex;flex-direction:column;gap:var(--space-1);min-height:150px;padding:var(--space-4);border-radius:var(--radius-card);background:var(--color-card);}
+  .pmo-root .dc-ext{align-self:flex-start;margin-bottom:var(--space-2);padding:var(--space-1) var(--space-2);border-radius:var(--radius-control);background:var(--color-surface);font:var(--text-small);font-weight:800;color:var(--color-primary);}
+  .pmo-root .dc-arq b{font-size:var(--font-size-body);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .pmo-root .dc-arq > span{font:var(--text-small);color:var(--color-text-muted);}
+  .pmo-root .dc-arq .dc-acoes{margin-top:auto;justify-content:space-between;}
+  .pmo-root .dc-form-cab{display:flex;justify-content:space-between;align-items:center;gap:var(--space-3);margin-bottom:var(--space-4);}
+  @media (max-width:640px){
+    .pmo-root .dc-topo{flex-direction:column;align-items:stretch;} .pmo-root .dc-prog{text-align:left;}
+    .pmo-root .dc-modelo{flex-wrap:wrap;padding:var(--space-4);} .pmo-root .dc-acoes{width:100%;justify-content:flex-end;}
+    .pmo-root .dc-aberto{margin-left:0;} .pmo-root .dc-campos{grid-template-columns:minmax(0,1fr);}
+    .pmo-root .dc-x{width:44px;height:44px;} .pmo-root .dc-acoes .btn{min-height:44px;}
+  }
+
   /* ===== ABA INFORMAÇÃO DO PROJETO (projeto-informacao.js) ===== */
   .pmo-root .inf{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:var(--space-6);align-items:start;}
   .pmo-root .inf-sec + .inf-sec{margin-top:var(--space-6);padding-top:var(--space-6);border-top:1px solid var(--color-border);}

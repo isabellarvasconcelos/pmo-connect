@@ -353,3 +353,19 @@ describe('permissões de gravação', () => {
     await fora.post('/api/entities/solicitacoesAcesso').send({ email: 'outra@x.com' }).expect(403);
   });
 });
+
+describe('documentos do projeto', () => {
+  it('modelo aceita só as fases do projeto, e o documento guarda quem editou', async () => {
+    const admin = await signIn('g-admin-doc', 'admin@x.com');
+    await admin.post('/api/entities/DocumentoTemplate').send({ nome: 'Encerramento', codigo: 'DOC-9', fase: 'Fase inventada' }).expect(400);
+    const { body: modelo } = await admin.post('/api/entities/DocumentoTemplate').send({ nome: 'Encerramento', codigo: 'DOC-9', fase: 'Encerramento' }).expect(201);
+    expect(modelo.fase).toBe('Encerramento');
+    const { body: projeto } = await admin.post('/api/entities/Projeto').send({ nome: 'ERP', codigo: 'PRJ-1', unidade: 'TI' }).expect(201);
+    const { body: doc } = await admin.post('/api/entities/Documento').send({ projeto_id: projeto.id, template_id: modelo.id, valores: { Lições: 'a' } }).expect(201);
+    const { body: editado } = await admin
+      .put(`/api/entities/Documento/${doc.id}`)
+      .send({ valores: { Lições: 'b' }, atualizadoPor: 'Admin', dataAtualizacao: '23/11/2026' })
+      .expect(200);
+    expect(editado).toMatchObject({ valores: { Lições: 'b' }, atualizadoPor: 'Admin', dataAtualizacao: '23/11/2026' });
+  });
+});
