@@ -6,6 +6,7 @@ import { montarTAP } from '@/lib/tap-pdf';
 import { documentosHtml, modelosQueFaltam } from '@/lib/projeto-documentos';
 import { custosHtml, computeOI, lerReais } from '@/lib/projeto-custos';
 import { riscosHtml, novoRisco } from '@/lib/projeto-riscos';
+import { diarioHtml, novoApontamento, paraBR, CLASSIFICACOES } from '@/lib/projeto-diario';
 import { cronogramaHtml, calcTrabPlanejado, calcTrabConcluido, calcSPI, calcFarolSPI, FAROL_SPI_LABEL } from '@/lib/projeto-cronograma';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
@@ -134,6 +135,8 @@ let docTemplateAtivo = null;
 let docViewId = null;
 let riscoAbertoId = null; // registro aberto para editar na aba Riscos
 let riscoTipo = 'Todos'; let riscoSoAbertos = true; // filtros da aba Riscos
+let diarioClasse = ''; let diarioBusca = ''; let diarioEditandoId = null; // filtro, busca e apontamento em edição no Diário de bordo
+const diarioRascunhos = {}; // o que já foi digitado na caixa de registro, por projeto, para não sumir quando a tela redesenha
 let custoAbertoId = null; // custo aberto para editar na aba Custos
 let cronoAbertoId = null; // atividade aberta para editar na aba Cronograma
 let cronoVisao = (()=>{ try{ return localStorage.getItem('pmo_cronograma_visao')==='gantt'?'gantt':'tabela'; }catch(e){ return 'tabela'; } })();
@@ -298,7 +301,7 @@ async function loadData(){
   render();
 }
 const savePortfolio=async()=>{}; const savePendentes=async()=>{}; const saveAprovados=async()=>{};
-const saveDiarios=async()=>{}; const saveCronogramas=async()=>{}; const saveCustosOI=async()=>{};
+const saveCronogramas=async()=>{}; const saveCustosOI=async()=>{};
 const saveCondPagamento=async()=>{}; const saveAnexos=async()=>{}; const saveDocAnexos=async()=>{};
 const saveRegistroRiscos=async()=>{}; const saveTemplates=async()=>{}; const saveDocumentos=async()=>{}; const saveConfig=async()=>{};
 async function reloadSolicitacoes(){ try{ solicitacoesAcesso = await api.entities.solicitacoesAcesso.list(); }catch(e){ solicitacoesAcesso = []; } }
@@ -1444,11 +1447,7 @@ function viewDetalhe(){
   } else if(currentTab==='riscos'){
     tabContent = riscosHtml(p, { riscos:registroRiscos[p.id]||[], abertoId:riscoAbertoId, tipo:riscoTipo, soAbertos:riscoSoAbertos });
   } else if(currentTab==='diario'){
-    const entries = diarios[p.id] || [];
-    tabContent = `
-      ${entries.length ? entries.slice().reverse().map(e=>`<div class="diario-entry"><div class="de-meta">${e.data} — ${e.autor}</div>${e.texto}</div>`).join('') : '<div class="empty">Nenhum registro.</div>'}
-      <div class="diario-form"><textarea id="diarioTexto" placeholder="Registrar novo apontamento..."></textarea><button class="btn btn-primary" data-action="add-diario" data-id="${p.id}">Registrar</button></div>
-    `;
+    tabContent = diarioHtml(p, { apontamentos:diarios[p.id]||[], user:currentUser, classificacao:diarioClasse, busca:diarioBusca, editandoId:diarioEditandoId, rascunho:diarioRascunhos[p.id] });
   } else if(currentTab==='statusreport'){
     const cur = SR_FASES.indexOf(p.faseAtual);
     const steps = SR_FASES.map((f,i)=>{ const cls = i<cur ? 'done' : (i===cur ? 'current' : ''); return `<div class="sr-tl-step ${cls}"><div class="sr-tl-dot">${i<cur?'✓':(i+1)}</div><div class="sr-tl-name">${f}</div>${i===cur?'<div class="sr-aqui">Fase atual</div>':''}</div>`; }).join('');
@@ -1651,7 +1650,7 @@ export function initPMOApp() {
     else if(action==='projetos-farol'){ projetosFiltros.farol=el.dataset.farol; projetosPage=0; render(); focarDepois(`[data-action="projetos-farol"][data-farol="${el.dataset.farol}"]`); }
     else if(action==='projeto-mover-fase'){ await moverFaseProjeto(el.dataset.id, el.dataset.fase); }
     else if(action==='projetos-ordem'){ const k=el.dataset.ordem; projetosOrdem = {k, asc: projetosOrdem.k===k ? !projetosOrdem.asc : true}; render(); focarDepois(`[data-action="projetos-ordem"][data-ordem="${k}"]`); }
-    else if(action==='goto-project'){ currentView='detalhe'; currentProjectId=el.dataset.id; currentTab='informacao'; resetAumentoView(); render(); }
+    else if(action==='goto-project'){ currentView='detalhe'; currentProjectId=el.dataset.id; currentTab='informacao'; diarioClasse=''; diarioBusca=''; diarioEditandoId=null; resetAumentoView(); render(); }
     else if(action==='toggle-group'){ const g=el.dataset.group; treeOpen[g]=!treeOpen[g]; renderNav(); }
     else if(action==='toggle-nav-grupo'){ const g=el.dataset.grupo; navGrupos[g]=!navGrupos[g]; renderNav(); }
     else if(action==='nav-ver-todos'){ navTodos=true; renderNav(); }
@@ -1698,7 +1697,31 @@ export function initPMOApp() {
     else if(action==='salvar-dados-projeto'){ const p=portfolio.find(x=>x.id===el.dataset.id); if(!p) return; const codEl=document.getElementById('editCodigo-'+p.id); const newCode=(codEl?codEl.value:'').trim(); if(!newCode){ toast('Informe o Código.'); return; } if(portfolio.some(x=>x.id!==p.id && (x.codigo||'').trim().toLowerCase()===newCode.toLowerCase())){ toast('Código de projeto já existente'); return; } try{ await api.entities.Projeto.update(p.id, {codigo:newCode}); p.codigo=newCode; editandoCodigoId=null; toast('Código do projeto salvo.'); }catch(e){ toast('Erro: '+(e.message||e)); } render(); }
     else if(action==='exportar-pdf'){ const p=portfolio.find(x=>x.id===el.dataset.id); if(p) await exportarStatusReportPDF(p); }
     else if(action==='exportar-tap'){ const p=portfolio.find(x=>x.id===el.dataset.id); if(p) exportarTAPPDF(p); }
-    else if(action==='add-diario'){ const txt=(document.getElementById('diarioTexto')||{}).value||''; if(!txt.trim()) return; const pid=el.dataset.id; try{ const rec=await api.entities.DiarioBordo.create({projeto_id:pid, autor:currentUser?currentUser.name:'Usuário', autor_email:currentUser?currentUser.email:'', texto:txt, data:new Date().toLocaleDateString('pt-BR')}); diarios[pid]=diarios[pid]||[]; diarios[pid].push(rec); toast('Apontamento registrado.'); }catch(e){ toast('Erro: '+(e.message||e)); } render(); }
+    else if(action==='add-diario'){
+      const pid=el.dataset.id, form=el.closest('[data-diario-form]'), campo=(n)=>(form.querySelector(`[data-diario-novo="${n}"]`)||{}).value||'';
+      const { dados, erro } = novoApontamento({ projetoId:pid, texto:campo('texto'), dataISO:campo('data'), classificacao:campo('classificacao'), user:currentUser });
+      if(erro){ toast(erro); return; }
+      try{ const rec=await api.entities.DiarioBordo.create(dados); (diarios[pid]=diarios[pid]||[]).push(rec); }catch(e){ toast('Não foi possível registrar: '+(e.message||e)+'. O texto continua na caixa; tente de novo.'); return; }
+      delete diarioRascunhos[pid]; diarioClasse=''; diarioBusca=''; toast('Apontamento registrado.'); render(); focarDepois('[data-diario-novo="texto"]');
+    }
+    else if(action==='diario-classe'){ diarioClasse=el.dataset.classe; render(); focarDepois(`[data-action="diario-classe"][data-classe="${diarioClasse}"]`); }
+    else if(action==='editar-diario'){ diarioEditandoId=el.dataset.did; render(); focarDepois('[data-diario-ed="texto"]'); }
+    else if(action==='cancelar-diario'){ const did=diarioEditandoId; diarioEditandoId=null; render(); focarDepois(`[data-action="editar-diario"][data-did="${did}"]`); }
+    else if(action==='salvar-diario'){
+      const did=el.dataset.did, pid=currentProjectId, form=el.closest('.dj-item'), campo=(n)=>(form.querySelector(`[data-diario-ed="${n}"]`)||{}).value||'';
+      const texto=campo('texto').trim(), data=paraBR(campo('data')), classificacao=campo('classificacao');
+      if(!texto){ toast('Escreva a ocorrência antes de salvar.'); return; }
+      if(!data){ toast('Escolha a data da ocorrência.'); return; }
+      if(classificacao && !CLASSIFICACOES.includes(classificacao)){ toast('Escolha uma classificação da lista.'); return; }
+      try{ const rec=await api.entities.DiarioBordo.update(did, { texto, data, classificacao }); diarios[pid]=(diarios[pid]||[]).map(n=>n.id===did?{...n, ...rec}:n); }catch(e){ toast('Não foi possível salvar: '+(e.message||e)+'. Tente de novo.'); return; }
+      diarioEditandoId=null; toast('Apontamento atualizado.'); render(); focarDepois(`[data-action="editar-diario"][data-did="${did}"]`);
+    }
+    else if(action==='del-diario'){
+      const did=el.dataset.did, pid=currentProjectId;
+      if(!confirm('Apagar este apontamento do diário? Não dá para desfazer.')) return;
+      try{ await api.entities.DiarioBordo.delete(did); }catch(e){ toast('Não foi possível apagar: '+(e.message||e)+'. Tente de novo.'); return; }
+      diarios[pid]=(diarios[pid]||[]).filter(n=>n.id!==did); if(diarioEditandoId===did) diarioEditandoId=null; toast('Apontamento apagado.'); render();
+    }
     else if(action==='add-atividade'){ const pid=el.dataset.id; const list=cronogramas[pid]||[]; const last=list[list.length-1]; try{ const rec=await api.entities.CronogramaAtividade.create({projeto_id:pid, nome:'Nova Atividade', pred:last?last.id:'', inicioManual:toISO(new Date()), duracao:5, responsavel:'', progresso:0}); list.push(rec); cronoAbertoId=rec.id; }catch(e){ toast('Não foi possível criar a atividade: '+(e.message||e)+'. Tente de novo.'); return; } cronogramas[pid]=list; render(); focarDepois(`.cg-det [data-field="nome"][data-aid="${cronoAbertoId}"]`); }
     else if(action==='del-atividade'){ const pid=el.dataset.id, aid=el.dataset.aid; const list=cronogramas[pid]||[]; try{ await api.entities.CronogramaAtividade.delete(aid); }catch(e){ toast('Não foi possível apagar a atividade: '+(e.message||e)+'. Tente de novo.'); return; } if(cronoAbertoId===aid) cronoAbertoId=null; const affected=list.filter(a=>a.pred===aid); for(const a of affected){ try{ await api.entities.CronogramaAtividade.update(a.id,{pred:''}); }catch(e){} } cronogramas[pid]=list.filter(a=>a.id!==aid).map(a=>a.pred===aid?{...a,pred:''}:a); toast('Atividade removida.'); render(); }
     else if(action==='remover-anexo'){ const pid=el.dataset.id; if(anexos[pid]){ try{ await api.anexos.remover(anexos[pid].id); }catch(e){ toast('Não foi possível remover: '+(e.message||e)); return; } } delete anexos[pid]; toast('Planilha removida.'); render(); }
@@ -1951,6 +1974,9 @@ export function initPMOApp() {
   // Busca de projetos no menu: filtra a cada letra.
   const buscaHandler = (ev) => {
     if(ev.target && ev.target.id==='navBusca'){ navBusca = ev.target.value; renderNav(); }
+    if(ev.target && ev.target.id==='diarioBusca'){ diarioBusca = ev.target.value; render(); const b=document.getElementById('diarioBusca'); if(b){ b.focus(); b.setSelectionRange(b.value.length, b.value.length); } }
+    // Caixa de registro do diário: guarda o rascunho, sem redesenhar a tela.
+    if(ev.target && ev.target.dataset && ev.target.dataset.diarioNovo && currentProjectId){ (diarioRascunhos[currentProjectId] = diarioRascunhos[currentProjectId] || {})[ev.target.dataset.diarioNovo==='data'?'dataISO':ev.target.dataset.diarioNovo] = ev.target.value; }
     if(ev.target && ev.target.id==='projBusca'){ projetosFiltros.busca = ev.target.value; projetosPage=0; render(); const b=document.getElementById('projBusca'); if(b){ b.focus(); b.setSelectionRange(b.value.length, b.value.length); } }
   };
   document.addEventListener('input', buscaHandler);

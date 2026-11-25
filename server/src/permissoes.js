@@ -26,6 +26,11 @@ async function daEquipe({ user, antes, dados }) {
   return Boolean(antes);
 }
 
+// Diário de bordo: a equipe registra no próprio nome; editar e apagar é só de quem registrou.
+const registrouNoProprioNome = (user, dados) => !('autor_email' in dados) || normEmail(dados.autor_email) === normEmail(user.email);
+const foiQuemRegistrou = (user, antes) => normEmail(antes.created_by) === normEmail(user.email);
+const semTrocarAutoria = (dados) => !('autor' in dados) && !('autor_email' in dados);
+
 function soEtapaDoSolicitante(dados) {
   if ('solicitante_email' in dados) return false;
   if ('status' in dados && !STATUS_DO_SOLICITANTE.includes(dados.status)) return false;
@@ -48,7 +53,11 @@ async function aprovadorDaFase(user, pedido) {
 const REGRAS = {
   CronogramaAtividade: { criar: daEquipe, alterar: daEquipe, apagar: daEquipe },
   Risco: { criar: daEquipe, alterar: daEquipe, apagar: daEquipe },
-  DiarioBordo: { criar: daEquipe },
+  DiarioBordo: {
+    criar: async (ctx) => registrouNoProprioNome(ctx.user, ctx.dados) && daEquipe(ctx),
+    alterar: async (ctx) => foiQuemRegistrou(ctx.user, ctx.antes) && semTrocarAutoria(ctx.dados) && daEquipe(ctx),
+    apagar: async (ctx) => foiQuemRegistrou(ctx.user, ctx.antes) && daEquipe(ctx),
+  },
   SolicitacaoAumentoCusto: {
     criar: async ({ user, dados }) => {
       const { solicitante_email: email, ...resto } = dados;

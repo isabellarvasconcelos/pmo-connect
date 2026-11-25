@@ -24,7 +24,18 @@ const TYPE_CHECKS = {
   object: (v) => typeof v === 'object' && !Array.isArray(v),
 };
 
-// Validação leve: tipos e enums dos campos declarados, e obrigatórios na criação.
+// Formatos de texto aceitos em "format". data-br: dia que existe no calendário, em dd/mm/aaaa.
+const FORMATS = {
+  'data-br': (v) => {
+    const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(v);
+    if (!m) return false;
+    const [d, mes, a] = [Number(m[1]), Number(m[2]), Number(m[3])];
+    const dt = new Date(Date.UTC(a, mes - 1, d));
+    return dt.getUTCFullYear() === a && dt.getUTCMonth() === mes - 1 && dt.getUTCDate() === d;
+  },
+};
+
+// Validação leve: tipos, enums e formatos dos campos declarados, e obrigatórios na criação.
 // Campos fora do esquema são aceitos, como no Base44, para não perder dados que a tela envia.
 export function validate(schema, data, { partial }) {
   const errors = [];
@@ -35,6 +46,7 @@ export function validate(schema, data, { partial }) {
     const check = TYPE_CHECKS[def.type];
     if (check && !check(value)) errors.push(`${field} deve ser do tipo ${def.type}`);
     else if (def.enum && !def.enum.includes(value) && value !== '') errors.push(`${field} tem valor inválido`);
+    else if (def.format && FORMATS[def.format] && value !== '' && !FORMATS[def.format](value)) errors.push(`${field} tem formato inválido`);
   }
   if (!partial) {
     for (const field of schema.required || []) {

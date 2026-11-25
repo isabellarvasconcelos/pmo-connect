@@ -304,11 +304,40 @@ describe('permissões de gravação', () => {
     await membro.put(`/api/entities/Risco/${risco.id}`).send({ projeto_id: outro.id }).expect(403);
   });
 
-  it('diário de bordo só recebe novas anotações de quem não é admin', async () => {
+  it('diário de bordo: a equipe registra; só quem registrou ou o admin edita e apaga', async () => {
+    const { admin, membro, time, fora, projeto } = await cenario();
+    const { body: nota } = await membro
+      .post('/api/entities/DiarioBordo')
+      .send({ projeto_id: projeto.id, texto: 'Reunião feita', autor: 'Membro', autor_email: 'membro@x.com', classificacao: 'Decisão', data: '20/11/2026' })
+      .expect(201);
+    expect(nota).toMatchObject({ classificacao: 'Decisão', data: '20/11/2026', created_by: 'membro@x.com' });
+    await fora.post('/api/entities/DiarioBordo').send({ projeto_id: projeto.id, texto: 'x' }).expect(403);
+
+    await time.put(`/api/entities/DiarioBordo/${nota.id}`).send({ texto: 'Outra coisa' }).expect(403);
+    await time.del(`/api/entities/DiarioBordo/${nota.id}`).expect(403);
+    const { body: editada } = await membro.put(`/api/entities/DiarioBordo/${nota.id}`).send({ texto: 'Reunião feita com o fornecedor', classificacao: 'Comercial' }).expect(200);
+    expect(editada).toMatchObject({ texto: 'Reunião feita com o fornecedor', classificacao: 'Comercial' });
+    await admin.put(`/api/entities/DiarioBordo/${nota.id}`).send({ classificacao: 'Técnica' }).expect(200);
+    await membro.del(`/api/entities/DiarioBordo/${nota.id}`).expect(200);
+
+    const { body: doTime } = await time.post('/api/entities/DiarioBordo').send({ projeto_id: projeto.id, texto: 'Teste' }).expect(201);
+    await admin.del(`/api/entities/DiarioBordo/${doTime.id}`).expect(200);
+  });
+
+  it('diário de bordo: ninguém registra nem assina em nome de outra pessoa', async () => {
+    const { membro, time, projeto } = await cenario();
+    await time.post('/api/entities/DiarioBordo').send({ projeto_id: projeto.id, texto: 'x', autor_email: 'membro@x.com' }).expect(403);
+    const { body: nota } = await membro.post('/api/entities/DiarioBordo').send({ projeto_id: projeto.id, texto: 'x', autor_email: 'Membro@X.com' }).expect(201);
+    await membro.put(`/api/entities/DiarioBordo/${nota.id}`).send({ autor: 'Outra pessoa' }).expect(403);
+    await membro.put(`/api/entities/DiarioBordo/${nota.id}`).send({ autor_email: 'time@x.com' }).expect(403);
+  });
+
+  it('diário de bordo: classificação e data no formato do modelo', async () => {
     const { membro, projeto } = await cenario();
-    const { body: nota } = await membro.post('/api/entities/DiarioBordo').send({ projeto_id: projeto.id, texto: 'Reunião feita' }).expect(201);
-    await membro.put(`/api/entities/DiarioBordo/${nota.id}`).send({ texto: 'Outra coisa' }).expect(403);
-    await membro.del(`/api/entities/DiarioBordo/${nota.id}`).expect(403);
+    await membro.post('/api/entities/DiarioBordo').send({ projeto_id: projeto.id, texto: 'x', classificacao: 'Fofoca' }).expect(400);
+    await membro.post('/api/entities/DiarioBordo').send({ projeto_id: projeto.id, texto: 'x', data: '2026-11-20' }).expect(400);
+    await membro.post('/api/entities/DiarioBordo').send({ projeto_id: projeto.id, texto: 'x', data: '31/02/2026' }).expect(400);
+    await membro.post('/api/entities/DiarioBordo').send({ projeto_id: projeto.id, texto: 'x', classificacao: '' }).expect(201);
   });
 
   it('aumento de custo: a equipe pede e os aprovadores configurados agem na fase', async () => {
