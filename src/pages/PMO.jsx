@@ -11,22 +11,6 @@ export default function PMO() {
     styleEl.textContent = PMO_STYLES;
     document.head.appendChild(styleEl);
 
-    // Load Frappe Gantt script if not already present
-    let scriptEl = null;
-    let linkEl = null;
-    const ganttLoaded = typeof window.Gantt !== 'undefined';
-
-    if (!ganttLoaded) {
-      linkEl = document.createElement('link');
-      linkEl.rel = 'stylesheet';
-      linkEl.href = 'https://cdnjs.cloudflare.com/ajax/libs/frappe-gantt/1.2.1/frappe-gantt.min.css';
-      document.head.appendChild(linkEl);
-
-      scriptEl = document.createElement('script');
-      scriptEl.src = 'https://cdnjs.cloudflare.com/ajax/libs/frappe-gantt/1.2.1/frappe-gantt.umd.min.js';
-      document.head.appendChild(scriptEl);
-    }
-
     // Initialize the vanilla PMO app
     let cleanup = () => {};
     // Small delay to ensure container is rendered
@@ -38,8 +22,6 @@ export default function PMO() {
       clearTimeout(timer);
       cleanup();
       document.head.removeChild(styleEl);
-      if (linkEl) document.head.removeChild(linkEl);
-      if (scriptEl) document.head.removeChild(scriptEl);
     };
   }, []);
 

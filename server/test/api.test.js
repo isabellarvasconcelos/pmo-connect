@@ -179,6 +179,8 @@ describe('site em produção', () => {
     const page = await request(prodApp).get('/login').expect(200);
     expect(page.text).toContain('<title>PMO</title>');
     expect(page.headers['content-security-policy']).toContain('https://accounts.google.com/gsi/client');
+    // O Gantt é desenhado pelo próprio app: nenhum script de CDN é liberado.
+    expect(page.headers['content-security-policy']).not.toContain('cdnjs');
     await request(prodApp).get('/api/nao-existe').expect(404).expect('Content-Type', /json/);
   });
 });
