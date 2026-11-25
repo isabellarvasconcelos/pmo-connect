@@ -14,6 +14,7 @@ import jsPDF from 'jspdf';
 import * as XLSX from 'xlsx';
 import { loadAumentoSolicitacoes, renderAumentoCustoTab, handleAumentoClick, initAumentoGlobals, destroyAumentoGlobals, resetAumentoView, getAumentoSolicitacoes, todasAsSolicitacoes, abrirPedido } from '@/lib/pmo-aumento-custo';
 import { tapDoProjeto, pendentesDe, pendenciasHtml } from '@/lib/projeto-aumento';
+import { empresasDe, limitesDe, farolCusto as farolDeCusto, farolPrazo as farolDePrazo, rascunhoDe, validarRascunho, paraGravar, mudou, adicionarEmpresa, configuracaoHtml, reguaHtml } from '@/lib/configuracao';
 
 /* ===================== DADOS (seed) ===================== */
 const STATUS_LABEL = {verde:'No Prazo', amarelo:'Atenção', vermelho:'Atrasado', cinza:'A Definir'};
@@ -174,6 +175,8 @@ let dashFarol = '';     // farol escolhido na legenda do dashboard
 const RECENTES_CHAVE = 'pmo_projetos_recentes';
 let projetosRecentes = (()=>{ try{ const v=JSON.parse(localStorage.getItem(RECENTES_CHAVE)||'[]'); return Array.isArray(v)?v:[]; }catch(e){ return []; } })();
 let trocaAberta = false; let trocaBusca = '';
+// Configuração: rascunho que só vai para o banco ao salvar, seletor de aprovador aberto e busca dele.
+let cfgRascunho = null; let cfgAberto = null; let cfgBusca = ''; let cfgNovaEmpresa = '';
 let currentUser = null;
 
 async function loadCurrentUser(){
@@ -230,6 +233,8 @@ function renderPendingApproval(){
   `;
 }
 function isAdmin(){ return currentUser && currentUser.role==='admin'; }
+// Empresas da Configuração para o campo Empresa; a já escolhida continua na lista mesmo se saiu de lá.
+const opcoesEmpresa = (atual) => [...new Set([...empresasDe(siteConfig), ...(atual?[atual]:[])])].map(e=>`<option ${e===atual?'selected':''}>${escapeHtml(e)}</option>`).join('');
 const pedidosAguardandoVoce = () => currentUser ? pendentesDe(currentUser, siteConfig||{}, todasAsSolicitacoes(), { projetos:portfolio }) : [];
 function getVisiblePortfolio(){
   if(!currentUser || currentUser.role==='admin') return portfolio;
@@ -582,10 +587,8 @@ function calcularMetricas(p){
   const prevPond = acts.reduce((s,a)=>s+(a.prevista||0)*(a.duracao||1),0)/totalDur;
   const realPond = acts.reduce((s,a)=>s+(a.progresso||0)*(a.duracao||1),0)/totalDur;
   const deltaPrazo = realPond - prevPond;
-  let farolPrazo;
-  if(deltaPrazo >= -5) farolPrazo='verde';
-  else if(deltaPrazo >= -15) farolPrazo='amarelo';
-  else farolPrazo='vermelho';
+  const limites = limitesDe(siteConfig);
+  const farolPrazo = farolDePrazo(deltaPrazo, limites);
   const ois = ensureCustosOI(p).map(computeOI);
   // O TAP soma os pedidos de aumento de custo já aprovados (projeto-aumento.js).
   const tapTotal = tapDoProjeto(ois.reduce((s,o)=>s+(o.tap||0),0), getAumentoSolicitacoes(p.id)).total;
@@ -595,11 +598,7 @@ function calcularMetricas(p){
   const estouroPct = (tapTotal>0 && atualTotal>0) ? ((atualTotal/tapTotal)-1)*100 : null;
   // Quanto do TAP já foi gasto (informativo; não define o farol).
   const consumoPct = tapTotal>0 ? (realTotal/tapTotal)*100 : null;
-  let farolCusto;
-  if(estouroPct===null) farolCusto='cinza';
-  else if(estouroPct<=2) farolCusto='verde';
-  else if(estouroPct<=10) farolCusto='amarelo';
-  else farolCusto='vermelho';
+  const farolCusto = farolDeCusto(estouroPct, limites);
   const farolGeral = [farolPrazo, farolCusto].reduce((a,b)=> FAROL_ORDEM[b]>FAROL_ORDEM[a] ? b : a);
   return {prevPond:Math.round(prevPond), realPond:Math.round(realPond), deltaPrazo:Math.round(deltaPrazo), farolPrazo, tapTotal, atualTotal, realTotal, estouroPct, consumoPct, farolCusto, farolGeral, qtdAtividades:acts.length, qtdOIs:ois.length};
 }
@@ -768,7 +767,7 @@ function motivoAtencao(p){
   if(p.justificativa) return p.justificativa;
   const m = p._metricas || {}, partes = [];
   if(m.farolPrazo && m.farolPrazo!=='verde' && m.qtdAtividades) partes.push(`Avanço ${Math.abs(m.deltaPrazo)} pontos abaixo do previsto.`);
-  if(m.estouroPct!==null && m.estouroPct>2) partes.push(`Custo previsto ${brlCurto(m.atualTotal-m.tapTotal)} acima do TAP.`);
+  if(farolDeCusto(m.estouroPct, limitesDe(siteConfig))!=='verde' && m.estouroPct!==null) partes.push(`Custo previsto ${brlCurto(m.atualTotal-m.tapTotal)} acima do TAP.`);
   return partes.join(' ');
 }
 // Coluna principal: um cartão por projeto atrasado ou em atenção (ou pelo farol escolhido no filtro).
@@ -820,6 +819,7 @@ function dashEntregas(lista){
 // Coluna lateral: os números do portfólio em blocos compactos.
 function dashLado(lista, r){
   const admin = isAdmin();
+  const corDesvio = farolDeCusto(r.desvio, limitesDe(siteConfig));
   const num = (valor, rot, det, cls='', acao='') => { const corpo = `<span class="dash-num-v">${valor}</span><span class="dash-num-r">${rot}</span>${det?`<span class="dash-num-d ${cls}">${det}</span>`:''}`;
     return acao ? `<button type="button" class="dash-num" ${acao}>${corpo}</button>` : `<div class="dash-num">${corpo}</div>`; };
   const pend = pendentes.length + aprovados.length;
@@ -829,7 +829,7 @@ function dashLado(lista, r){
   const portfolio = `<div class="dash-numeros">
       ${num(r.ativos, r.ativos===1?'projeto ativo':'projetos ativos', r.backlog?`Mais ${r.backlog} no backlog`:'Nenhum no backlog', '', admin?'data-action="goto" data-view="projetos-lista"':'')}
       ${num(r.noPrazoPct===null?'—':r.noPrazoPct+'%', 'no prazo', r.comFarol?`${r.conta.verde} de ${r.comFarol}`:'Sem farol calculado')}
-      ${num(r.desvio===null?'—':brlCurto(r.previsto), 'custo previsto', r.desvio===null?'Sem custos lançados':r.desvio>2?`${pctSinal(r.desvio)} sobre o orçamento`:'Dentro do orçamento', r.desvio===null?'':r.desvio>10?'ruim':r.desvio>2?'alerta':'bom')}
+      ${num(r.desvio===null?'—':brlCurto(r.previsto), 'custo previsto', r.desvio===null?'Sem custos lançados':corDesvio!=='verde'?`${pctSinal(r.desvio)} sobre o orçamento`:'Dentro do orçamento', r.desvio===null?'':{vermelho:'ruim',amarelo:'alerta'}[corDesvio]||'bom')}
       ${quarto}
     </div>`;
   const total = lista.length;
@@ -840,7 +840,7 @@ function dashLado(lista, r){
     const gasto = Math.round(r.realizado/r.tap*100);
     custos = `<div class="dash-custo-l"><span>Realizado</span><b>${brlCurto(r.realizado)} de ${brlCurto(r.tap)}</b></div>
       <div class="dash-barra" role="img" aria-label="${gasto}% do orçamento gasto"><i style="width:${Math.min(gasto,100)}%"></i></div>
-      ${r.desvio!==null && r.desvio>2
+      ${r.desvio!==null && corDesvio!=='verde'
         ? `<p class="dash-custo-nota alerta"><b>Previsto ${pctSinal(r.desvio)} acima do orçamento</b> (${brlCurto(r.excesso)}).</p>`
         : `<p class="dash-custo-nota ok">Previsto dentro do orçamento. ${gasto}% já gasto.</p>`}`;
   }
@@ -1008,7 +1008,7 @@ function viewSolicitar(){
       <form id="formSolicitar">
         <div class="field"><label>Nome do projeto <span class="req">*</span></label><input type="text" name="nome" value="${d.nome||''}" required></div>
         <div class="row2">
-          <div class="field"><label>Empresa <span class="req">*</span></label><select name="empresa" required><option value="">Selecione</option><option ${d.empresa==='Empresa A'?'selected':''}>Empresa A</option><option ${d.empresa==='Empresa B'?'selected':''}>Empresa B</option></select></div>
+          <div class="field"><label>Empresa <span class="req">*</span></label><select name="empresa" required><option value="">Selecione</option>${opcoesEmpresa(d.empresa)}</select></div>
           <div class="field"><label>Tipo de projeto <span class="req">*</span></label><select name="tipoProjeto" required><option value="">Selecione</option><option value="NEGOCIO" ${d.tipoProjeto==='NEGOCIO'?'selected':''}>Negócio</option><option value="TI" ${d.tipoProjeto==='TI'?'selected':''}>TI</option></select></div>
         </div>
         <div class="row2">
@@ -1134,7 +1134,7 @@ function viewCriarProjeto(){
       <form id="formCriar">
         <div class="field"><label>Nome do projeto <span class="req">*</span></label><input type="text" name="nome" value="${d.nome||''}" required></div>
         <div class="row2">
-          <div class="field"><label>Empresa <span class="req">*</span></label><select name="empresa" required><option value="">Selecione</option><option ${d.empresa==='Empresa A'?'selected':''}>Empresa A</option><option ${d.empresa==='Empresa B'?'selected':''}>Empresa B</option></select></div>
+          <div class="field"><label>Empresa <span class="req">*</span></label><select name="empresa" required><option value="">Selecione</option>${opcoesEmpresa(d.empresa)}</select></div>
           <div class="field"><label>Tipo <span class="req">*</span></label><select name="tipoProjeto" required><option value="">Selecione</option><option value="NEGOCIO" ${d.tipoProjeto==='NEGOCIO'?'selected':''}>Negócio</option><option value="TI" ${d.tipoProjeto==='TI'?'selected':''}>TI</option></select></div>
         </div>
         <div class="row2">
@@ -1282,28 +1282,21 @@ function viewUsuarioConfig(){
 
 function viewConfiguracao(){
   if(!isAdmin()) return '<div class="empty">Acesso restrito a administradores.</div>';
-  const c = siteConfig && Object.keys(siteConfig).length ? siteConfig : SEED_CONFIG;
-  return `
-    <div class="view-title">Configuração do site</div>
-    <div class="view-sub">Parâmetros padrão do PMO Connect.</div>
-    <div class="panel">
-      <form id="formConfig">
-        <div class="field"><label>Nome da organização</label><input type="text" name="nomeOrganizacao" value="${c.nomeOrganizacao||''}"></div>
-        <div class="field"><label>Empresas (separadas por vírgula)</label><input type="text" name="empresas" value="${c.empresas||''}"></div>
-        <div class="row2">
-          <div class="field"><label>Moeda</label><input type="text" name="moeda" value="${c.moeda||'BRL'}"></div>
-          <div class="field"><label>E-mail do PMO <span class="t-plain">(fase 2 do Aumento de Custo)</span></label><input type="email" name="emailPMO" value="${c.emailPMO||''}"></div>
-        </div>
-        <h3 class="section-title">E-mails de aprovação do aumento de custo</h3>
-        <div class="row2">
-          <div class="field"><label>E-mail da gerência <span class="t-plain">(fase 3)</span></label><input type="email" name="email_gerencia" value="${c.email_gerencia||''}"></div>
-          <div class="field"><label>E-mail da diretoria <span class="t-plain">(fase 4)</span></label><input type="email" name="email_diretoria" value="${c.email_diretoria||''}"></div>
-        </div>
-        <div class="field"><label>E-mail do diretor geral <span class="t-plain">(fase 5)</span></label><input type="email" name="email_diretor_geral" value="${c.email_diretor_geral||''}"></div>
-        <button class="btn btn-primary" type="button" data-action="salvar-config">Salvar configuração</button>
-      </form>
-    </div>
-  `;
+  if(!cfgRascunho) cfgRascunho = rascunhoDe(siteConfig);
+  return configuracaoHtml({ rascunho:cfgRascunho, usuarios:usersList, aberto:cfgAberto, busca:cfgBusca, alterado:mudou(cfgRascunho, siteConfig), novaEmpresa:cfgNovaEmpresa });
+}
+// Mostra ou esconde o rodapé de salvar sem redesenhar a tela (para não tirar o foco do campo).
+function atualizarRodapeConfig(){ const r=document.querySelector('.cf-rodape'); if(r && cfgRascunho) r.hidden = !mudou(cfgRascunho, siteConfig); }
+async function salvarConfiguracao(){
+  const erro = validarRascunho(cfgRascunho);
+  if(erro){ toast(erro); return; }
+  const dados = paraGravar(cfgRascunho);
+  try{
+    const salvo = siteConfig && siteConfig.id ? await api.entities.Configuracao.update(siteConfig.id, dados) : await api.entities.Configuracao.create(dados);
+    siteConfig = { ...siteConfig, ...salvo };
+  }catch(e){ toast('Não foi possível salvar a configuração: '+(e.message||e)+'. As alterações continuam na tela.'); return; }
+  cfgRascunho = null; cfgAberto = null; cfgBusca = '';
+  recalcularFarois(); toast('Configuração salva. Os faróis dos projetos foram recalculados.'); render();
 }
 
 function viewUsuarios(){
@@ -1412,7 +1405,7 @@ function viewDetalhe(){
     }
   } else if(currentTab==='custos'){
     tabContent = isAdmin()
-      ? custosHtml(p, { ois:ensureCustosOI(p), condicoes:condPagamento[p.id]||[], abertoId:custoAbertoId, aumentos:tapDoProjeto(0, getAumentoSolicitacoes(p.id)).aumentos })
+      ? custosHtml(p, { ois:ensureCustosOI(p), condicoes:condPagamento[p.id]||[], abertoId:custoAbertoId, aumentos:tapDoProjeto(0, getAumentoSolicitacoes(p.id)).aumentos, limites:limitesDe(siteConfig) })
       : '<div class="empty">Acesso restrito a administradores.</div>';
   } else if(currentTab==='cronograma'){
     const anexo = anexos[p.id];
@@ -1565,6 +1558,7 @@ export function initPMOApp() {
 
   clickHandler = async (ev)=>{
     // Clique fora da troca rápida fecha a troca; se o clique não tinha ação, só redesenha.
+    if(cfgAberto && !ev.target.closest('.cf-sel-wrap')){ cfgAberto=null; cfgBusca=''; if(!ev.target.closest('[data-action]')){ render(); return; } }
     if(trocaAberta && !ev.target.closest('.troca')){ trocaAberta=false; trocaBusca=''; if(!ev.target.closest('[data-action]')){ render(); return; } }
     const el = ev.target.closest('[data-action]');
     if(!el) return;
@@ -1584,7 +1578,7 @@ export function initPMOApp() {
     if(action && action.startsWith('aumento-')){ if(await handleAumentoClick(action, el, {isAdmin:isAdmin(), currentUser, siteConfig, currentProjectId, toast})){ recalcularFarois(); render(); } return; }
     if(action==='abrir-aumento'){ fecharMenu(); abrirProjeto(el.dataset.id, 'aumentocusto'); abrirPedido(el.dataset.sid); render(); return; }
 
-    if(action==='goto'){ currentView=el.dataset.view; if(currentView==='usuarios'&&isAdmin()){ userPage=0; await loadUsers(); await reloadSolicitacoes(); } if(currentView==='equipes'&&isAdmin()){ await reloadEquipes(); } render(); }
+    if(action==='goto'){ currentView=el.dataset.view; if(currentView==='usuarios'&&isAdmin()){ userPage=0; await loadUsers(); await reloadSolicitacoes(); } if(currentView==='equipes'&&isAdmin()){ await reloadEquipes(); } if(currentView==='configuracao'&&isAdmin()){ cfgAberto=null; cfgBusca=''; await loadUsers(); } render(); }
     else if(action==='user-page-prev'){ if(userPage>0) userPage--; render(); }
     else if(action==='user-page-next'){ const tp=Math.max(1,Math.ceil(usersList.length/10)); if(userPage<tp-1) userPage++; render(); }
     else if(action==='projetos-page-prev'){ if(projetosPage>0) projetosPage--; render(); }
@@ -1678,7 +1672,12 @@ export function initPMOApp() {
     else if(action==='add-doc-acesso'){ const pid=el.dataset.id, p=portfolio.find(x=>x.id===pid); if(!p) return; const input=document.getElementById('novaDocAcesso-'+pid); const email=input?input.value.trim().toLowerCase():''; if(!email||!email.includes('@')){ toast('E-mail inválido.'); return; } p.docAcessos=p.docAcessos||[]; if(p.docAcessos.includes(email)){ toast('E-mail já tem acesso.'); return; } try{ await api.entities.AcessoDocumento.create({projeto_id:pid, email}); p.docAcessos.push(email); toast(email+' adicionado ao acesso de documentos.'); }catch(e){ toast('Erro: '+(e.message||e)); } render(); }
     else if(action==='del-doc-acesso'){ const pid=el.dataset.id, email=el.dataset.email, p=portfolio.find(x=>x.id===pid); if(!p) return; try{ const recs=await api.entities.AcessoDocumento.filter({projeto_id:pid, email}); for(const r of recs){ await api.entities.AcessoDocumento.delete(r.id); } }catch(e){} p.docAcessos=(p.docAcessos||[]).filter(e=>e!==email); toast('Acesso removido.'); render(); }
     else if(action==='logout'){ try{ await api.auth.logout('/login'); }catch(e){ window.location.href='/login'; } }
-    else if(action==='salvar-config'){ const form=document.getElementById('formConfig'); if(!form) return; const fd=new FormData(form); siteConfig={nomeOrganizacao:fd.get('nomeOrganizacao'), empresas:fd.get('empresas'), moeda:fd.get('moeda'), emailPMO:fd.get('emailPMO'), email_gerencia:fd.get('email_gerencia'), email_diretoria:fd.get('email_diretoria'), email_diretor_geral:fd.get('email_diretor_geral'), limiteVerdePrazo:-5, limiteAmareloPrazo:-15, limiteVerdeCusto:2, limiteAmareloCusto:10}; try{ if(siteConfig.id){ await api.entities.Configuracao.update(siteConfig.id, siteConfig); } else { const rec=await api.entities.Configuracao.create(siteConfig); siteConfig=rec; } toast('Configuração salva.'); }catch(e){ toast('Erro: '+(e.message||e)); } render(); }
+    else if(action==='salvar-config'){ await salvarConfiguracao(); }
+    else if(action==='config-descartar'){ cfgRascunho=null; cfgAberto=null; cfgBusca=''; cfgNovaEmpresa=''; render(); toast('Alterações descartadas.'); }
+    else if(action==='config-tirar-empresa'){ cfgRascunho.empresas=cfgRascunho.empresas.filter(e=>e!==el.dataset.empresa); render(); focarDepois('#cfNovaEmpresa'); }
+    else if(action==='config-add-empresa'){ const r=adicionarEmpresa(cfgRascunho.empresas, cfgNovaEmpresa); if(r.erro){ toast(r.erro); focarDepois('#cfNovaEmpresa'); return; } cfgRascunho.empresas=r.lista; cfgNovaEmpresa=''; render(); focarDepois('#cfNovaEmpresa'); }
+    else if(action==='config-aprovador'){ const f=Number(el.dataset.fase); cfgAberto = cfgAberto===f ? null : f; cfgBusca=''; render(); focarDepois(cfgAberto?'#cfBuscaPessoa':`[data-action="config-aprovador"][data-fase="${f}"]`); }
+    else if(action==='config-escolher'){ const f=Number(el.dataset.fase); cfgRascunho.aprovadores[f]=el.dataset.email; cfgAberto=null; cfgBusca=''; render(); focarDepois(`[data-action="config-aprovador"][data-fase="${f}"]`); }
     else if(action==='add-solicitacao'){ const form=document.getElementById('formSolicitarAcesso'); if(!form) return; const fd=new FormData(form); const nome=(fd.get('nome')||'').toString().trim(), email=(fd.get('email')||'').toString().trim().toLowerCase(); if(!email||!email.includes('@')){ toast('E-mail inválido.'); return; } if(solicitacoesAcesso.some(s=>s.email===email)){ toast('Já existe solicitação para este e-mail.'); return; } try{ await api.entities.solicitacoesAcesso.create({nome,email,data:new Date().toLocaleDateString('pt-BR'),aprovado:false,bloqueado:false}); await reloadSolicitacoes(); toast('Solicitação registrada.'); }catch(e){ toast('Erro: '+(e.message||e)); } render(); }
     else if(action==='aprovar-solicitacao'){
       const email=el.dataset.email;
@@ -1918,6 +1917,8 @@ export function initPMOApp() {
   if(pmoRoot){ acessibilidade(); observer.observe(pmoRoot, {childList:true, subtree:true}); }
   const keyHandler = (ev) => {
     if(ev.key==='Escape' && statusApresentando){ ev.preventDefault(); sairDaApresentacao(); return; }
+    if(cfgAberto && ev.key==='Escape'){ ev.preventDefault(); const f=cfgAberto; cfgAberto=null; cfgBusca=''; render(); focarDepois(`[data-action="config-aprovador"][data-fase="${f}"]`); return; }
+    if(ev.key==='Enter' && ev.target.id==='cfNovaEmpresa'){ ev.preventDefault(); const b=document.querySelector('[data-action="config-add-empresa"]'); if(b) b.click(); return; }
     if(trocaAberta && ev.target.closest && ev.target.closest('.troca')){
       // Troca rápida: Esc fecha; setas andam pela lista; Enter na busca abre o primeiro encontrado.
       if(ev.key==='Escape'){ ev.preventDefault(); trocaAberta=false; trocaBusca=''; render(); focarDepois('[data-action="troca-projeto"]'); return; }
@@ -1940,6 +1941,15 @@ export function initPMOApp() {
 
   // Busca de projetos no menu: filtra a cada letra.
   const buscaHandler = (ev) => {
+    if(ev.target && ev.target.id==='cfBuscaPessoa'){ cfgBusca = ev.target.value; render(); const b=document.getElementById('cfBuscaPessoa'); if(b){ b.focus(); b.setSelectionRange(b.value.length, b.value.length); } }
+    if(ev.target && ev.target.id==='cfNovaEmpresa'){ cfgNovaEmpresa = ev.target.value; }
+    if(ev.target && ev.target.dataset && ev.target.dataset.limite && cfgRascunho){
+      // Atualiza o rascunho, o rodapé e só a régua daquele farol: o campo em que se digita fica como está.
+      const chave=ev.target.dataset.limite, tipo=chave.endsWith('Custo')?'Custo':'Prazo';
+      cfgRascunho.limites[chave] = ev.target.value; atualizarRodapeConfig();
+      const regua=ev.target.closest('.cf-farol')?.querySelector('.cf-regua');
+      if(regua) regua.outerHTML = reguaHtml(tipo.toLowerCase(), cfgRascunho.limites['verde'+tipo], cfgRascunho.limites['amarelo'+tipo]);
+    }
     if(ev.target && ev.target.id==='trocaBusca'){ trocaBusca = ev.target.value; render(); const b=document.getElementById('trocaBusca'); if(b){ b.focus(); b.setSelectionRange(b.value.length, b.value.length); } }
     if(ev.target && ev.target.id==='diarioBusca'){ diarioBusca = ev.target.value; render(); const b=document.getElementById('diarioBusca'); if(b){ b.focus(); b.setSelectionRange(b.value.length, b.value.length); } }
     // Caixa de registro do diário: guarda o rascunho, sem redesenhar a tela.
