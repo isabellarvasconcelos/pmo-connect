@@ -99,8 +99,7 @@ function tabelaHtml(p, ois, t, abertoId) {
   return `<table class="ct-tab"><thead><tr><th>Custo</th><th>Situação</th><th class="num">TAP</th><th class="num">Previsto</th><th class="num">Realizado</th><th class="num">Saldo</th><th class="num">Estouro</th></tr></thead>
     <tbody>${linhas}</tbody>
     <tfoot><tr><td>Total do projeto</td><td></td><td class="num" data-rotulo="TAP">${reais(t.tap)}</td><td class="num" data-rotulo="Previsto">${reais(t.previsto)}</td><td class="num" data-rotulo="Realizado">${reais(t.realizado)}</td><td class="num" data-rotulo="Saldo">${reais(t.saldo)}</td>
-      <td class="num" data-rotulo="Estouro">${t.estouro === null ? '—' : pill(corEstouro(t.estouro), textoEstouro(t.estouro))}</td></tr></tfoot></table>
-    <p class="ct-dica">Clique num custo para editar. Os valores são em reais, com centavos; cada alteração é gravada ao sair do campo.</p>`;
+      <td class="num" data-rotulo="Estouro">${t.estouro === null ? '—' : pill(corEstouro(t.estouro), textoEstouro(t.estouro))}</td></tr></tfoot></table>`;
 }
 
 function condicoesHtml(p, condicoes, t) {

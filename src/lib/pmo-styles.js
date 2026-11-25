@@ -428,7 +428,6 @@ export const PMO_STYLES = `
   .pmo-root .ct-form-acoes{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;}
   .pmo-root .ct-link{border:0;background:none;padding:0;font:var(--text-label);font-weight:700;color:var(--color-primary);cursor:pointer;text-decoration:underline;text-underline-offset:2px;}
   .pmo-root .ct-link.perigo{color:var(--color-status-bad);}
-  .pmo-root .ct-dica{margin:var(--space-2) 0 0;font:var(--text-small);color:var(--color-text-muted);}
   .pmo-root .ct-vazio{margin:0;padding:var(--space-5);border:1px dashed var(--color-border-control);border-radius:var(--radius-card);font-size:var(--font-size-body);color:var(--color-text-muted);}
   .pmo-root .ct-cond td{padding:var(--space-2) var(--space-3);}
   .pmo-root .ct-cond input[type="text"]{min-width:180px;}
