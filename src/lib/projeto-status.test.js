@@ -20,7 +20,7 @@ const RISCOS = [
   { id: 'r3', tipo: 'Oportunidade', descricao: 'Reaproveitar sensores', nivel: 3, probabilidade: 3, status: 'Aberto' },
   { id: 'r4', tipo: 'Risco', descricao: 'Greve', nivel: 5, probabilidade: 5, status: 'Concluído' },
 ];
-const METRICAS = { tapTotal: 800000, atualTotal: 920000, realTotal: 740000, estouroPct: 15, consumoPct: 92.5 };
+const METRICAS = { tapTotal: 800000, atualTotal: 920000, realTotal: 740000, estouroPct: 15, consumoPct: 92.5, farolCusto: 'amarelo' };
 const PROJETO = { id: 'p1', nome: 'Automação da Linha de Envase 04', codigo: 'PRJ-IND-2026-01', kickoff: '05/08/2026', golive: '25/11/2026', faseAtual: 'Encerramento' };
 
 describe('medição e curva S', () => {
@@ -131,6 +131,9 @@ describe('statusReportHtml', () => {
     expect(visivel(div)).toContain('R$ 920.000,00');
     expect(visivel(div)).toContain('15% acima do TAP');
     expect([...div.querySelectorAll('.st-card small')].map((s) => s.textContent)).toContain('Custo previsto');
+    // A cor segue o farol de custo do projeto, calculado com os limites da Configuração.
+    const custo = [...div.querySelectorAll('.st-card')].find((c) => c.querySelector('small').textContent === 'Custo previsto');
+    expect(custo.classList.contains('atencao')).toBe(true);
   });
 
   it('atividades atrasadas e riscos abertos ficam em blocos separados; próximas avisa quando não há', () => {
