@@ -4,6 +4,7 @@ import { STATUS as STATUS_PROJETO, filtrarProjetos, ordenarProjetos, agruparKanb
 import { informacaoHtml } from '@/lib/projeto-informacao';
 import { montarTAP } from '@/lib/tap-pdf';
 import { documentosHtml, modelosQueFaltam } from '@/lib/projeto-documentos';
+import { cronogramaHtml, calcTrabPlanejado, calcTrabConcluido, calcSPI, calcFarolSPI, FAROL_SPI_LABEL } from '@/lib/projeto-cronograma';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
 import * as XLSX from 'xlsx';
@@ -129,6 +130,8 @@ let documentos = {};
 let formSolicitarDraft = null;
 let docTemplateAtivo = null;
 let docViewId = null;
+let cronoAbertoId = null; // atividade aberta para editar na aba Cronograma
+let cronoVisao = (()=>{ try{ return localStorage.getItem('pmo_cronograma_visao')==='gantt'?'gantt':'tabela'; }catch(e){ return 'tabela'; } })();
 let docEditandoId = null; // documento aberto no formulário para editar (com docTemplateAtivo)
 let siteConfig = {};
 let solicitacoesAcesso = [];
@@ -534,6 +537,21 @@ async function exportarStatusReportPDF(p){
   }catch(e){ console.error(e); toast('Erro ao gerar PDF: ' + (e.message||e)); }
 }
 
+// Copia as datas atuais de cada atividade para a linha de base. Se já havia linha de base, confirma antes de trocar.
+async function definirLinhaDeBase(pid){
+  const acts = computeSchedule(ensureCronograma(portfolio.find(x=>x.id===pid) || {id:pid}));
+  if(!acts.length) return;
+  const mudam = acts.filter(a=>(a.inicioLB && a.inicioLB!==a.inicioCalc) || (a.terminoLB && a.terminoLB!==a.fimCalc)).length;
+  if(mudam && !confirm(`${mudam===1?'1 atividade já tem':mudam+' atividades já têm'} linha de base com outras datas. Trocar pelas datas atuais de todas as atividades?`)) return;
+  const falhas = [];
+  for(const a of acts){
+    try{ await api.entities.CronogramaAtividade.update(a.id, {inicioLB:a.inicioCalc, terminoLB:a.fimCalc}); const orig=(cronogramas[pid]||[]).find(x=>x.id===a.id); if(orig){ orig.inicioLB=a.inicioCalc; orig.terminoLB=a.fimCalc; } }
+    catch(e){ falhas.push(a.nome); }
+  }
+  toast(falhas.length ? `Linha de base definida, menos em: ${falhas.join(', ')}. Tente de novo.` : 'Linha de base definida com as datas atuais.');
+  render();
+}
+
 // Para o checklist da aba Documentos: atividades gravadas (as sugeridas e não salvas não contam),
 // quantas têm linha de base e a planilha importada, se houver.
 function resumoCronograma(pid){
@@ -662,42 +680,8 @@ function computeSchedule(acts){
     return {...a, inicioCalc:resolved[a.id].inicio, fimCalc:resolved[a.id].fim, prevista};
   });
 }
-function buildGanttTasksFromCronograma(acts){
-  if(!acts.length) return null;
-  return acts.map(a=>({ id:a.id, name:a.nome, start:a.inicioCalc, end:a.fimCalc, progress:a.progresso||0, dependencies:a.pred||'', custom_class: (a.progresso||0)===100 ? 'gantt-done' : (a.progresso||0)>0 ? 'gantt-green' : 'gantt-pending' }));
-}
-
-/* ===================== SPI / FAROL ===================== */
-const FAROL_SPI_LABEL = {verde:'No Prazo', amarelo:'Risco de Atraso', vermelho:'Atrasado', cinza:'A Definir'};
-function calcTrabPlanejado(a){
-  const today = new Date(toISO(new Date())+'T00:00:00');
-  const startStr = a.inicioLB || a.inicioCalc || a.inicioManual;
-  const finishStr = a.terminoLB || a.fimCalc;
-  if(!startStr || !finishStr) return null;
-  const start = new Date(startStr+'T00:00:00'), finish = new Date(finishStr+'T00:00:00');
-  if(today <= start) return 0; if(today >= finish) return 100;
-  return Math.round((today-start)/(finish-start)*100);
-}
-function calcTrabConcluido(a){ return a.progresso || 0; }
-function calcSPI(a){ const planejado = calcTrabPlanejado(a), concluido = calcTrabConcluido(a); if(planejado === null || planejado === 0) return null; return Math.round((concluido/planejado)*100)/100; }
-function calcFarolSPI(a){ const spi = calcSPI(a); if(spi === null) return 'cinza'; if(spi > 0.96) return 'verde'; if(spi > 0.92) return 'amarelo'; return 'vermelho'; }
 function parseDateBR(str){ if(!str) return null; const m = String(str).trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/); if(!m) return null; return new Date(Number(m[3]), Number(m[2])-1, Number(m[1])); }
 function toISO(d){ const y=d.getFullYear(), mo=String(d.getMonth()+1).padStart(2,'0'), da=String(d.getDate()).padStart(2,'0'); return `${y}-${mo}-${da}`; }
-function initGanttChart(p){
-  const el = document.getElementById('gantt-'+p.id);
-  if(!el) return;
-  const acts = computeSchedule(ensureCronograma(p));
-  const tasks = buildGanttTasksFromCronograma(acts);
-  if(!tasks) return;
-  if(typeof window.Gantt==='undefined'){ console.error('Frappe Gantt não carregou.'); return; }
-  try{ el.innerHTML = ''; new window.Gantt(el, tasks, {view_mode:'Week',view_mode_select:true,language:'pt',readonly_progress:true,readonly_dates:true,popup_on:'hover',bar_height:22,padding:16,today_button:true});
-    // A biblioteca deixa os controles em inglês: traduz só o texto visível.
-    const raiz = el.closest('.gantt-container') || el.parentElement || el;
-    const NOMES = {'Mode':'Escala','Hour':'Hora','Quarter Day':'¼ de dia','Half Day':'½ dia','Day':'Dia','Week':'Semana','Month':'Mês','Year':'Ano','Today':'Hoje'};
-    raiz.querySelectorAll('button, option').forEach(n=>{ const t=n.textContent.trim(); if(NOMES[t]) n.textContent=NOMES[t]; });
-    raiz.querySelectorAll('select').forEach(sel=>{ if(!sel.getAttribute('aria-label')) sel.setAttribute('aria-label','Escala do gráfico'); });
-  }catch(e){ console.error('Erro Gantt:', e); }
-}
 
 /* ===================== NAV / SIDEBAR ===================== */
 function renderNav(){
@@ -1513,47 +1497,9 @@ function viewDetalhe(){
       `;
     }
   } else if(currentTab==='cronograma'){
-    const acts = computeSchedule(ensureCronograma(p));
     const anexo = anexos[p.id];
-    const rows = acts.map((a,i)=>{
-      const tp = calcTrabPlanejado(a), tc = calcTrabConcluido(a), spi = calcSPI(a), farol = calcFarolSPI(a);
-      return `<tr>
-        <td>${i+1}</td>
-        <td class="center nowrap"><span class="farol-pill ${farol}"><span class="dot ${farol}"></span>${spi!==null?spi.toFixed(2):'—'}</span></td>
-        <td><input type="number" min="0" max="100" value="${a.progresso||0}" data-cid="${p.id}" data-aid="${a.id}" data-field="progresso" class="in-tiny"></td>
-        <td class="center muted">${tp!==null?tp+'%':'—'}</td>
-        <td class="center muted">${tc+'%'}</td>
-        <td style="min-width:200px;"><input type="text" value="${escapeHtml(a.nome)}" data-cid="${p.id}" data-aid="${a.id}" data-field="nome"></td>
-        <td><input type="date" value="${a.inicioCalc||''}" data-cid="${p.id}" data-aid="${a.id}" data-field="inicioManual" class="in-date"></td>
-        <td><input type="date" value="${a.fimCalc||''}" data-cid="${p.id}" data-aid="${a.id}" data-field="terminoManual" class="in-date"></td>
-        <td><input type="number" min="1" value="${a.duracao||1}" data-cid="${p.id}" data-aid="${a.id}" data-field="duracao" class="in-tiny"></td>
-        <td style="min-width:140px;"><input type="text" value="${escapeHtml(a.responsavel||'')}" data-cid="${p.id}" data-aid="${a.id}" data-field="responsavel"></td>
-        <td><input type="text" value="${escapeHtml(a.predecessoras||'')}" data-cid="${p.id}" data-aid="${a.id}" data-field="predecessoras" class="in-short"></td>
-        <td><input type="date" value="${a.inicioLB||''}" data-cid="${p.id}" data-aid="${a.id}" data-field="inicioLB" class="in-date"></td>
-        <td><input type="date" value="${a.terminoLB||''}" data-cid="${p.id}" data-aid="${a.id}" data-field="terminoLB" class="in-date"></td>
-        <td><button class="btn-del" aria-label="Remover" data-action="del-atividade" data-id="${p.id}" data-aid="${a.id}">✕</button></td>
-      </tr>`;
-    }).join('');
-    tabContent = `
-      <div class="sr-head">
-        <h3 class="flush">Cronograma do projeto</h3>
-        <div class="hstack wrap">
-          <label class="btn btn-ghost btn-sm">Importar Excel<input type="file" accept=".xlsx,.xls" data-action-file="anexar-cronograma" data-id="${p.id}" class="hidden"></label>
-          <button class="btn btn-ghost btn-sm" data-action="exportar-cronograma" data-id="${p.id}">Exportar Excel</button>
-          <button class="btn btn-ghost btn-sm" data-action="add-atividade" data-id="${p.id}">+ Atividade</button>
-          <button class="btn btn-primary btn-sm" data-action="salvar-cronograma" data-id="${p.id}">Salvar cronograma</button>
-        </div>
-      </div>
-      <div class="sr-sub">O farol de cada atividade vem do SPI: acima de 0,96 fica no prazo (verde), de 0,92 a 0,96 em risco de atraso (amarelo) e até 0,92 atrasado (vermelho). As colunas de trabalho planejado e concluído são calculadas.</div>
-      ${anexo ? `<div class="gantt-fallback-note spread"><span>${anexo.arquivo_id ? `<a class="doc-link strong" href="${api.anexos.urlDownload(anexo.id)}" download>${escapeHtml(anexo.nome)}</a>` : `<b>${escapeHtml(anexo.nome)}</b>`} (${fmtBytes(anexo.tamanho)}), ${anexo.importado ? `importado em ${anexo.data} com ${anexo.qtdAtividades} atividades` : `anexado em ${anexo.data}`}.</span><button class="btn-del" aria-label="Remover" data-action="remover-anexo" data-id="${p.id}">✕</button></div>` : ''}
-      <div class="scroll-x">
-        <table class="list cron-table">
-          <tr><th>#</th><th>Farol</th><th>% Concluída</th><th>% Trab. Plan.</th><th>% Trab. Conc.</th><th class="col-tarefa">Tarefa</th><th>Início</th><th>Término</th><th>Duração</th><th>Recursos</th><th>Pred.</th><th>Início LB</th><th>Término LB</th><th></th></tr>
-          ${rows}
-        </table>
-      </div>
-      <div class="gantt-container mt-5"><div id="gantt-${p.id}"></div></div>
-    `;
+    const planilha = anexo ? `<div class="cg-planilha"><span>${anexo.arquivo_id ? `<a class="doc-link strong" href="${api.anexos.urlDownload(anexo.id)}" download>${escapeHtml(anexo.nome)}</a>` : `<b>${escapeHtml(anexo.nome)}</b>`} (${fmtBytes(anexo.tamanho)}), ${anexo.importado ? `importado em ${escapeHtml(anexo.data)} com ${anexo.qtdAtividades} atividades` : `anexado em ${escapeHtml(anexo.data)}`}.</span><button class="btn-del" aria-label="Remover a planilha" data-action="remover-anexo" data-id="${p.id}">✕</button></div>` : '';
+    tabContent = cronogramaHtml(p, { atividades:computeSchedule(ensureCronograma(p)), abertoId:cronoAbertoId, visao:cronoVisao, planilha });
   } else if(currentTab==='calculo'){
     if(!isAdmin()){ tabContent = '<div class="empty">Acesso restrito a administradores.</div>'; }
     else {
@@ -1728,7 +1674,6 @@ function render(){
   else if(currentView==='configuracao') main.innerHTML = viewConfiguracao();
   else if(currentView==='detalhe') main.innerHTML = viewDetalhe();
 
-  if(currentView==='detalhe' && currentTab==='cronograma'){ const p = portfolio.find(x=>x.id===currentProjectId); if(p) initGanttChart(p); }
 
   if(currentView==='solicitar'){
     const form = document.getElementById('formSolicitar');
@@ -1871,8 +1816,8 @@ export function initPMOApp() {
     else if(action==='exportar-pdf'){ const p=portfolio.find(x=>x.id===el.dataset.id); if(p) await exportarStatusReportPDF(p); }
     else if(action==='exportar-tap'){ const p=portfolio.find(x=>x.id===el.dataset.id); if(p) exportarTAPPDF(p); }
     else if(action==='add-diario'){ const txt=(document.getElementById('diarioTexto')||{}).value||''; if(!txt.trim()) return; const pid=el.dataset.id; try{ const rec=await api.entities.DiarioBordo.create({projeto_id:pid, autor:currentUser?currentUser.name:'Usuário', autor_email:currentUser?currentUser.email:'', texto:txt, data:new Date().toLocaleDateString('pt-BR')}); diarios[pid]=diarios[pid]||[]; diarios[pid].push(rec); toast('Apontamento registrado.'); }catch(e){ toast('Erro: '+(e.message||e)); } render(); }
-    else if(action==='add-atividade'){ const pid=el.dataset.id; const list=cronogramas[pid]||[]; const last=list[list.length-1]; try{ const rec=await api.entities.CronogramaAtividade.create({projeto_id:pid, nome:'Nova Atividade', pred:last?last.id:'', inicioManual:toISO(new Date()), duracao:5, responsavel:'', progresso:0}); list.push(rec); }catch(e){ list.push({id:guid(), projeto_id:pid, nome:'Nova Atividade', pred:last?last.id:'', inicioManual:toISO(new Date()), duracao:5, responsavel:'', progresso:0}); } cronogramas[pid]=list; render(); }
-    else if(action==='del-atividade'){ const pid=el.dataset.id, aid=el.dataset.aid; const list=cronogramas[pid]||[]; try{ await api.entities.CronogramaAtividade.delete(aid); }catch(e){} const affected=list.filter(a=>a.pred===aid); for(const a of affected){ try{ await api.entities.CronogramaAtividade.update(a.id,{pred:''}); }catch(e){} } cronogramas[pid]=list.filter(a=>a.id!==aid).map(a=>a.pred===aid?{...a,pred:''}:a); toast('Atividade removida.'); render(); }
+    else if(action==='add-atividade'){ const pid=el.dataset.id; const list=cronogramas[pid]||[]; const last=list[list.length-1]; try{ const rec=await api.entities.CronogramaAtividade.create({projeto_id:pid, nome:'Nova Atividade', pred:last?last.id:'', inicioManual:toISO(new Date()), duracao:5, responsavel:'', progresso:0}); list.push(rec); cronoAbertoId=rec.id; }catch(e){ toast('Não foi possível criar a atividade: '+(e.message||e)+'. Tente de novo.'); return; } cronogramas[pid]=list; render(); focarDepois(`.cg-det [data-field="nome"][data-aid="${cronoAbertoId}"]`); }
+    else if(action==='del-atividade'){ const pid=el.dataset.id, aid=el.dataset.aid; const list=cronogramas[pid]||[]; try{ await api.entities.CronogramaAtividade.delete(aid); }catch(e){ toast('Não foi possível apagar a atividade: '+(e.message||e)+'. Tente de novo.'); return; } if(cronoAbertoId===aid) cronoAbertoId=null; const affected=list.filter(a=>a.pred===aid); for(const a of affected){ try{ await api.entities.CronogramaAtividade.update(a.id,{pred:''}); }catch(e){} } cronogramas[pid]=list.filter(a=>a.id!==aid).map(a=>a.pred===aid?{...a,pred:''}:a); toast('Atividade removida.'); render(); }
     else if(action==='remover-anexo'){ const pid=el.dataset.id; if(anexos[pid]){ try{ await api.anexos.remover(anexos[pid].id); }catch(e){ toast('Não foi possível remover: '+(e.message||e)); return; } } delete anexos[pid]; toast('Planilha removida.'); render(); }
     else if(action==='add-equipe'){ const pid=el.dataset.id, p=portfolio.find(x=>x.id===pid); if(!p) return; const input=document.getElementById('novaEquipe-'+pid); const email=input?input.value.trim().toLowerCase():''; if(!email||!email.includes('@')){ toast('E-mail inválido.'); return; } p.equipe=p.equipe||[]; if(p.equipe.includes(email)){ toast('E-mail já na equipe.'); return; } try{ await api.entities.EquipeProjeto.create({projeto_id:pid, email}); p.equipe.push(email); toast(email+' adicionado à equipe.'); }catch(e){ toast('Erro: '+(e.message||e)); } render(); }
     else if(action==='del-equipe'){ const pid=el.dataset.id, email=el.dataset.email, p=portfolio.find(x=>x.id===pid); if(!p) return; try{ const recs=await api.entities.EquipeProjeto.filter({projeto_id:pid, email}); for(const r of recs){ await api.entities.EquipeProjeto.delete(r.id); } }catch(e){} p.equipe=(p.equipe||[]).filter(e=>e!==email); toast('Participante removido.'); render(); }
@@ -1975,7 +1920,9 @@ export function initPMOApp() {
       try{ await api.entities.solicitacoesAcesso.create({nome, email:currentUser.email, data:new Date().toLocaleDateString('pt-BR'), aprovado:false, bloqueado:false}); try{localStorage.removeItem('pmo_pending_name_'+currentUser.email);}catch(e){} await reloadSolicitacoes(); toast('Solicitação enviada ao administrador!'); }catch(e){ toast('Erro: '+(e.message||e)); }
       render();
     }
-    else if(action==='salvar-cronograma'){ toast('Cronograma salvo.'); }
+    else if(action==='abrir-atividade'){ const aid=el.dataset.aid; if(cronoVisao!=='tabela'){ cronoVisao='tabela'; try{ localStorage.setItem('pmo_cronograma_visao','tabela'); }catch(e){} } cronoAbertoId = cronoAbertoId===aid ? null : aid; render(); focarDepois(`.cg-nome[data-aid="${aid}"]`); }
+    else if(action==='cronograma-visao'){ cronoVisao=el.dataset.visao==='gantt'?'gantt':'tabela'; try{ localStorage.setItem('pmo_cronograma_visao',cronoVisao); }catch(e){} render(); focarDepois(`[data-action="cronograma-visao"][data-visao="${cronoVisao}"]`); }
+    else if(action==='definir-linha-base'){ await definirLinhaDeBase(el.dataset.id); }
     else if(action==='exportar-cronograma'){ const p=portfolio.find(x=>x.id===el.dataset.id); if(p) try{ await exportarCronogramaExcel(p); }catch(e){ toast('Erro: '+(e.message||e)); } }
     else if(action==='add-risco'){ const pid=el.dataset.id, list=registroRiscos[pid]||[]; try{ const rec=await api.entities.Risco.create({projeto_id:pid, descricao:'', tipo:'Risco', consequencia:'', nivel:1, probabilidade:1, medida:'Mitigar', plano:'', custo:0, status:'Aberto', obs:''}); list.push(rec); }catch(e){ list.push({id:'r_'+Date.now(), projeto_id:pid, descricao:'', tipo:'Risco', consequencia:'', nivel:1, probabilidade:1, medida:'Mitigar', plano:'', custo:0, status:'Aberto', obs:''}); } registroRiscos[pid]=list; render(); }
     else if(action==='del-risco'){ const pid=el.dataset.id, rid=el.dataset.rid; try{ await api.entities.Risco.delete(rid); }catch(e){} registroRiscos[pid]=(registroRiscos[pid]||[]).filter(r=>r.id!==rid); toast('Risco removido.'); render(); }
@@ -2046,7 +1993,7 @@ export function initPMOApp() {
       else if(field==='inicioManual'){ act.inicioManual=el.value; if(act.pred){act.pred='';act.predecessoras='';} }
       else if(field==='predecessoras'){ act.predecessoras=el.value; const m=el.value.match(/(\d+)/); if(m){const pi=parseInt(m[1])-1; if(list[pi]&&list[pi].id!==act.id) act.pred=list[pi].id; else act.pred='';}else act.pred=''; }
       else act[field]=el.value;
-      try{ await api.entities.CronogramaAtividade.update(act.id, {nome:act.nome, pred:act.pred, predecessoras:act.predecessoras, inicioManual:act.inicioManual, duracao:act.duracao, responsavel:act.responsavel, progresso:act.progresso, inicioLB:act.inicioLB, terminoLB:act.terminoLB}); }catch(e){}
+      try{ await api.entities.CronogramaAtividade.update(act.id, {nome:act.nome, pred:act.pred, predecessoras:act.predecessoras, inicioManual:act.inicioManual, duracao:act.duracao, responsavel:act.responsavel, progresso:act.progresso, inicioLB:act.inicioLB, terminoLB:act.terminoLB}); }catch(e){ toast('Não foi possível salvar a alteração: '+(e.message||e)+'. Recarregue a página e tente de novo.'); }
       render();
     } else if(el.dataset.oid){
       const list=custosOI[pid]; if(!list) return;
