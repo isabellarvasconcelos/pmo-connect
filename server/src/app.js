@@ -8,16 +8,15 @@ import { createEntitiesRouter } from './entities.js';
 import { createAnexosRouter } from './anexos.js';
 import { errorHandler, HttpError } from './http.js';
 
-// Política de segurança do navegador: só o próprio site, o login do Google e o CDN do gráfico de Gantt.
+// Política de segurança do navegador: só o próprio site e o login do Google.
 const GOOGLE_GSI = 'https://accounts.google.com/gsi/';
-const CDNJS = 'https://cdnjs.cloudflare.com';
 const contentSecurityPolicy = {
   directives: {
     defaultSrc: ["'self'"],
-    scriptSrc: ["'self'", `${GOOGLE_GSI}client`, CDNJS],
+    scriptSrc: ["'self'", `${GOOGLE_GSI}client`],
     // As telas do PMO usam oninput="..." no HTML que geram.
     scriptSrcAttr: ["'unsafe-inline'"],
-    styleSrc: ["'self'", "'unsafe-inline'", `${GOOGLE_GSI}style`, CDNJS],
+    styleSrc: ["'self'", "'unsafe-inline'", `${GOOGLE_GSI}style`],
     frameSrc: [GOOGLE_GSI],
     connectSrc: ["'self'", GOOGLE_GSI],
     imgSrc: ["'self'", 'data:', 'blob:', 'https:'],
