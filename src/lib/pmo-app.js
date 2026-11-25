@@ -1272,7 +1272,7 @@ function viewUsuarioConfig(){
   const todasAbas = [
     {k:'informacao', l:'Informação'}, {k:'cronograma', l:'Cronograma'}, {k:'riscos', l:'Riscos'},
     {k:'diario', l:'Diário de bordo'}, {k:'statusreport', l:'Status report'},
-    {k:'custos', l:'Custos'}, {k:'calculo', l:'Cálculo'}, {k:'aumentocusto', l:'Aumento de custo'},
+    {k:'custos', l:'Custos'}, {k:'aumentocusto', l:'Aumento de custo'},
   ];
   return `
     <div class="view-title">Acesso de ${getRealName(u)}</div>
@@ -1404,7 +1404,7 @@ function viewDetalhe(){
   if(!getVisiblePortfolio().includes(p)) return '<div class="empty">Você não tem acesso a este projeto.</div>';
 
   // Abas: admin vê tudo; usuário comum vê informacao, cronograma, riscos, diario, statusreport
-  const allTabs = ['informacao','documentos','cronograma','custos','riscos','calculo','diario','statusreport','aumentocusto'];
+  const allTabs = ['informacao','documentos','cronograma','custos','riscos','diario','statusreport','aumentocusto'];
   const defaultUserTabs = ['informacao','cronograma','riscos','diario','statusreport','aumentocusto'];
   let tabs;
   if(isAdmin()){
@@ -1414,7 +1414,7 @@ function viewDetalhe(){
     if(canViewDocs(p) && !userTabs.includes('documentos')) userTabs.push('documentos');
     tabs = allTabs.filter(t => userTabs.includes(t));
   }
-  const tabLabels = {statusreport:'Status report', informacao:'Informação', documentos:'Documentos', custos:'Custos', cronograma:'Cronograma', calculo:'Cálculo', riscos:'Riscos', diario:'Diário de bordo', aumentocusto:'Aumento de custo'};
+  const tabLabels = {statusreport:'Status report', informacao:'Informação', documentos:'Documentos', custos:'Custos', cronograma:'Cronograma', riscos:'Riscos', diario:'Diário de bordo', aumentocusto:'Aumento de custo'};
   // redirect se aba não acessível
   if(!tabs.includes(currentTab)) currentTab = tabs[0] || 'informacao';
 
@@ -1441,31 +1441,6 @@ function viewDetalhe(){
     const anexo = anexos[p.id];
     const planilha = anexo ? `<div class="cg-planilha"><span>${anexo.arquivo_id ? `<a class="doc-link strong" href="${api.anexos.urlDownload(anexo.id)}" download>${escapeHtml(anexo.nome)}</a>` : `<b>${escapeHtml(anexo.nome)}</b>`} (${fmtBytes(anexo.tamanho)}), ${anexo.importado ? `importado em ${escapeHtml(anexo.data)} com ${anexo.qtdAtividades} atividades` : `anexado em ${escapeHtml(anexo.data)}`}.</span><button class="btn-del" aria-label="Remover a planilha" data-action="remover-anexo" data-id="${p.id}">✕</button></div>` : '';
     tabContent = cronogramaHtml(p, { atividades:computeSchedule(ensureCronograma(p)), abertoId:cronoAbertoId, visao:cronoVisao, planilha });
-  } else if(currentTab==='calculo'){
-    if(!isAdmin()){ tabContent = '<div class="empty">Acesso restrito a administradores.</div>'; }
-    else {
-      const m = p._metricas;
-      const farolCor = f => f==='vermelho'?'var(--vermelho)':f==='amarelo'?'var(--amarelo)':f==='verde'?'var(--verde)':'var(--cinza)';
-      tabContent = `
-        <div class="sr-head"><h3 class="flush">Cálculo de farol, prazo e custo</h3><button class="btn btn-primary btn-sm" data-action="calcular-projeto" data-id="${p.id}">Calcular</button></div>
-        <div class="sr-note mb-4">Recalcula o farol a partir do cronograma e dos custos. O resultado vale para todo o sistema.</div>
-        <h3 class="section-title">Prazo</h3>
-        <div class="compare">
-          <div class="c-label"><span>% Prevista x % Concluído (ponderada por duração)</span><b>${m.prevPond}% prev / ${m.realPond}% real</b></div>
-          <div class="bar-track"><div class="bar-fill prev" style="width:${m.prevPond}%"></div></div>
-          <div class="bar-track" style="margin-top:-14px;"><div class="bar-fill real" style="width:${m.realPond}%"></div></div>
-        </div>
-        <div class="sr-note">Delta: ${m.deltaPrazo>=0?'+':''}${m.deltaPrazo} p.p. → Farol Prazo: <b style="color:${farolCor(m.farolPrazo)};">${STATUS_LABEL[m.farolPrazo]}</b></div>
-        <h3 class="section-title">Custo</h3>
-        <div class="sr-cmp-row tap"><span>TAP</span><div class="sr-track"><div class="sr-fill" style="width:100%"></div></div><span class="sr-val">${brl(m.tapTotal||null)}</span></div>
-        <div class="sr-cmp-row"><span>Custo Previsto</span><div class="sr-track"><div class="sr-fill" style="width:${m.tapTotal?Math.min(150,m.atualTotal/m.tapTotal*100):0}%"></div></div><span class="sr-val">${brl(m.qtdOIs ? m.atualTotal : null)}</span></div>
-        <div class="sr-cmp-row real"><span>Realizado</span><div class="sr-track"><div class="sr-fill" style="width:${m.tapTotal?Math.min(150,m.realTotal/m.tapTotal*100):0}%"></div></div><span class="sr-val">${brl(m.qtdOIs ? m.realTotal : null)}</span></div>
-        <div class="sr-note">Estouro previsto (custo previsto sobre o TAP): <b style="color:${farolCor(m.farolCusto)};">${m.estouroPct===null?'sem previsão':(m.estouroPct>0?'+':'')+Math.round(m.estouroPct)+'%'}</b>. Farol de custo: <b style="color:${farolCor(m.farolCusto)};">${STATUS_LABEL[m.farolCusto]}</b>.</div>
-        <div class="sr-note">Consumo do orçamento (realizado sobre o TAP): <b>${m.consumoPct===null?'—':Math.round(m.consumoPct)+'%'}</b>.</div>
-        <h3 class="section-title">Farol geral</h3>
-        <div class="sr-cmp-row duas-colunas"><span>O mais crítico entre Prazo e Custo</span><span class="farol-pill ${m.farolGeral}"><span class="dot ${m.farolGeral}"></span>${STATUS_LABEL[m.farolGeral]}</span></div>
-      `;
-    }
   } else if(currentTab==='riscos'){
     tabContent = riscosHtml(p, { riscos:registroRiscos[p.id]||[], abertoId:riscoAbertoId, tipo:riscoTipo, soAbertos:riscoSoAbertos });
   } else if(currentTab==='diario'){
@@ -1719,7 +1694,6 @@ export function initPMOApp() {
     }
     else if(action==='alternar-tema'){ alternarTema(); }
     else if(action==='dash-farol'){ const k=el.dataset.farol; dashFarol = dashFarol===k ? '' : k; render(); const alvo=document.querySelector('.legend-filtro button[data-farol="'+k+'"]'); if(alvo) alvo.focus(); }
-    else if(action==='calcular-projeto'){ const p=portfolio.find(x=>x.id===el.dataset.id); if(!p) return; const m=calcularMetricas(p); p._metricas=m; p.farol=m.farolGeral; try{ await api.entities.Projeto.update(p.id, {farol:m.farolGeral, custoPrevisto:m.tapTotal, custoRealizado:m.realTotal, prazoPrevisto:m.prevPond, prazoRealizado:m.realPond}); }catch(e){} toast('Farol: '+STATUS_LABEL[m.farolGeral]); render(); }
     else if(action==='editar-codigo'){ editandoCodigoId=currentProjectId; render(); focarDepois('#editCodigo-'+currentProjectId); }
     else if(action==='salvar-dados-projeto'){ const p=portfolio.find(x=>x.id===el.dataset.id); if(!p) return; const codEl=document.getElementById('editCodigo-'+p.id); const newCode=(codEl?codEl.value:'').trim(); if(!newCode){ toast('Informe o Código.'); return; } if(portfolio.some(x=>x.id!==p.id && (x.codigo||'').trim().toLowerCase()===newCode.toLowerCase())){ toast('Código de projeto já existente'); return; } try{ await api.entities.Projeto.update(p.id, {codigo:newCode}); p.codigo=newCode; editandoCodigoId=null; toast('Código do projeto salvo.'); }catch(e){ toast('Erro: '+(e.message||e)); } render(); }
     else if(action==='exportar-pdf'){ const p=portfolio.find(x=>x.id===el.dataset.id); if(p) await exportarStatusReportPDF(p); }
