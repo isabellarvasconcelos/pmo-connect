@@ -4,6 +4,7 @@ import { STATUS as STATUS_PROJETO, filtrarProjetos, ordenarProjetos, agruparKanb
 import { informacaoHtml } from '@/lib/projeto-informacao';
 import { montarTAP } from '@/lib/tap-pdf';
 import { documentosHtml, modelosQueFaltam } from '@/lib/projeto-documentos';
+import { custosHtml, computeOI, lerReais } from '@/lib/projeto-custos';
 import { cronogramaHtml, calcTrabPlanejado, calcTrabConcluido, calcSPI, calcFarolSPI, FAROL_SPI_LABEL } from '@/lib/projeto-cronograma';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
@@ -130,6 +131,7 @@ let documentos = {};
 let formSolicitarDraft = null;
 let docTemplateAtivo = null;
 let docViewId = null;
+let custoAbertoId = null; // custo aberto para editar na aba Custos
 let cronoAbertoId = null; // atividade aberta para editar na aba Cronograma
 let cronoVisao = (()=>{ try{ return localStorage.getItem('pmo_cronograma_visao')==='gantt'?'gantt':'tabela'; }catch(e){ return 'tabela'; } })();
 let docEditandoId = null; // documento aberto no formulário para editar (com docTemplateAtivo)
@@ -455,13 +457,6 @@ function bandaAreasAuto(qtd){ if(qtd>=5) return 3; if(qtd>=3) return 2; return 1
 function ensureCustosOI(p){
   if(!custosOI[p.id]) custosOI[p.id] = [];
   return custosOI[p.id];
-}
-function computeOI(o){
-  const saldo = (o.atual||0) - (o.realizado||0);
-  const aderencia = o.atual ? (o.realizado/o.atual*100) : null;
-  // Estouro = quanto o custo previsto (projeção) passa do TAP. Sem TAP ou sem previsão, não há como medir.
-  const estouro = (o.tap && o.atual) ? ((o.atual/o.tap)-1)*100 : null;
-  return {...o, saldo, aderencia, estouro};
 }
 
 /* ===================== RISCOS — classificação ===================== */
@@ -1439,63 +1434,9 @@ function viewDetalhe(){
       });
     }
   } else if(currentTab==='custos'){
-    if(!isAdmin()){ tabContent = '<div class="empty">Acesso restrito a administradores.</div>'; }
-    else {
-      const ois = ensureCustosOI(p).map(computeOI);
-      const oiRows = ois.map(o=>{
-        const estCls = o.estouro===null ? '' : (o.estouro>2 ? 'vermelho' : (o.estouro>0 ? 'amarelo' : 'verde'));
-        return `<tr>
-          <td><select data-cid="${p.id}" data-oid="${o.id}" data-field="tipoCusto"><option value="OI" ${o.tipoCusto==='OI'?'selected':''}>OI</option><option value="PC" ${o.tipoCusto==='PC'?'selected':''}>PC Avulso</option></select></td>
-          <td><input type="text" value="${o.numero||''}" placeholder="Nº" data-cid="${p.id}" data-oid="${o.id}" data-field="numero" class="in-code"></td>
-          <td><select data-cid="${p.id}" data-oid="${o.id}" data-field="controladoPMO"><option ${o.controladoPMO==='Sim'?'selected':''}>Sim</option><option ${o.controladoPMO==='Não'?'selected':''}>Não</option></select></td>
-          <td><select data-cid="${p.id}" data-oid="${o.id}" data-field="status"><option ${o.status==='Aberta'?'selected':''}>Aberta</option><option ${o.status==='Fechada'?'selected':''}>Fechada</option><option ${o.status==='Cancelada'?'selected':''}>Cancelada</option></select></td>
-          <td><input type="number" step="0.01" value="${o.tap||0}" data-cid="${p.id}" data-oid="${o.id}" data-field="tap" class="in-money num"></td>
-          <td><input type="number" step="0.01" value="${o.atual||0}" data-cid="${p.id}" data-oid="${o.id}" data-field="atual" class="in-money num"></td>
-          <td><input type="number" step="0.01" value="${o.realizado||0}" data-cid="${p.id}" data-oid="${o.id}" data-field="realizado" class="in-money num"></td>
-          <td class="num">${fmtBRL(o.saldo)}</td>
-          <td class="num">${o.aderencia===null?'—':Math.round(o.aderencia)+'%'}</td>
-          <td class="num strong ${estCls?'farol-pill '+estCls:''}">${o.estouro===null?'—':(Math.round(o.estouro)>0?'+':'')+Math.round(o.estouro)+'%'}</td>
-          <td><button class="btn-del" aria-label="Remover" data-action="del-oi" data-id="${p.id}" data-oid="${o.id}">✕</button></td>
-        </tr>`;
-      }).join('');
-      const tapSum = ois.reduce((s,o)=>s+(o.tap||0),0);
-      const atualSum = ois.reduce((s,o)=>s+(o.atual||0),0);
-      const realSum = ois.reduce((s,o)=>s+(o.realizado||0),0);
-
-      // Condições de pagamento
-      const conds = condPagamento[p.id] || [];
-      const condRows = conds.map(c=>`<tr>
-        <td><input type="text" value="${escapeHtml(c.fornecedor||'')}" data-cid="${p.id}" data-condid="${c.id}" data-field="fornecedor" placeholder="Fornecedor"></td>
-        <td><input type="number" step="0.01" min="0" max="100" value="${c.pct||0}" data-cid="${p.id}" data-condid="${c.id}" data-field="pct" class="in-pct num"> %</td>
-        <td class="num">${fmtBRL(atualSum*(c.pct||0)/100)}</td>
-        <td><input type="date" value="${c.dataPrevista||''}" data-cid="${p.id}" data-condid="${c.id}" data-field="dataPrevista" class="in-date"></td>
-        <td><button class="btn-del" aria-label="Remover" data-action="del-cond" data-id="${p.id}" data-condid="${c.id}">✕</button></td>
-      </tr>`).join('');
-
-      tabContent = `
-        <div class="sr-head"><h3 class="flush">Custos do projeto</h3><button class="btn btn-ghost btn-sm" data-action="add-oi" data-id="${p.id}">+ Novo custo</button></div>
-        <div class="scroll-x">
-          <table class="list cron-table">
-            <tr><th>Tipo</th><th>Nº</th><th>PMO?</th><th>Status</th><th>TAP (R$)</th><th>Custo Previsto (R$)</th><th>Realizado (R$)</th><th>Saldo (R$)</th><th>% Aderência</th><th>Estouro previsto</th><th></th></tr>
-            ${oiRows}
-          </table>
-        </div>
-        <dl class="totais" aria-label="Totais de custo">
-          <div><dt>Orçamento TAP</dt><dd>${fmtBRL(tapSum)}</dd></div>
-          <div><dt>Custo previsto</dt><dd>${fmtBRL(atualSum)}</dd></div>
-          <div><dt>Realizado</dt><dd>${fmtBRL(realSum)}</dd></div>
-          <div><dt>Aderência total</dt><dd>${atualSum ? Math.round(realSum/atualSum*100)+'%' : '—'}</dd></div>
-        </dl>
-        <div class="sr-head mt-5"><h3 class="flush">Condições de pagamento</h3><button class="btn btn-ghost btn-sm" data-action="add-cond" data-id="${p.id}">+ Nova condição</button></div>
-        <div class="sr-sub">Fornecedor, % do custo previsto, valor calculado e data prevista de pagamento.</div>
-        <div class="scroll-x">
-          <table class="list cron-table">
-            <tr><th>Fornecedor</th><th>% Pagamento</th><th>Valor (R$)</th><th>Data Prevista</th><th></th></tr>
-            ${condRows || '<tr><td colspan="5" class="muted">Nenhuma condição cadastrada.</td></tr>'}
-          </table>
-        </div>
-      `;
-    }
+    tabContent = isAdmin()
+      ? custosHtml(p, { ois:ensureCustosOI(p), condicoes:condPagamento[p.id]||[], abertoId:custoAbertoId })
+      : '<div class="empty">Acesso restrito a administradores.</div>';
   } else if(currentTab==='cronograma'){
     const anexo = anexos[p.id];
     const planilha = anexo ? `<div class="cg-planilha"><span>${anexo.arquivo_id ? `<a class="doc-link strong" href="${api.anexos.urlDownload(anexo.id)}" download>${escapeHtml(anexo.nome)}</a>` : `<b>${escapeHtml(anexo.nome)}</b>`} (${fmtBytes(anexo.tamanho)}), ${anexo.importado ? `importado em ${escapeHtml(anexo.data)} com ${anexo.qtdAtividades} atividades` : `anexado em ${escapeHtml(anexo.data)}`}.</span><button class="btn-del" aria-label="Remover a planilha" data-action="remover-anexo" data-id="${p.id}">✕</button></div>` : '';
@@ -1951,10 +1892,11 @@ export function initPMOApp() {
     else if(action==='fechar-doc'){ docViewId=null; render(); }
     else if(action==='del-doc'){ const pid=el.dataset.id, did=el.dataset.doc; try{ await api.entities.Documento.delete(did); }catch(e){} documentos[pid]=(documentos[pid]||[]).filter(d=>d.id!==did); if(docViewId===did) docViewId=null; toast('Documento removido.'); render(); }
     else if(action==='del-doc-anexo'){ const pid=el.dataset.id, aid=el.dataset.aid; try{ await api.anexos.remover(aid); }catch(e){ toast('Não foi possível remover: '+(e.message||e)); return; } docAnexos[pid]=(docAnexos[pid]||[]).filter(a=>a.id!==aid); toast('Arquivo removido.'); render(); }
-    else if(action==='add-oi'){ const pid=el.dataset.id, list=custosOI[pid]||[]; try{ const rec=await api.entities.CustoOI.create({projeto_id:pid, tipoCusto:'OI', numero:'', controladoPMO:'Sim', status:'Aberta', tap:0, atual:0, realizado:0}); list.push(rec); }catch(e){ list.push({id:'oi_'+Date.now(), projeto_id:pid, tipoCusto:'OI', numero:'', controladoPMO:'Sim', status:'Aberta', tap:0, atual:0, realizado:0}); } custosOI[pid]=list; render(); }
-    else if(action==='del-oi'){ const pid=el.dataset.id, oid=el.dataset.oid; try{ await api.entities.CustoOI.delete(oid); }catch(e){} custosOI[pid]=(custosOI[pid]||[]).filter(o=>o.id!==oid); toast('Custo removido.'); render(); }
-    else if(action==='add-cond'){ const pid=el.dataset.id, list=condPagamento[pid]||[]; try{ const rec=await api.entities.CondicaoPagamento.create({projeto_id:pid, fornecedor:'', pct:0, dataPrevista:''}); list.push(rec); }catch(e){ list.push({id:'cp_'+Date.now(), projeto_id:pid, fornecedor:'', pct:0, dataPrevista:''}); } condPagamento[pid]=list; render(); }
-    else if(action==='del-cond'){ const pid=el.dataset.id, cid=el.dataset.condid; try{ await api.entities.CondicaoPagamento.delete(cid); }catch(e){} condPagamento[pid]=(condPagamento[pid]||[]).filter(c=>c.id!==cid); toast('Condição removida.'); render(); }
+    else if(action==='abrir-custo'){ const oid=el.dataset.oid; custoAbertoId = custoAbertoId===oid ? null : oid; render(); focarDepois(`.ct-nome[data-oid="${oid}"]`); }
+    else if(action==='add-oi'){ const pid=el.dataset.id, list=custosOI[pid]||[]; try{ const rec=await api.entities.CustoOI.create({projeto_id:pid, tipoCusto:'OI', numero:'', descricao:'', controladoPMO:'Sim', status:'Aberta', tap:0, atual:0, realizado:0}); list.push(rec); custoAbertoId=rec.id; }catch(e){ toast('Não foi possível criar o custo: '+(e.message||e)+'. Tente de novo.'); return; } custosOI[pid]=list; render(); focarDepois(`.ct-det [data-field="numero"][data-oid="${custoAbertoId}"]`); }
+    else if(action==='del-oi'){ const pid=el.dataset.id, oid=el.dataset.oid; try{ await api.entities.CustoOI.delete(oid); }catch(e){ toast('Não foi possível apagar o custo: '+(e.message||e)+'. Tente de novo.'); return; } if(custoAbertoId===oid) custoAbertoId=null; custosOI[pid]=(custosOI[pid]||[]).filter(o=>o.id!==oid); toast('Custo removido.'); render(); }
+    else if(action==='add-cond'){ const pid=el.dataset.id, list=condPagamento[pid]||[]; try{ const rec=await api.entities.CondicaoPagamento.create({projeto_id:pid, fornecedor:'', pct:0, dataPrevista:'', pago:false}); list.push(rec); }catch(e){ toast('Não foi possível criar a condição: '+(e.message||e)+'. Tente de novo.'); return; } condPagamento[pid]=list; render(); focarDepois(`.ct-cond [data-field="fornecedor"][data-condid="${list[list.length-1].id}"]`); }
+    else if(action==='del-cond'){ const pid=el.dataset.id, cid=el.dataset.condid; try{ await api.entities.CondicaoPagamento.delete(cid); }catch(e){ toast('Não foi possível apagar a condição: '+(e.message||e)+'. Tente de novo.'); return; } condPagamento[pid]=(condPagamento[pid]||[]).filter(c=>c.id!==cid); toast('Condição removida.'); render(); }
   };
 
   changeHandler = async (ev)=>{
@@ -1998,8 +1940,8 @@ export function initPMOApp() {
     } else if(el.dataset.oid){
       const list=custosOI[pid]; if(!list) return;
       const row=list.find(o=>o.id===el.dataset.oid); if(!row) return;
-      if(['tap','atual','realizado'].includes(field)) row[field]=parseFloat(el.value)||0; else row[field]=el.value;
-      try{ const u={}; u[field]=row[field]; await api.entities.CustoOI.update(row.id, u); }catch(e){}
+      if(['tap','atual','realizado'].includes(field)) row[field]=lerReais(el.value); else if(field==='controladoPMO') row[field]=el.checked?'Sim':'Não'; else row[field]=el.value;
+      try{ const u={}; u[field]=row[field]; await api.entities.CustoOI.update(row.id, u); }catch(e){ toast('Não foi possível salvar a alteração: '+(e.message||e)+'. Recarregue a página e tente de novo.'); }
       render();
     } else if(el.dataset.rid){
       const list=registroRiscos[pid]; if(!list) return;
@@ -2010,8 +1952,8 @@ export function initPMOApp() {
     } else if(el.dataset.condid){
       const list=condPagamento[pid]; if(!list) return;
       const item=list.find(c=>c.id===el.dataset.condid); if(!item) return;
-      if(field==='pct') item[field]=parseFloat(el.value)||0; else item[field]=el.value;
-      try{ const u={}; u[field]=item[field]; await api.entities.CondicaoPagamento.update(item.id, u); }catch(e){}
+      if(field==='pct') item[field]=parseFloat(el.value)||0; else if(field==='pago') item[field]=el.value==='sim'; else item[field]=el.value;
+      try{ const u={}; u[field]=item[field]; await api.entities.CondicaoPagamento.update(item.id, u); }catch(e){ toast('Não foi possível salvar a alteração: '+(e.message||e)+'. Recarregue a página e tente de novo.'); }
       render();
     }
   };
