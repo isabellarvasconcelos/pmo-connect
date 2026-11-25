@@ -69,7 +69,7 @@ export function montarStatusReport(p, { atividades = [], riscos = [], medicoes =
     ['Farol de prazo', farolRot, '', COR_FAROL[d.farol] || COR.texto],
     ['Prazo', `${d.hoje.realizado}%`, `de ${d.hoje.previsto}% previsto`, d.hoje.realizado < d.hoje.previsto ? COR.ruim : COR.texto],
     mostrarCustos
-      ? ['Custo previsto', reais(metricas.atualTotal || 0), metricas.estouroPct > 0 ? `${Math.round(metricas.estouroPct)}% acima do TAP` : 'dentro do TAP', metricas.estouroPct > 10 ? COR.ruim : COR.texto]
+      ? ['Custo previsto', reais(metricas.atualTotal || 0), metricas.estouroPct > 0 ? `${Math.round(metricas.estouroPct)}% acima do TAP` : 'dentro do TAP', ({ vermelho: COR.ruim, amarelo: COR.atencao })[metricas.farolCusto] || COR.texto]
       : ['Atividades atrasadas', String(d.atrasadas.length), d.atrasadas.length ? `a mais antiga há ${plural(d.atrasadas[0].dias, 'dia', 'dias')}` : 'nenhuma', d.atrasadas.length ? COR.ruim : COR.texto],
     ['Riscos abertos', String(d.abertos.length), d.significativos ? plural(d.significativos, 'significativo', 'significativos') : 'nenhum significativo', d.significativos ? COR.ruim : COR.texto],
   ];
