@@ -3,6 +3,7 @@ import { describe, it, expect } from 'vitest';
 import {
   FASES, filtrarProjetos, ordenarProjetos, agruparKanban, escalaGantt,
   faseVizinha, podeMoverPara, kanbanHtml, filtrosAtivos, FILTROS_DO_PAINEL,
+  contarPorAba, abasStatusHtml, lembrarRecente, recentesDe, rotuloRecentes, buscarProjetos, trocaProjetoHtml,
 } from './projetos-lista.js';
 
 const projeto = (dados) => ({
@@ -202,10 +203,10 @@ describe('kanbanHtml', () => {
 });
 
 describe('filtrosAtivos', () => {
-  it('lista os filtros em uso, na ordem da barra, sem busca nem farol (que já aparecem nos próprios controles)', () => {
+  it('lista os filtros em uso, na ordem da barra, sem busca, farol e status (que já aparecem nos próprios controles)', () => {
     const f = { busca: 'erp', farol: 'vermelho', status: 'Em andamento', empresa: 'Empresa A', responsavel: 'Marina Costa', fase: 'Execução' };
     expect(filtrosAtivos(f).map((a) => `${a.rotulo}: ${a.valor}`)).toEqual([
-      'Status: Em andamento', 'Empresa: Empresa A', 'Responsável: Marina Costa', 'Fase: Execução',
+      'Empresa: Empresa A', 'Responsável: Marina Costa', 'Fase: Execução',
     ]);
   });
 
@@ -227,5 +228,77 @@ describe('filtrosAtivos', () => {
   it('marca os filtros do painel, que o botão "Filtros" conta (um intervalo conta uma vez)', () => {
     const f = { status: 'Em andamento', responsavel: 'Ana Lima', inicioDe: '2026-01-01', inicioAte: '2026-06-30' };
     expect(filtrosAtivos(f).filter((a) => FILTROS_DO_PAINEL.includes(a.id)).map((a) => a.id)).toEqual(['responsavel', 'inicio']);
+  });
+});
+
+describe('abas de status', () => {
+  it('Encerrados junta concluídos e cancelados; Todos não filtra', () => {
+    const lista = [...PORTFOLIO, projeto({ nome: 'Cancelado', status: 'Cancelado' })];
+    expect(filtrarProjetos(lista, { status: 'Encerrados' }).map((p) => p.nome)).toEqual(['Onboarding', 'Cancelado']);
+    expect(filtrarProjetos(lista, { status: '' })).toHaveLength(6);
+  });
+
+  it('conta cada aba com os outros filtros em uso, mas sem o de status', () => {
+    expect(contarPorAba(PORTFOLIO, { status: 'Backlog', empresa: 'Empresa A' })).toEqual({ 'Em andamento': 2, Backlog: 1, Encerrados: 1, '': 4 });
+  });
+
+  it('as abas marcam a escolhida e mostram a contagem', () => {
+    document.body.innerHTML = abasStatusHtml({ 'Em andamento': 3, Backlog: 1, Encerrados: 1, '': 5 }, 'Backlog');
+    const abas = [...document.querySelectorAll('[data-action="projetos-aba"]')];
+    expect(abas.map((a) => [a.dataset.status, a.textContent.replace(/\s+/g, ' ').trim(), a.getAttribute('aria-selected')])).toEqual([
+      ['Em andamento', 'Em andamento 3', 'false'], ['Backlog', 'Backlog 1', 'true'], ['Encerrados', 'Encerrados 1', 'false'], ['', 'Todos 5', 'false'],
+    ]);
+  });
+});
+
+describe('projetos recentes', () => {
+  it('o último aberto vai para o começo, sem repetir, até cinco', () => {
+    expect(lembrarRecente(['a', 'b', 'c'], 'b')).toEqual(['b', 'a', 'c']);
+    expect(lembrarRecente(['a', 'b', 'c', 'd', 'e'], 'f')).toEqual(['f', 'a', 'b', 'c', 'd']);
+  });
+
+  it('mostra só os que a pessoa vê, completando com os em andamento quando faltam', () => {
+    const recentes = recentesDe(['Portal B2B', 'apagado', 'Migração ERP'], PORTFOLIO, 4);
+    expect(recentes.map((p) => p.nome)).toEqual(['Portal B2B', 'Migração ERP', 'Automação da Linha', 'Sem fase definida']);
+  });
+
+  it('o rótulo diz se a lista tem só recentes, só em andamento ou os dois', () => {
+    const lista = recentesDe(['Portal B2B'], PORTFOLIO, 3);
+    expect(rotuloRecentes(['Portal B2B'], lista)).toBe('Recentes e em andamento');
+    expect(rotuloRecentes(['Portal B2B', 'Migração ERP'], recentesDe(['Portal B2B', 'Migração ERP'], PORTFOLIO, 2))).toBe('Abertos recentemente');
+    expect(rotuloRecentes([], recentesDe([], PORTFOLIO, 2))).toBe('Em andamento');
+  });
+});
+
+describe('troca rápida de projeto', () => {
+  it('busca por nome ou código, sem ligar para acento, e deixa o projeto aberto de fora', () => {
+    expect(buscarProjetos(PORTFOLIO, 'migracao', 'Automação da Linha').map((p) => p.nome)).toEqual(['Migração ERP']);
+    expect(buscarProjetos(PORTFOLIO, 'prj-ti', 'Migração ERP').map((p) => p.nome)).toEqual(['Portal B2B']);
+  });
+
+  it('fechada, é só o nome do projeto num botão', () => {
+    document.body.innerHTML = trocaProjetoHtml(PORTFOLIO[0], { projetos: PORTFOLIO, recentes: [], aberta: false });
+    const bt = document.querySelector('[data-action="troca-projeto"]');
+    expect(bt.getAttribute('aria-expanded')).toBe('false');
+    expect(bt.querySelector('h1').textContent).toBe('Automação da Linha');
+    expect(document.querySelector('.troca-menu')).toBeNull();
+  });
+
+  it('aberta sem busca, mostra os recentes; com busca, os encontrados; e leva a todos os projetos', () => {
+    document.body.innerHTML = trocaProjetoHtml(PORTFOLIO[0], { projetos: PORTFOLIO, recentes: [PORTFOLIO[0], PORTFOLIO[1]], aberta: true });
+    expect(document.querySelector('#trocaBusca')).not.toBeNull();
+    expect(document.querySelector('.troca-menu h2').textContent).toBe('Projetos');
+    document.body.innerHTML = trocaProjetoHtml(PORTFOLIO[0], { projetos: PORTFOLIO, recentes: [PORTFOLIO[0], PORTFOLIO[1]], aberta: true, titulo: 'Abertos recentemente' });
+    expect(document.querySelector('.troca-menu h2').textContent).toBe('Abertos recentemente');
+    expect([...document.querySelectorAll('.troca-item')].map((b) => b.dataset.id)).toEqual(['Migração ERP']);
+    expect(document.querySelector('[data-action="goto"][data-view="projetos-lista"]')).not.toBeNull();
+    document.body.innerHTML = trocaProjetoHtml(PORTFOLIO[0], { projetos: PORTFOLIO, recentes: [], aberta: true, busca: 'zzz' });
+    expect(document.querySelector('.troca-vazio').textContent).toContain('Nenhum projeto');
+  });
+
+  it('nomes não viram HTML', () => {
+    const p = projeto({ nome: '<img src=x onerror=alert(1)>', id: 'x' });
+    document.body.innerHTML = trocaProjetoHtml(p, { projetos: [p, PORTFOLIO[1]], recentes: [], aberta: true });
+    expect(document.querySelector('img')).toBeNull();
   });
 });
