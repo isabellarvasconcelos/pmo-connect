@@ -51,6 +51,24 @@ describe('cálculos', () => {
   });
 });
 
+describe('aumentos aprovados', () => {
+  it('somam ao TAP e o estouro passa a ser contra o TAP aumentado', () => {
+    const t = totaisCustos(OIS, CONDICOES, { aumentos: 45000 });
+    expect(t).toMatchObject({ tap: 845000, tapCustos: 800000, aumentos: 45000 });
+    expect(Math.round(t.estouro)).toBe(9);
+  });
+
+  it('o cartão do TAP diz quanto veio de aumentos aprovados, e o aviso usa o TAP aumentado', () => {
+    document.body.innerHTML = custosHtml({ id: 'p1' }, { ois: OIS, condicoes: CONDICOES, aumentos: 45000 });
+    const cartao = document.body.querySelector('.ct-card').textContent.replace(/\s+/g, ' ');
+    expect(cartao).toContain('R$ 845.000,00');
+    expect(cartao).toContain('R$ 800.000,00 dos custos e R$ 45.000,00 em aumentos aprovados');
+    expect(document.body.querySelector('.ct-alerta').textContent).toContain('R$ 75.000,00');
+    // A linha de total da tabela continua sendo a soma das linhas.
+    expect(document.body.querySelector('tfoot').textContent).toContain('R$ 800.000,00');
+  });
+});
+
 describe('custosHtml', () => {
   const montar = (ctx = {}) => {
     document.body.innerHTML = custosHtml({ id: 'p1' }, { ois: OIS, condicoes: CONDICOES, ...ctx });
