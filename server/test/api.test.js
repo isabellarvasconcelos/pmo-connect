@@ -324,7 +324,7 @@ describe('permissões de gravação', () => {
     await admin.del(`/api/entities/DiarioBordo/${doTime.id}`).expect(200);
   });
 
-  it('diário de bordo: ninguém registra nem assina em nome de outra pessoa', async () => {
+  it('diário de bordo: ninguém registra com o e-mail de outra pessoa nem troca a autoria depois', async () => {
     const { membro, time, projeto } = await cenario();
     await time.post('/api/entities/DiarioBordo').send({ projeto_id: projeto.id, texto: 'x', autor_email: 'membro@x.com' }).expect(403);
     const { body: nota } = await membro.post('/api/entities/DiarioBordo').send({ projeto_id: projeto.id, texto: 'x', autor_email: 'Membro@X.com' }).expect(201);
