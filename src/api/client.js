@@ -1,6 +1,5 @@
 // Cliente da API própria do PMO Connect (pasta server/).
-// Mantém a mesma forma do antigo SDK do Base44 (api.entities.X.list/create/…, api.auth.…)
-// para que as telas mudem o mínimo possível.
+// As telas usam api.entities.X.list/create/…, api.auth.… e api.anexos.…
 //
 // A sessão fica num cookie HttpOnly que o JavaScript não lê. Nas requisições que alteram dados,
 // vai junto o token CSRF recebido em /auth/session ou /auth/challenge (igual ao Kroma).

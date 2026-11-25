@@ -73,7 +73,7 @@ npm run build
 
 ## Como o frontend fala com a API
 
-`src/api/client.js` expõe `api.entities.<Entidade>.list/filter/get/create/update/delete`, `api.auth.*` (sessão, desafio, login com Google, logout), `api.users.inviteUser` e `api.anexos` (enviar, remover e link de download), com a mesma forma do antigo SDK do Base44. Em desenvolvimento, o Vite repassa `/api` para a porta 3001.
+`src/api/client.js` expõe `api.entities.<Entidade>.list/filter/get/create/update/delete`, `api.auth.*` (sessão, desafio, login com Google, logout), `api.users.inviteUser` e `api.anexos` (enviar, remover e link de download). Em desenvolvimento, o Vite repassa `/api` para a porta 3001.
 
 Para criar uma tabela nova, adicione um `.jsonc` em `server/entities/` e reinicie a API. As rotas `/api/entities/<Nome>` passam a existir automaticamente.
 
