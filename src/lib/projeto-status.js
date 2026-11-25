@@ -174,7 +174,10 @@ function riscoHtml(r) {
     <small>${r.codigo}, ${r.tipo === 'Issue' ? 'issue' : 'risco'}; ${r.plano ? `resposta: ${escapeHtml(r.plano)}` : 'sem resposta definida'}</small></div></li>`;
 }
 
-export function statusReportHtml(p, { atividades = [], riscos = [], medicoes = [], metricas = {}, data, mostrarCustos = false, apresentando = false } = {}) {
+// O realizado é sempre o de hoje, então o relatório só aceita hoje ou uma data futura.
+export const dataDoRelatorioValida = (data, hoje) => ISO.test(data || '') && data >= hoje;
+
+export function statusReportHtml(p, { atividades = [], riscos = [], medicoes = [], metricas = {}, data, dataMinima = data, mostrarCustos = false, apresentando = false } = {}) {
   const d = dadosDoStatus({ atividades, riscos, medicoes, data });
   const { hoje, atrasadas, abertos, proximas, significativos } = d;
   const [farolRot, farolDet] = FAROL[d.farol] || FAROL.cinza;
@@ -182,7 +185,7 @@ export function statusReportHtml(p, { atividades = [], riscos = [], medicoes = [
   const controles = apresentando
     ? '<button type="button" class="btn btn-secondary" data-action="sair-apresentacao">Sair da apresentação</button>'
     : `
-    <label class="st-data">Data do relatório<input type="date" id="statusData" value="${data}"></label>
+    <label class="st-data">Data do relatório<input type="date" id="statusData" value="${data}" min="${dataMinima}"></label>
     <label class="rk-so"><input type="checkbox" data-status-custos${mostrarCustos ? ' checked' : ''}> Mostrar custos</label>
     <button type="button" class="btn btn-secondary" data-action="apresentar-status">${ICONE.apresentar}Apresentar</button>
     <button type="button" class="btn btn-primary" data-action="exportar-pdf" data-id="${escapeHtml(p.id)}">${ICONE.pdf}Baixar PDF</button>`;
