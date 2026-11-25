@@ -3,6 +3,7 @@
 // Sem depender da tela nem da API, para poder ser testada sozinha (projeto-custos.test.js).
 // As ações (data-action) e a gravação de cada campo (data-field) são tratadas em pmo-app.js.
 import { escapeHtml } from './projetos-lista.js';
+import { farolCusto } from './configuracao.js';
 
 // Lê valores digitados no formato brasileiro: "R$ 1.234,56", "480.000,00", "550000" ou "12,75".
 export function lerReais(texto) {
@@ -26,8 +27,8 @@ export function computeOI(o) {
   return { ...o, saldo, aderencia, estouro };
 }
 
-// Mesmos limites do farol de custo do projeto (calcularMetricas em pmo-app.js).
-export const corEstouro = (estouro) => (estouro === null ? 'cinza' : estouro <= 2 ? 'verde' : estouro <= 10 ? 'amarelo' : 'vermelho');
+// Cor do estouro pelos limites do farol de custo da Configuração (configuracao.js).
+export const corEstouro = (estouro, limites) => farolCusto(estouro, limites);
 const textoEstouro = (estouro) => (estouro === null ? '—' : `${Math.round(estouro) > 0 ? '+' : ''}${Math.round(estouro)}%`);
 
 // aumentos: soma dos pedidos de aumento de custo já aprovados, que entram no TAP do projeto.
@@ -56,7 +57,7 @@ const TIPO = { OI: 'Ordem interna', PC: 'Pedido de compra avulso' };
 function cartoesHtml(t) {
   return `<div class="ct-cards">
     <div class="ct-card"><small>Orçamento do TAP</small><b>${reais(t.tap)}</b><span>${t.aumentos ? `${reais(t.tapCustos)} dos custos e ${reais(t.aumentos)} em aumentos aprovados` : 'Soma do TAP de cada custo'}</span></div>
-    <div class="ct-card"><small>Custo previsto</small><b>${reais(t.previsto)}</b><span>${t.estouro === null ? 'Sem TAP para comparar' : pill(corEstouro(t.estouro), `${textoEstouro(t.estouro)} sobre o TAP`)}</span></div>
+    <div class="ct-card"><small>Custo previsto</small><b>${reais(t.previsto)}</b><span>${t.estouro === null ? 'Sem TAP para comparar' : pill(corEstouro(t.estouro, t.limites), `${textoEstouro(t.estouro)} sobre o TAP`)}</span></div>
     <div class="ct-card"><small>Realizado</small><b>${reais(t.realizado)}</b><span>${t.consumo === null ? 'Sem custo previsto' : `${Math.round(t.consumo)}% do previsto já gasto`}</span>
       <div class="ct-trilho" aria-hidden="true"><i style="width:${Math.min(100, Math.round(t.consumo || 0))}%"></i></div></div>
     <div class="ct-card"><small>Saldo a realizar</small><b>${reais(t.saldo)}</b><span>Previsto menos realizado</span></div>
@@ -65,7 +66,7 @@ function cartoesHtml(t) {
 
 function alertaHtml(t) {
   if (!(t.tap && t.previsto > t.tap)) return '';
-  return `<div class="ct-alerta ${corEstouro(t.estouro)}"><span class="ct-ico">${ICONE.alerta}</span>
+  return `<div class="ct-alerta ${corEstouro(t.estouro, t.limites)}"><span class="ct-ico">${ICONE.alerta}</span>
     <span><b>O custo previsto passa o TAP em ${reais(t.previsto - t.tap)} (${textoEstouro(t.estouro)}).</b> Para aprovar o valor a mais, abra uma solicitação de aumento de custo.</span>
     <button type="button" class="btn btn-primary btn-sm" data-action="switch-tab" data-tab="aumentocusto">Pedir aumento de custo</button></div>`;
 }
@@ -95,12 +96,12 @@ function tabelaHtml(p, ois, t, abertoId) {
       <td><span class="ct-chip">${escapeHtml(o.status || 'Aberta')}</span>${o.controladoPMO === 'Sim' ? '<span class="ct-chip pmo">Controlado pelo PMO</span>' : ''}</td>
       <td class="num" data-rotulo="TAP">${reais(o.tap)}</td><td class="num" data-rotulo="Previsto"><b>${reais(o.atual)}</b></td>
       <td class="num" data-rotulo="Realizado">${reais(o.realizado)}${o.aderencia === null ? '' : `<small>${Math.round(o.aderencia)}% do previsto</small>`}</td>
-      <td class="num" data-rotulo="Saldo">${reais(o.saldo)}</td><td class="num" data-rotulo="Estouro">${o.estouro === null ? '—' : pill(corEstouro(o.estouro), textoEstouro(o.estouro))}</td></tr>${aberta ? detalheHtml(p, o) : ''}`;
+      <td class="num" data-rotulo="Saldo">${reais(o.saldo)}</td><td class="num" data-rotulo="Estouro">${o.estouro === null ? '—' : pill(corEstouro(o.estouro, t.limites), textoEstouro(o.estouro))}</td></tr>${aberta ? detalheHtml(p, o) : ''}`;
   }).join('');
   return `<table class="ct-tab"><thead><tr><th>Custo</th><th>Situação</th><th class="num">TAP</th><th class="num">Previsto</th><th class="num">Realizado</th><th class="num">Saldo</th><th class="num">Estouro</th></tr></thead>
     <tbody>${linhas}</tbody>
     <tfoot><tr><td>Total do projeto</td><td></td><td class="num" data-rotulo="TAP">${reais(t.tapCustos)}</td><td class="num" data-rotulo="Previsto">${reais(t.previsto)}</td><td class="num" data-rotulo="Realizado">${reais(t.realizado)}</td><td class="num" data-rotulo="Saldo">${reais(t.saldo)}</td>
-      <td class="num" data-rotulo="Estouro">${t.estouro === null ? '—' : pill(corEstouro(t.estouro), textoEstouro(t.estouro))}</td></tr></tfoot></table>`;
+      <td class="num" data-rotulo="Estouro">${t.estouro === null ? '—' : pill(corEstouro(t.estouro, t.limites), textoEstouro(t.estouro))}</td></tr></tfoot></table>`;
 }
 
 function condicoesHtml(p, condicoes, t) {
@@ -127,9 +128,10 @@ function condicoesHtml(p, condicoes, t) {
     <tfoot><tr><td>Total</td><td class="num">${t.somaCondicoes.toLocaleString('pt-BR')}%</td><td class="num">${reais((t.previsto * t.somaCondicoes) / 100)}</td><td colspan="3">${situacao}</td></tr></tfoot></table>`;
 }
 
-export function custosHtml(p, { ois = [], condicoes = [], abertoId = null, aumentos = 0 } = {}) {
+// limites: os do farol de custo da Configuração (limitesDe em configuracao.js); sem eles, os padrões.
+export function custosHtml(p, { ois = [], condicoes = [], abertoId = null, aumentos = 0, limites } = {}) {
   const calculados = ois.map(computeOI);
-  const t = totaisCustos(calculados, condicoes, { aumentos });
+  const t = { ...totaisCustos(calculados, condicoes, { aumentos }), limites };
   const cab = `<div class="ct-cab"><h3>Custos do projeto <span>(${ois.length})</span></h3><div class="ct-cab-dir">
     <span class="ct-salvo">${ICONE.ok}Alterações salvas automaticamente</span>
     <button type="button" class="btn btn-ghost btn-sm" data-action="add-oi" data-id="${escapeHtml(p.id)}">${ICONE.mais}Custo</button></div></div>`;

@@ -196,7 +196,7 @@ export function statusReportHtml(p, { atividades = [], riscos = [], medicoes = [
     cartao('Farol de prazo', farolRot, farolDet, CLASSE_CARTAO[d.farol]),
     cartao('Prazo', `${hoje.realizado}%`, `concluído, contra ${hoje.previsto}% previsto`, hoje.realizado < hoje.previsto ? 'ruim' : ''),
     mostrarCustos
-      ? cartao('Custo previsto', reais(metricas.atualTotal || 0), metricas.estouroPct > 0 ? `${Math.round(metricas.estouroPct)}% acima do TAP de ${reais(metricas.tapTotal || 0)}` : `TAP de ${reais(metricas.tapTotal || 0)}`, metricas.estouroPct > 10 ? 'ruim' : metricas.estouroPct > 2 ? 'atencao' : '')
+      ? cartao('Custo previsto', reais(metricas.atualTotal || 0), metricas.estouroPct > 0 ? `${Math.round(metricas.estouroPct)}% acima do TAP de ${reais(metricas.tapTotal || 0)}` : `TAP de ${reais(metricas.tapTotal || 0)}`, ({ vermelho: 'ruim', amarelo: 'atencao' })[metricas.farolCusto] || '')
       : cartao('Atividades atrasadas', atrasadas.length, atrasadas.length ? `a mais antiga há ${plural(atrasadas[0].dias, 'dia', 'dias')}` : 'nenhuma atividade atrasada', atrasadas.length ? 'ruim' : ''),
     cartao('Riscos abertos', abertos.length, significativos ? plural(significativos, 'significativo', 'significativos') : 'nenhum significativo', significativos ? 'ruim' : ''),
   ].join('');

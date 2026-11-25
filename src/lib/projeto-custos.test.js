@@ -41,6 +41,8 @@ describe('cálculos', () => {
     expect(corEstouro(8)).toBe('amarelo');
     expect(corEstouro(15)).toBe('vermelho');
     expect(corEstouro(null)).toBe('cinza');
+    // Com os limites da Configuração.
+    expect(corEstouro(8, { verdeCusto: 10, amareloCusto: 20 })).toBe('verde');
   });
 
   it('totais do projeto e quanto das condições de pagamento já tem data', () => {
@@ -48,6 +50,13 @@ describe('cálculos', () => {
     expect(t).toMatchObject({ tap: 800000, previsto: 920000, realizado: 740000, saldo: 180000, somaCondicoes: 90 });
     expect(Math.round(t.estouro)).toBe(15);
     expect(Math.round(t.consumo)).toBe(80);
+  });
+});
+
+describe('limites do farol', () => {
+  it('as cores do estouro seguem os limites da Configuração', () => {
+    document.body.innerHTML = custosHtml({ id: 'p1' }, { ois: OIS, condicoes: CONDICOES, limites: { verdeCusto: 20, amareloCusto: 30 } });
+    expect(document.body.querySelector('.ct-alerta').classList.contains('verde')).toBe(true);
   });
 });
 
