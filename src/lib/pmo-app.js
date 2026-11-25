@@ -4,7 +4,7 @@ import { STATUS as STATUS_PROJETO, filtrarProjetos, ordenarProjetos, agruparKanb
 import { informacaoHtml } from '@/lib/projeto-informacao';
 import { montarTAP } from '@/lib/tap-pdf';
 import { montarStatusReport } from '@/lib/status-pdf';
-import { statusReportHtml, medicaoDoDia } from '@/lib/projeto-status';
+import { statusReportHtml, medicaoDoDia, dataDoRelatorioValida } from '@/lib/projeto-status';
 import { documentosHtml, modelosQueFaltam } from '@/lib/projeto-documentos';
 import { custosHtml, computeOI, lerReais } from '@/lib/projeto-custos';
 import { riscosHtml, novoRisco } from '@/lib/projeto-riscos';
@@ -473,7 +473,7 @@ function sairDaApresentacao(){
   render(); focarDepois('[data-action="apresentar-status"]');
 }
 const hojeISO = () => toISO(new Date());
-const dadosStatusDe = (p) => ({ atividades:computeSchedule(ensureCronograma(p)), riscos:registroRiscos[p.id]||[], medicoes:medicoes[p.id]||[], metricas:p._metricas||calcularMetricas(p), data:statusData||hojeISO(), mostrarCustos:statusCustos, apresentando:statusApresentando });
+const dadosStatusDe = (p) => ({ atividades:computeSchedule(ensureCronograma(p)), riscos:registroRiscos[p.id]||[], medicoes:medicoes[p.id]||[], metricas:p._metricas||calcularMetricas(p), data:statusData||hojeISO(), dataMinima:hojeISO(), mostrarCustos:statusCustos, apresentando:statusApresentando });
 async function exportarStatusReportPDF(p){
   let logo = null;
   try{ logo = await carregarLogoTAP(); }catch(e){ console.warn('Logo do status report:', e); }
@@ -1803,7 +1803,11 @@ export function initPMOApp() {
   };
 
   changeHandler = async (ev)=>{
-    if(ev.target && ev.target.id==='statusData'){ statusData = /^\d{4}-\d{2}-\d{2}$/.test(ev.target.value) ? ev.target.value : null; render(); focarDepois('#statusData'); return; }
+    if(ev.target && ev.target.id==='statusData'){
+      const valida = dataDoRelatorioValida(ev.target.value, hojeISO());
+      if(ev.target.value && !valida) toast('O relatório mostra o realizado de hoje. Escolha hoje ou uma data futura.');
+      statusData = valida ? ev.target.value : null; render(); focarDepois('#statusData'); return;
+    }
     if(ev.target && ev.target.matches && ev.target.matches('[data-status-custos]')){ statusCustos=ev.target.checked; render(); focarDepois('[data-status-custos]'); return; }
     if(ev.target && ev.target.matches && ev.target.matches('[data-riscos-abertos]')){ riscoSoAbertos=ev.target.checked; render(); focarDepois('[data-riscos-abertos]'); return; }
     // File inputs

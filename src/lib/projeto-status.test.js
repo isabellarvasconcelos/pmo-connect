@@ -2,7 +2,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   medicaoDoDia, curvaPrevista, serieRealizada, atividadesAtrasadas, proximasAtividades,
-  riscosDoRelatorio, statusReportHtml,
+  riscosDoRelatorio, statusReportHtml, dataDoRelatorioValida,
 } from './projeto-status.js';
 
 // O cronograma do Envase 04 como chega da tela (datas já calculadas, sem linha de base).
@@ -61,6 +61,15 @@ describe('medição e curva S', () => {
   });
 });
 
+describe('data do relatório', () => {
+  it('só vale hoje ou uma data futura, porque o realizado é sempre o de hoje', () => {
+    expect(dataDoRelatorioValida(HOJE, HOJE)).toBe(true);
+    expect(dataDoRelatorioValida('2026-12-01', HOJE)).toBe(true);
+    expect(dataDoRelatorioValida('2026-10-01', HOJE)).toBe(false);
+    expect(dataDoRelatorioValida('', HOJE)).toBe(false);
+  });
+});
+
 describe('atividades e riscos do relatório', () => {
   it('atrasadas: passaram do fim sem chegar a 100%, da mais antiga para a mais recente', () => {
     expect(atividadesAtrasadas(ATIVIDADES, HOJE).map((a) => [a.nome, a.dias])).toEqual([
@@ -96,6 +105,7 @@ describe('statusReportHtml', () => {
   it('abre com a data, os cartões de farol, prazo, atrasadas e riscos', () => {
     const div = montar();
     expect(div.querySelector('#statusData').value).toBe(HOJE);
+    expect(div.querySelector('#statusData').min).toBe(HOJE);
     expect(div.querySelector('.rk-cab h3').textContent).toContain('25/11/2026');
     const cartoes = [...div.querySelectorAll('.st-card')].map((c) => [...c.children].map((e) => e.textContent).join(' '));
     expect(cartoes).toEqual([
