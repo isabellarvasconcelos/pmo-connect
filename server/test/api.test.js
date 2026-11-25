@@ -340,6 +340,29 @@ describe('permissões de gravação', () => {
     await membro.post('/api/entities/DiarioBordo').send({ projeto_id: projeto.id, texto: 'x', classificacao: '' }).expect(201);
   });
 
+  it('medições da curva S: quem vê o projeto grava; só o admin apaga', async () => {
+    const { admin, membro, time, fora, projeto } = await cenario();
+    const { body: medicao } = await membro
+      .post('/api/entities/MedicaoProjeto')
+      .send({ projeto_id: projeto.id, data: '2026-11-25', previsto: 100, realizado: 48 })
+      .expect(201);
+    await time.put(`/api/entities/MedicaoProjeto/${medicao.id}`).send({ realizado: 50 }).expect(200);
+    await fora.post('/api/entities/MedicaoProjeto').send({ projeto_id: projeto.id, data: '2026-11-25', realizado: 1 }).expect(403);
+    await fora.put(`/api/entities/MedicaoProjeto/${medicao.id}`).send({ realizado: 1 }).expect(403);
+    await membro.del(`/api/entities/MedicaoProjeto/${medicao.id}`).expect(403);
+    await admin.del(`/api/entities/MedicaoProjeto/${medicao.id}`).expect(200);
+  });
+
+  it('medições da curva S: dia em aaaa-mm-dd e percentuais de 0 a 100', async () => {
+    const { membro, projeto } = await cenario();
+    const enviar = (dados) => membro.post('/api/entities/MedicaoProjeto').send({ projeto_id: projeto.id, data: '2026-11-25', realizado: 48, ...dados });
+    await enviar({ data: '25/11/2026' }).expect(400);
+    await enviar({ data: '2026-02-30' }).expect(400);
+    await enviar({ realizado: 101 }).expect(400);
+    await enviar({ previsto: -1 }).expect(400);
+    await enviar({ realizado: 0, previsto: 100 }).expect(201);
+  });
+
   it('aumento de custo: a equipe pede e os aprovadores configurados agem na fase', async () => {
     const { admin, membro, fora, projeto } = await cenario();
     await admin.post('/api/entities/Configuracao').send({ nomeOrganizacao: 'PMO', emailPMO: 'Fora@x.com' }).expect(201);

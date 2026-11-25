@@ -22,6 +22,11 @@ describe('cálculos de prazo', () => {
     expect(calcTrabPlanejado({ ...ATIVIDADES[1], inicioLB: '2026-11-20', terminoLB: '2026-11-28' }, HOJE)).toBe(50);
   });
 
+  it('linha de base pela metade (só início ou só término) não vale: usa as datas atuais', () => {
+    expect(calcTrabPlanejado({ ...ATIVIDADES[0], inicioLB: '2026-11-23' }, '2026-11-23')).toBe(100);
+    expect(calcTrabPlanejado({ ...ATIVIDADES[2], terminoLB: '2026-11-20' }, HOJE)).toBe(48);
+  });
+
   it('desempenho é concluído dividido pelo previsto, e o farol segue os limites de 0,96 e 0,92', () => {
     expect(calcSPI(ATIVIDADES[1], HOJE)).toBe(0.7);
     expect(calcSPI(ATIVIDADES[3], HOJE)).toBeNull();
