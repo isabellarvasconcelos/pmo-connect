@@ -280,7 +280,7 @@ export const PMO_STYLES = `
   .pmo-root .dj-novo-linha input[type="date"]{width:170px;} .pmo-root .dj-novo-linha select{min-width:200px;}
   .pmo-root .dj-novo-linha > .btn{margin-left:auto;}
   .pmo-root .dj-vazio{margin-top:var(--space-4);}
-  .pmo-root .dj-tag{display:inline-block;padding:2px var(--space-2);border-radius:var(--radius-pill);font:var(--text-small);font-weight:700;background:var(--color-surface-muted);color:var(--color-text);white-space:nowrap;}
+  .pmo-root .dj-tag{display:inline-block;padding:var(--space-1) var(--space-2);line-height:1;border-radius:var(--radius-pill);font:var(--text-small);font-weight:700;background:var(--color-surface-muted);color:var(--color-text);white-space:nowrap;}
   .pmo-root .dj-tag.dec{background:var(--color-primary-soft);color:var(--color-primary);}
   .pmo-root .dj-tag.seg{background:var(--color-status-bad-bg);color:var(--color-status-bad);}
   .pmo-root .dj-tag.cro{background:var(--color-status-warn-bg);color:var(--color-status-warn);}
