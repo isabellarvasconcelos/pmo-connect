@@ -45,9 +45,15 @@ function quando(data) {
 }
 
 // ---------- histórico
+// Pedidos criados antes do histórico guardam as decisões nos campos de cada fase (faseN_*). Um pedido
+// novo começa o histórico com o envio; um antigo que recebeu decisão nova mostra as antigas antes.
 export function historicoDe(p) {
-  if (Array.isArray(p.historico) && p.historico.length) return p.historico;
-  if (p.status === 'Rascunho') return [];
+  const novos = Array.isArray(p.historico) ? p.historico : [];
+  if (novos[0]?.acao === 'Enviou o pedido') return novos;
+  return [...historicoAntigo(p), ...novos];
+}
+function historicoAntigo(p) {
+  if (p.status === 'Rascunho' && !p.fase2_por) return [];
   const eventos = [{ rodada: 1, fase: 1, acao: 'Enviou o pedido', por: p.solicitante || '', data: p.data_solicitacao || '', comentario: '' }];
   for (let f = 2; f <= 5; f += 1) {
     if (p[`fase${f}_por`]) {
@@ -81,11 +87,7 @@ export function decisao(p, { acao, comentario, user, agora = new Date() }) {
   if (!regra) return { erro: 'Essa decisão não existe nesta fase.' };
   const texto = String(comentario || '').trim();
   if (!texto) return { erro: 'Escreva um comentário: ele fica no histórico do pedido.' };
-  const dados = {
-    status: regra.status,
-    historico: novoEvento(p, { fase, acao, user, agora, comentario: texto }),
-    [`fase${fase}_por`]: user?.name || '', [`fase${fase}_data`]: agora.toISOString(), [`fase${fase}_comentario`]: texto, [`fase${fase}_acao`]: acao,
-  };
+  const dados = { status: regra.status, historico: novoEvento(p, { fase, acao, user, agora, comentario: texto }) };
   if (regra.proxima !== null) dados.fase_atual = regra.proxima;
   return { dados };
 }

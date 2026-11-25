@@ -36,6 +36,23 @@ describe('histórico', () => {
     ]);
     expect(historicoDe(pedido({ historico: undefined, status: 'Rascunho', fase_atual: 1 }))).toEqual([]);
   });
+
+  it('pedido antigo com decisão nova mostra as decisões antigas e depois as novas, sem repetir', () => {
+    const migrado = pedido({
+      fase2_por: 'Isabella', fase2_acao: 'Ciente', fase2_data: '19/11/2026, 08:55:00',
+      historico: [ev({ fase: 3, acao: 'Aprovou', por: 'Roberto', comentario: 'ok' })],
+    });
+    expect(historicoDe(migrado).map((e) => [e.fase, e.acao, e.por])).toEqual([
+      [1, 'Enviou o pedido', 'Marina Costa'], [2, 'Ciente', 'Isabella'], [3, 'Aprovou', 'Roberto'],
+    ]);
+    const reenviado = pedido({
+      fase2_por: 'Isabella', fase2_acao: 'Ciente', fase3_por: 'Roberto', fase3_acao: 'Devolver para ajuste',
+      historico: [ev({ rodada: 2, acao: 'Reenviou o pedido' })],
+    });
+    expect(historicoDe(reenviado).map((e) => [e.rodada, e.acao])).toEqual([
+      [1, 'Enviou o pedido'], [1, 'Ciente'], [1, 'Devolveu para ajuste'], [2, 'Reenviou o pedido'],
+    ]);
+  });
 });
 
 describe('quem age', () => {
@@ -55,9 +72,11 @@ describe('quem age', () => {
 });
 
 describe('decisão', () => {
-  it('aprovar acrescenta o evento, passa à fase seguinte e preenche os campos da fase', () => {
+  it('aprovar acrescenta o evento e passa à fase seguinte', () => {
     const { dados } = decisao(pedido(), { acao: 'Aprovou', comentario: ' de acordo ', user: GERENCIA, agora: AGORA });
-    expect(dados).toMatchObject({ status: 'Aguardando Diretoria', fase_atual: 4, fase3_acao: 'Aprovou', fase3_por: 'Roberto Almeida', fase3_comentario: 'de acordo' });
+    expect(dados).toMatchObject({ status: 'Aguardando Diretoria', fase_atual: 4 });
+    // Só o histórico: os campos de cada fase ficam como estavam, para os pedidos antigos.
+    expect(Object.keys(dados).sort()).toEqual(['fase_atual', 'historico', 'status']);
     expect(dados.historico).toHaveLength(3);
     expect(dados.historico.at(-1)).toEqual({ rodada: 1, fase: 3, acao: 'Aprovou', por: 'Roberto Almeida', por_email: 'gerencia@x.com', data: AGORA.toISOString(), comentario: 'de acordo' });
   });
