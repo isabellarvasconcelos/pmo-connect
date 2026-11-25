@@ -3,13 +3,14 @@ import { parseExcelCronograma } from '@/lib/pmo-excel-import';
 import { STATUS as STATUS_PROJETO, filtrarProjetos, ordenarProjetos, agruparKanban, escalaGantt, podeMoverPara, kanbanHtml, filtrosAtivos, FILTROS_DO_PAINEL, statusHtml, farolHtml, pessoaHtml, statusDe, farolDe } from '@/lib/projetos-lista';
 import { informacaoHtml } from '@/lib/projeto-informacao';
 import { montarTAP } from '@/lib/tap-pdf';
+import { montarStatusReport } from '@/lib/status-pdf';
+import { statusReportHtml, medicaoDoDia } from '@/lib/projeto-status';
 import { documentosHtml, modelosQueFaltam } from '@/lib/projeto-documentos';
 import { custosHtml, computeOI, lerReais } from '@/lib/projeto-custos';
 import { riscosHtml, novoRisco } from '@/lib/projeto-riscos';
 import { diarioHtml, novoApontamento, paraBR, CLASSIFICACOES } from '@/lib/projeto-diario';
 import { cronogramaHtml, calcTrabPlanejado, calcTrabConcluido, calcSPI, calcFarolSPI, FAROL_SPI_LABEL } from '@/lib/projeto-cronograma';
 import jsPDF from 'jspdf';
-import html2canvas from 'html2canvas';
 import * as XLSX from 'xlsx';
 import { loadAumentoSolicitacoes, renderAumentoCustoTab, handleAumentoClick, initAumentoGlobals, destroyAumentoGlobals, resetAumentoView } from '@/lib/pmo-aumento-custo';
 
@@ -128,6 +129,7 @@ let condPagamento = {};
 let anexos = {};
 let docAnexos = {}; // anexos de documentos por projeto
 let registroRiscos = {};
+let medicoes = {}; // medições da curva S (MedicaoProjeto), por projeto
 let templates = [];
 let documentos = {};
 let formSolicitarDraft = null;
@@ -135,6 +137,7 @@ let docTemplateAtivo = null;
 let docViewId = null;
 let riscoAbertoId = null; // registro aberto para editar na aba Riscos
 let riscoTipo = 'Todos'; let riscoSoAbertos = true; // filtros da aba Riscos
+let statusData = null; let statusCustos = false; let statusApresentando = false; // data do status report e "Mostrar custos" (nunca guardados: a aba sempre abre sem custos)
 let diarioClasse = ''; let diarioBusca = ''; let diarioEditandoId = null; // filtro, busca e apontamento em edição no Diário de bordo
 const diarioRascunhos = {}; // o que já foi digitado na caixa de registro, por projeto, para não sumir quando a tela redesenha
 let custoAbertoId = null; // custo aberto para editar na aba Custos
@@ -284,6 +287,7 @@ async function loadData(){
   custosOI = indexByProjeto(await safeList('CustoOI'));
   condPagamento = indexByProjeto(await safeList('CondicaoPagamento'));
   registroRiscos = indexByProjeto(await safeList('Risco'));
+  medicoes = indexByProjeto(await safeList('MedicaoProjeto'));
   documentos = indexByProjeto(await safeList('Documento'));
   const allAnexos = await safeList('Anexo'); anexos={}; docAnexos={};
   allAnexos.forEach(a=>{ if(a.tipo==='cronograma') anexos[a.projeto_id]=a; else { (docAnexos[a.projeto_id]=docAnexos[a.projeto_id]||[]).push(a); } });
@@ -394,53 +398,6 @@ function fmtK(v){
   if(v>=1e3) return 'R$ '+(v/1e3).toLocaleString('pt-BR',{maximumFractionDigits:0})+'k';
   return 'R$ '+v.toLocaleString('pt-BR',{maximumFractionDigits:0});
 }
-function curvaCombinada(serie){
-  const temPrazo = serie.some(p=>typeof p.pp==='number'||typeof p.pr==='number');
-  const temCusto = serie.some(p=>(typeof p.cp==='number'&&p.cp>0)||(typeof p.cr==='number'&&p.cr>0));
-  if(!serie.length||(!temPrazo&&!temCusto)) return '<p class="sr-note">Ainda não há medições. Preencha a curva S do projeto para ver o gráfico.</p>';
-  const W=640,H=260,padL=44,padR=64,padB=36,padT=22;
-  const maxP=Math.max(...serie.flatMap(p=>[p.pp,p.pr]).filter(v=>typeof v==='number'),100);
-  const maxC=Math.max(...serie.flatMap(p=>[p.cp,p.cr]).filter(v=>typeof v==='number'),1);
-  const x=i=>padL+i*((W-padL-padR)/Math.max(serie.length-1,1));
-  const yP=v=>H-padB-(v/maxP)*(H-padB-padT);
-  const yC=v=>H-padB-(v/maxC)*(H-padB-padT);
-  // Os rótulos dos valores são guardados por mês e desenhados no fim, já afastados uns dos outros.
-  const rotulos=[];
-  function linha(key,cor,yfn,dash,fmt){
-    const pts=serie.map((p,i)=>typeof p[key]==='number'?{i,x:x(i),y:yfn(p[key]),v:p[key]}:null).filter(Boolean);
-    if(!pts.length) return '';
-    let s=`<polyline fill="none" style="stroke:${cor}" stroke-width="2.6" ${dash?'stroke-dasharray="6 4"':''} points="${pts.map(p=>p.x+','+p.y).join(' ')}"/>`;
-    pts.forEach(p=>{ s+=`<circle cx="${p.x}" cy="${p.y}" r="3.6" style="fill:${cor}"/>`; const dy=(key==='pr'||key==='cr')?16:-8; rotulos.push({i:p.i,x:p.x,y:p.y+dy,cor,txt:fmt(p.v)}); });
-    return s;
-  }
-  function desenharRotulos(){
-    const GAP=13, topo=padT-6, base=H-padB-2, ultimo=serie.length-1;
-    const porMes={}; rotulos.forEach(r=>{ (porMes[r.i]=porMes[r.i]||[]).push(r); });
-    let s='';
-    Object.values(porMes).forEach(lista=>{
-      lista.sort((a,b)=>a.y-b.y);
-      // Empurra para baixo o que encosta no anterior; se passar da base, sobe o grupo todo.
-      for(let k=1;k<lista.length;k++) lista[k].y=Math.max(lista[k].y, lista[k-1].y+GAP);
-      const sobra=lista[lista.length-1].y-base; if(sobra>0) lista.forEach(r=>{ r.y-=sobra; });
-      for(let k=0;k<lista.length;k++) lista[k].y=Math.max(lista[k].y, k? lista[k-1].y+GAP : topo);
-      lista.forEach(r=>{
-        // Nas pontas, o texto fica para dentro do gráfico, longe dos eixos.
-        const anc = r.i===0&&ultimo>0 ? 'start' : (r.i===ultimo&&ultimo>0 ? 'end' : 'middle');
-        const tx = anc==='start' ? r.x+6 : (anc==='end' ? r.x-6 : r.x);
-        s+=`<text x="${tx}" y="${r.y}" text-anchor="${anc}" font-weight="600" class="sr-curve-valor" style="fill:${r.cor}">${r.txt}</text>`;
-      });
-    });
-    return s;
-  }
-  const grid=[0,.25,.5,.75,1].map(f=>{const yy=padT+f*(H-padB-padT); return `<line x1="${padL}" y1="${yy}" x2="${W-padR}" y2="${yy}" style="stroke:var(--color-border)"/>`;}).join('');
-  const eixoP=[0,.5,1].map(f=>`<text x="${padL-6}" y="${H-padB-f*(H-padB-padT)+3}" text-anchor="end">${Math.round(maxP*f)}%</text>`).join('');
-  const eixoC=temCusto?[0,.5,1].map(f=>`<text x="${W-padR+6}" y="${H-padB-f*(H-padB-padT)+3}" text-anchor="start">${fmtK(maxC*f)}</text>`).join(''):'';
-  const labels=serie.map((p,i)=>`<text x="${x(i)}" y="${H-padB+16}" text-anchor="middle">${p.m}</text>`).join('');
-  const fmtPct=v=>Math.round(v)+'%';
-  const svg=`<svg class="sr-curve-svg" viewBox="0 0 ${W} ${H}" style="width:100%;height:auto">${grid}${eixoP}${eixoC}${labels}${linha('pp',SR_CORES.pp,yP,true,fmtPct)}${linha('pr',SR_CORES.pr,yP,false,fmtPct)}${temCusto?linha('cp',SR_CORES.cp,yC,true,fmtK):''}${temCusto?linha('cr',SR_CORES.cr,yC,false,fmtK):''}${desenharRotulos()}</svg>`;
-  const leg=['pp','pr','cp','cr'].filter(k=>k[0]!=='c'||temCusto).map(k=>`<span><svg width="26" height="8"><line x1="0" y1="4" x2="26" y2="4" style="stroke:${SR_CORES[k]}" stroke-width="2.6" ${k==='pp'||k==='cp'?'stroke-dasharray="6 4"':''}/></svg> ${SR_NOMES[k]}</span>`).join('');
-  return svg+`<div class="sr-legend">${leg}</div>`;
-}
 
 const AREAS_LIST = ['TI','Produção','Financeiro','Civil','Qualidade','RH','Comercial','Suprimentos','Logística','Jurídico','Manutenção'];
 
@@ -483,6 +440,7 @@ async function importarExcelCronograma(pid, file){
   }
   for(const rec of created){ if(rec.pred && idMap[rec.pred] && idMap[rec.pred]!==rec.pred){ try{ await api.entities.CronogramaAtividade.update(rec.id,{pred:idMap[rec.pred]}); rec.pred=idMap[rec.pred]; }catch(e){} } }
   cronogramas[pid] = created;
+  registrarMedicao(pid);
   // Guarda a planilha importada (o servidor substitui a anterior do projeto).
   try{ anexos[pid]=await api.anexos.enviar(file, {projetoId:pid, tipo:'cronograma', importado:true, qtdAtividades:novas.length}); }
   catch(e){ console.error(e); toast('Cronograma importado, mas a planilha não foi guardada: '+(e.message||e)); }
@@ -506,33 +464,41 @@ async function exportarCronogramaExcel(p){
   toast('Cronograma exportado para Excel.');
 }
 
-/* ===================== PDF STATUS REPORT ===================== */
+/* ===================== STATUS REPORT ===================== */
+// Apresentar: o relatório cobre a tela (e o navegador entra em tela cheia, se deixar). Esc ou o botão saem.
+function sairDaApresentacao(){
+  if(!statusApresentando) return;
+  statusApresentando=false;
+  if(document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(()=>{});
+  render(); focarDepois('[data-action="apresentar-status"]');
+}
+const hojeISO = () => toISO(new Date());
+const dadosStatusDe = (p) => ({ atividades:computeSchedule(ensureCronograma(p)), riscos:registroRiscos[p.id]||[], medicoes:medicoes[p.id]||[], metricas:p._metricas||calcularMetricas(p), data:statusData||hojeISO(), mostrarCustos:statusCustos, apresentando:statusApresentando });
 async function exportarStatusReportPDF(p){
-  const src = document.getElementById('statusReportContent-'+p.id);
-  if(!src){ toast('Conteúdo do Status Report não encontrado.'); return; }
-  toast('Gerando PDF... aguarde.');
+  let logo = null;
+  try{ logo = await carregarLogoTAP(); }catch(e){ console.warn('Logo do status report:', e); }
   try{
-    // O PDF sai sempre no tema claro, mesmo com a tela no escuro.
-    const raizTema = document.documentElement, temaAntes = raizTema.dataset.theme;
-    raizTema.dataset.theme = 'light';
-    let canvas;
-    try{ canvas = await html2canvas(src, { scale: 2, backgroundColor: '#ffffff', useCORS: true }); }
-    finally{ if(temaAntes) raizTema.dataset.theme = temaAntes; else delete raizTema.dataset.theme; }
-    const imgData = canvas.toDataURL('image/png');
-    const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
-    const pageW = pdf.internal.pageSize.getWidth(), pageH = pdf.internal.pageSize.getHeight(), margin = 8;
-    const usableW = pageW - margin*2, imgH = canvas.height * usableW / canvas.width;
-    pdf.setFontSize(14); pdf.setTextColor(131, 32, 35);
-    pdf.text('Status Report — ' + (p.nome||'') + ' (' + (p.codigo||'') + ')', margin, 12);
-    pdf.setFontSize(9); pdf.setTextColor(120);
-    pdf.text('Empresa: ' + (p.emp||'-') + '  ·  Kick Off: ' + (p.kickoff||'-') + '  ·  Go Live: ' + (p.golive||'-'), margin, 17);
-    pdf.setDrawColor(200); pdf.line(margin, 20, pageW-margin, 20);
-    const startY = 24, firstUsable = pageH - margin - startY;
-    pdf.addImage(imgData, 'PNG', margin, startY, usableW, imgH);
-    if(imgH > firstUsable){ let po = firstUsable; while(po < imgH){ pdf.addPage(); pdf.addImage(imgData, 'PNG', margin, margin-po, usableW, imgH); po += (pageH-margin*2); } }
-    pdf.save('Status_Report_' + (p.codigo||p.id) + '.pdf');
-    toast('PDF gerado com sucesso.');
-  }catch(e){ console.error(e); toast('Erro ao gerar PDF: ' + (e.message||e)); }
+    const dados = dadosStatusDe(p);
+    montarStatusReport(p, { ...dados, logo }).save('Status_Report_'+(p.codigo||p.id)+'_'+dados.data+(dados.mostrarCustos?'_com_custos':'')+'.pdf');
+    toast(statusCustos ? 'Status report exportado em PDF, com custos.' : 'Status report exportado em PDF, sem custos.');
+  }catch(e){ console.error(e); toast('Não foi possível gerar o status report: '+(e.message||e)+'. Tente de novo.'); }
+}
+// Grava (ou atualiza) a medição do dia da curva S depois de uma mudança no cronograma. Uma por projeto de cada vez.
+const medicaoEmCurso = {};
+function registrarMedicao(pid){
+  medicaoEmCurso[pid] = (medicaoEmCurso[pid]||Promise.resolve()).then(async()=>{
+    const p = portfolio.find(x=>x.id===pid); if(!p) return;
+    const atividades = computeSchedule(ensureCronograma(p)).filter(a=>!a._seeded);
+    if(!atividades.length) return;
+    const m = medicaoDoDia(atividades, hojeISO());
+    const lista = medicoes[pid] = medicoes[pid]||[];
+    const deHoje = lista.find(x=>x.data===m.data);
+    try{
+      if(deHoje){ if(deHoje.realizado===m.realizado && deHoje.previsto===m.previsto) return; Object.assign(deHoje, await api.entities.MedicaoProjeto.update(deHoje.id, { previsto:m.previsto, realizado:m.realizado })); }
+      else lista.push(await api.entities.MedicaoProjeto.create({ projeto_id:pid, ...m }));
+    }catch(e){ console.error(e); toast('O cronograma foi salvo, mas a medição da curva S não foi registrada: '+(e.message||e)); }
+  });
+  return medicaoEmCurso[pid];
 }
 
 // Copia as datas atuais de cada atividade para a linha de base. Se já havia linha de base, confirma antes de trocar.
@@ -547,6 +513,7 @@ async function definirLinhaDeBase(pid){
     catch(e){ falhas.push(a.nome); }
   }
   toast(falhas.length ? `Linha de base definida, menos em: ${falhas.join(', ')}. Tente de novo.` : 'Linha de base definida com as datas atuais.');
+  registrarMedicao(pid);
   render();
 }
 
@@ -1449,40 +1416,7 @@ function viewDetalhe(){
   } else if(currentTab==='diario'){
     tabContent = diarioHtml(p, { apontamentos:diarios[p.id]||[], user:currentUser, classificacao:diarioClasse, busca:diarioBusca, editandoId:diarioEditandoId, rascunho:diarioRascunhos[p.id] });
   } else if(currentTab==='statusreport'){
-    const cur = SR_FASES.indexOf(p.faseAtual);
-    const steps = SR_FASES.map((f,i)=>{ const cls = i<cur ? 'done' : (i===cur ? 'current' : ''); return `<div class="sr-tl-step ${cls}"><div class="sr-tl-dot">${i<cur?'✓':(i+1)}</div><div class="sr-tl-name">${f}</div>${i===cur?'<div class="sr-aqui">Fase atual</div>':''}</div>`; }).join('');
-    const m = p._metricas || calcularMetricas(p);
-    const temCustos = m.qtdOIs>0;
-    const c = {tap:temCustos&&m.tapTotal?m.tapTotal:null, atual:temCustos?m.atualTotal:null, real:temCustos?m.realTotal:null};
-    const nums = [c.tap,c.atual,c.real].filter(v=>typeof v==='number');
-    const cmax = Math.max(...nums,1);
-    const bar = (lbl,v,cls)=>`<div class="sr-cmp-row ${cls}"><span>${lbl}</span><div class="sr-track"><div class="sr-fill" style="width:${typeof v==='number'?v/cmax*100:0}%"></div></div><span class="sr-val">${brl(v)}</span></div>`;
-    let verdict = '<div class="sr-verdict nd">Sem orçamento TAP cadastrado. Preencha a aba Custos para ver o veredito.</div>';
-    if(typeof c.tap==='number' && c.tap>0){
-      const consumo = Math.round((c.real||0)/c.tap*100);
-      verdict = (m.estouroPct!==null && m.estouroPct>2)
-        ? `<div class="sr-verdict estouro">Estouro previsto de +${Math.round(m.estouroPct)}% sobre o TAP. Já foram gastos ${consumo}% do orçamento.</div>`
-        : `<div class="sr-verdict ok">Dentro do orçamento previsto. Já foram gastos ${consumo}% do TAP.</div>`;
-    }
-    const prox = (p.proximas&&p.proximas.length) ? p.proximas.map(a=>`<li><span class="sr-ad">${a.d}</span><span>${a.a}</span><span class="sr-ar">${a.resp||''}</span></li>`).join('') : '<li style="opacity:.6"><span>Nenhuma atividade cadastrada</span></li>';
-    const atr = (p.atrasadas&&p.atrasadas.length) ? p.atrasadas.map(a=>`<li><span class="sr-ad">${a.d}</span><span>${a.a}</span><span class="sr-ar">${a.resp||''}</span></li>`).join('') : '<li style="opacity:.6"><span>Nenhuma atividade atrasada</span></li>';
-    const rk = (p.riscos&&p.riscos.length) ? p.riscos.map(r=>`<div class="sr-risk-row"><span>${r.r}</span><span class="sr-sev ${r.sev}">${r.sev}</span></div>`).join('') : '<div class="sr-note">Sem riscos cadastrados.</div>';
-    tabContent = `
-      <div class="sr-head"><h3 class="flush">Status report: ${p.nome} (${p.codigo})</h3><button class="btn btn-primary btn-sm" data-action="exportar-pdf" data-id="${p.id}">Exportar PDF</button></div>
-      <div id="statusReportContent-${p.id}">
-        <div class="sr-head"><h3 class="flush">Linha do tempo</h3><span class="emp-badge">${p.emp}</span></div>
-        <div class="sr-sub">Kick-off em <b class="accent">${p.kickoff}</b> e go-live em <b class="accent">${p.golive}</b>.</div>
-        <div class="sr-tl">${steps}</div>
-        <h3 class="section-title">Curva S</h3>
-        ${curvaCombinada(p.curva||[])}
-        <h3 class="section-title">Custos</h3>
-        ${bar('TAP', c.tap, 'tap')}${bar('Custo Previsto', c.atual, '')}${bar('Realizado', c.real, 'real')}${verdict}
-        <h3 class="section-title">Atividades</h3>
-        <div class="row2"><div><b class="t-label">Próximas</b><ul class="sr-act-list mt-2">${prox}</ul></div><div><b class="t-label">Atrasadas</b><ul class="sr-act-list atrasada mt-2">${atr}</ul></div></div>
-        <h3 class="section-title">Riscos</h3>
-        ${rk}
-      </div>
-    `;
+    tabContent = statusReportHtml(p, dadosStatusDe(p));
   } else if(currentTab==='aumentocusto'){
     tabContent = renderAumentoCustoTab(p, {isAdmin:isAdmin(), currentUser, siteConfig, currentProjectId, toast});
   }
@@ -1650,11 +1584,11 @@ export function initPMOApp() {
     else if(action==='projetos-farol'){ projetosFiltros.farol=el.dataset.farol; projetosPage=0; render(); focarDepois(`[data-action="projetos-farol"][data-farol="${el.dataset.farol}"]`); }
     else if(action==='projeto-mover-fase'){ await moverFaseProjeto(el.dataset.id, el.dataset.fase); }
     else if(action==='projetos-ordem'){ const k=el.dataset.ordem; projetosOrdem = {k, asc: projetosOrdem.k===k ? !projetosOrdem.asc : true}; render(); focarDepois(`[data-action="projetos-ordem"][data-ordem="${k}"]`); }
-    else if(action==='goto-project'){ currentView='detalhe'; currentProjectId=el.dataset.id; currentTab='informacao'; diarioClasse=''; diarioBusca=''; diarioEditandoId=null; resetAumentoView(); render(); }
+    else if(action==='goto-project'){ currentView='detalhe'; currentProjectId=el.dataset.id; currentTab='informacao'; statusData=null; statusCustos=false; statusApresentando=false; diarioClasse=''; diarioBusca=''; diarioEditandoId=null; resetAumentoView(); render(); }
     else if(action==='toggle-group'){ const g=el.dataset.group; treeOpen[g]=!treeOpen[g]; renderNav(); }
     else if(action==='toggle-nav-grupo'){ const g=el.dataset.grupo; navGrupos[g]=!navGrupos[g]; renderNav(); }
     else if(action==='nav-ver-todos'){ navTodos=true; renderNav(); }
-    else if(action==='switch-tab'){ currentTab=el.dataset.tab; if(currentTab==='cronograma' && currentProjectId){ await ensureCronogramaDB(currentProjectId); } render(); }
+    else if(action==='switch-tab'){ currentTab=el.dataset.tab; statusCustos=false; statusApresentando=false; if(currentTab==='cronograma' && currentProjectId){ await ensureCronogramaDB(currentProjectId); } render(); }
     else if(action==='add-recurso'){ captureFormDraft(); formRecursos.push({nome:'',qtd:1,valorUnit:0}); render(); }
     else if(action==='del-recurso'){ captureFormDraft(); const idx=parseInt(el.dataset.ridx); formRecursos.splice(idx,1); if(!formRecursos.length) formRecursos.push({nome:'',qtd:1,valorUnit:0}); render(); }
     else if(action==='aprovar'){
@@ -1696,6 +1630,8 @@ export function initPMOApp() {
     else if(action==='editar-codigo'){ editandoCodigoId=currentProjectId; render(); focarDepois('#editCodigo-'+currentProjectId); }
     else if(action==='salvar-dados-projeto'){ const p=portfolio.find(x=>x.id===el.dataset.id); if(!p) return; const codEl=document.getElementById('editCodigo-'+p.id); const newCode=(codEl?codEl.value:'').trim(); if(!newCode){ toast('Informe o Código.'); return; } if(portfolio.some(x=>x.id!==p.id && (x.codigo||'').trim().toLowerCase()===newCode.toLowerCase())){ toast('Código de projeto já existente'); return; } try{ await api.entities.Projeto.update(p.id, {codigo:newCode}); p.codigo=newCode; editandoCodigoId=null; toast('Código do projeto salvo.'); }catch(e){ toast('Erro: '+(e.message||e)); } render(); }
     else if(action==='exportar-pdf'){ const p=portfolio.find(x=>x.id===el.dataset.id); if(p) await exportarStatusReportPDF(p); }
+    else if(action==='apresentar-status'){ statusApresentando=true; render(); focarDepois('[data-action="sair-apresentacao"]'); if(document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(()=>{}); }
+    else if(action==='sair-apresentacao'){ sairDaApresentacao(); }
     else if(action==='exportar-tap'){ const p=portfolio.find(x=>x.id===el.dataset.id); if(p) exportarTAPPDF(p); }
     else if(action==='add-diario'){
       const pid=el.dataset.id, form=el.closest('[data-diario-form]'), campo=(n)=>(form.querySelector(`[data-diario-novo="${n}"]`)||{}).value||'';
@@ -1722,8 +1658,8 @@ export function initPMOApp() {
       try{ await api.entities.DiarioBordo.delete(did); }catch(e){ toast('Não foi possível apagar: '+(e.message||e)+'. Tente de novo.'); return; }
       diarios[pid]=(diarios[pid]||[]).filter(n=>n.id!==did); if(diarioEditandoId===did) diarioEditandoId=null; toast('Apontamento apagado.'); render();
     }
-    else if(action==='add-atividade'){ const pid=el.dataset.id; const list=cronogramas[pid]||[]; const last=list[list.length-1]; try{ const rec=await api.entities.CronogramaAtividade.create({projeto_id:pid, nome:'Nova Atividade', pred:last?last.id:'', inicioManual:toISO(new Date()), duracao:5, responsavel:'', progresso:0}); list.push(rec); cronoAbertoId=rec.id; }catch(e){ toast('Não foi possível criar a atividade: '+(e.message||e)+'. Tente de novo.'); return; } cronogramas[pid]=list; render(); focarDepois(`.cg-det [data-field="nome"][data-aid="${cronoAbertoId}"]`); }
-    else if(action==='del-atividade'){ const pid=el.dataset.id, aid=el.dataset.aid; const list=cronogramas[pid]||[]; try{ await api.entities.CronogramaAtividade.delete(aid); }catch(e){ toast('Não foi possível apagar a atividade: '+(e.message||e)+'. Tente de novo.'); return; } if(cronoAbertoId===aid) cronoAbertoId=null; const affected=list.filter(a=>a.pred===aid); for(const a of affected){ try{ await api.entities.CronogramaAtividade.update(a.id,{pred:''}); }catch(e){} } cronogramas[pid]=list.filter(a=>a.id!==aid).map(a=>a.pred===aid?{...a,pred:''}:a); toast('Atividade removida.'); render(); }
+    else if(action==='add-atividade'){ const pid=el.dataset.id; const list=cronogramas[pid]||[]; const last=list[list.length-1]; try{ const rec=await api.entities.CronogramaAtividade.create({projeto_id:pid, nome:'Nova Atividade', pred:last?last.id:'', inicioManual:toISO(new Date()), duracao:5, responsavel:'', progresso:0}); list.push(rec); cronoAbertoId=rec.id; }catch(e){ toast('Não foi possível criar a atividade: '+(e.message||e)+'. Tente de novo.'); return; } cronogramas[pid]=list; registrarMedicao(pid); render(); focarDepois(`.cg-det [data-field="nome"][data-aid="${cronoAbertoId}"]`); }
+    else if(action==='del-atividade'){ const pid=el.dataset.id, aid=el.dataset.aid; const list=cronogramas[pid]||[]; try{ await api.entities.CronogramaAtividade.delete(aid); }catch(e){ toast('Não foi possível apagar a atividade: '+(e.message||e)+'. Tente de novo.'); return; } if(cronoAbertoId===aid) cronoAbertoId=null; const affected=list.filter(a=>a.pred===aid); for(const a of affected){ try{ await api.entities.CronogramaAtividade.update(a.id,{pred:''}); }catch(e){} } cronogramas[pid]=list.filter(a=>a.id!==aid).map(a=>a.pred===aid?{...a,pred:''}:a); registrarMedicao(pid); toast('Atividade removida.'); render(); }
     else if(action==='remover-anexo'){ const pid=el.dataset.id; if(anexos[pid]){ try{ await api.anexos.remover(anexos[pid].id); }catch(e){ toast('Não foi possível remover: '+(e.message||e)); return; } } delete anexos[pid]; toast('Planilha removida.'); render(); }
     else if(action==='add-equipe'){ const pid=el.dataset.id, p=portfolio.find(x=>x.id===pid); if(!p) return; const input=document.getElementById('novaEquipe-'+pid); const email=input?input.value.trim().toLowerCase():''; if(!email||!email.includes('@')){ toast('E-mail inválido.'); return; } p.equipe=p.equipe||[]; if(p.equipe.includes(email)){ toast('E-mail já na equipe.'); return; } try{ await api.entities.EquipeProjeto.create({projeto_id:pid, email}); p.equipe.push(email); toast(email+' adicionado à equipe.'); }catch(e){ toast('Erro: '+(e.message||e)); } render(); }
     else if(action==='del-equipe'){ const pid=el.dataset.id, email=el.dataset.email, p=portfolio.find(x=>x.id===pid); if(!p) return; try{ const recs=await api.entities.EquipeProjeto.filter({projeto_id:pid, email}); for(const r of recs){ await api.entities.EquipeProjeto.delete(r.id); } }catch(e){} p.equipe=(p.equipe||[]).filter(e=>e!==email); toast('Participante removido.'); render(); }
@@ -1867,6 +1803,8 @@ export function initPMOApp() {
   };
 
   changeHandler = async (ev)=>{
+    if(ev.target && ev.target.id==='statusData'){ statusData = /^\d{4}-\d{2}-\d{2}$/.test(ev.target.value) ? ev.target.value : null; render(); focarDepois('#statusData'); return; }
+    if(ev.target && ev.target.matches && ev.target.matches('[data-status-custos]')){ statusCustos=ev.target.checked; render(); focarDepois('[data-status-custos]'); return; }
     if(ev.target && ev.target.matches && ev.target.matches('[data-riscos-abertos]')){ riscoSoAbertos=ev.target.checked; render(); focarDepois('[data-riscos-abertos]'); return; }
     // File inputs
     const fileEl = ev.target.closest('[data-action-file]');
@@ -1903,7 +1841,7 @@ export function initPMOApp() {
       else if(field==='inicioManual'){ act.inicioManual=el.value; if(act.pred){act.pred='';act.predecessoras='';} }
       else if(field==='predecessoras'){ act.predecessoras=el.value; const m=el.value.match(/(\d+)/); if(m){const pi=parseInt(m[1])-1; if(list[pi]&&list[pi].id!==act.id) act.pred=list[pi].id; else act.pred='';}else act.pred=''; }
       else act[field]=el.value;
-      try{ await api.entities.CronogramaAtividade.update(act.id, {nome:act.nome, pred:act.pred, predecessoras:act.predecessoras, inicioManual:act.inicioManual, duracao:act.duracao, responsavel:act.responsavel, progresso:act.progresso, inicioLB:act.inicioLB, terminoLB:act.terminoLB}); }catch(e){ toast('Não foi possível salvar a alteração: '+(e.message||e)+'. Recarregue a página e tente de novo.'); }
+      try{ await api.entities.CronogramaAtividade.update(act.id, {nome:act.nome, pred:act.pred, predecessoras:act.predecessoras, inicioManual:act.inicioManual, duracao:act.duracao, responsavel:act.responsavel, progresso:act.progresso, inicioLB:act.inicioLB, terminoLB:act.terminoLB}); registrarMedicao(pid); }catch(e){ toast('Não foi possível salvar a alteração: '+(e.message||e)+'. Recarregue a página e tente de novo.'); }
       render();
     } else if(el.dataset.oid){
       const list=custosOI[pid]; if(!list) return;
@@ -1963,6 +1901,7 @@ export function initPMOApp() {
   const observer = new MutationObserver(acessibilidade);
   if(pmoRoot){ acessibilidade(); observer.observe(pmoRoot, {childList:true, subtree:true}); }
   const keyHandler = (ev) => {
+    if(ev.key==='Escape' && statusApresentando){ ev.preventDefault(); sairDaApresentacao(); return; }
     if(ev.key!=='Enter' && ev.key!==' ') return;
     const el = ev.target.closest && ev.target.closest('[data-action]');
     if(!el || el !== ev.target || el.matches(NATIVOS)) return;
@@ -1970,6 +1909,9 @@ export function initPMOApp() {
     el.click();
   };
   document.addEventListener('keydown', keyHandler);
+  // Esc na tela cheia do navegador sai dela sem chegar à página: sai da apresentação junto.
+  const telaCheiaHandler = () => { if(!document.fullscreenElement) sairDaApresentacao(); };
+  document.addEventListener('fullscreenchange', telaCheiaHandler);
 
   // Busca de projetos no menu: filtra a cada letra.
   const buscaHandler = (ev) => {
@@ -2044,6 +1986,7 @@ export function initPMOApp() {
     document.removeEventListener('click', clickHandler);
     document.removeEventListener('change', changeHandler);
     document.removeEventListener('keydown', keyHandler);
+    document.removeEventListener('fullscreenchange', telaCheiaHandler);
     document.removeEventListener('input', buscaHandler);
     document.removeEventListener('change', dashEmpresaHandler);
     document.removeEventListener('change', projetosFiltroHandler);
