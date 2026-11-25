@@ -270,6 +270,32 @@ export const PMO_STYLES = `
   .pmo-root .phase-badge.naoiniciado{background:var(--color-status-none-bg);color:var(--color-status-none);}
   .pmo-root .phase-badge.atrasado{background:var(--color-status-bad-bg);color:var(--color-status-bad);}
 
+  /* Tela Projetos (projetos-lista.js): abas de status, rótulo do menu e troca rápida no cabeçalho do projeto */
+  .pmo-root .proj-abas{margin-bottom:var(--space-4);}
+  .pmo-root button.tab{border:0;border-bottom:2px solid transparent;background:none;font:var(--text-body);font-weight:600;}
+  .pmo-root button.tab.active{border-bottom-color:var(--color-primary);}
+  .pmo-root button.tab:focus-visible{outline:2px solid var(--color-focus);outline-offset:-2px;border-radius:var(--radius-control);}
+  .pmo-root .proj-aba-n{margin-left:var(--space-1);font-weight:400;color:var(--color-text-muted);}
+  .pmo-root .nav-rotulo{padding:var(--space-1) var(--space-5) var(--space-1) 34px;font:var(--text-small);font-weight:700;color:var(--color-chrome-text-muted);}
+  .pmo-root #sidebar .nav-grupo-corpo .nav-rotulo{padding-left:var(--space-4);}
+  .pmo-root .troca{position:relative;}
+  .pmo-root .troca-bt{display:inline-flex;align-items:center;gap:var(--space-2);max-width:100%;margin-left:calc(var(--space-2) * -1);padding:var(--space-1) var(--space-2);border:1px solid transparent;border-radius:var(--radius-control);background:none;color:var(--color-text);text-align:left;cursor:pointer;}
+  .pmo-root .troca-bt:hover,.pmo-root .troca-bt[aria-expanded="true"]{border-color:var(--color-border-control);background:var(--color-surface);}
+  .pmo-root .troca-bt:focus-visible{outline:2px solid var(--color-focus);outline-offset:2px;}
+  .pmo-root .troca-bt .view-title{min-width:0;}
+  .pmo-root .troca-bt svg{flex-shrink:0;width:20px;height:20px;color:var(--color-text-muted);}
+  .pmo-root .troca-menu{position:absolute;top:calc(100% + var(--space-2));left:calc(var(--space-2) * -1);z-index:30;width:min(440px, calc(100vw - var(--space-8)));display:grid;gap:var(--space-2);padding:var(--space-3);border:1px solid var(--color-border);border-radius:var(--radius-card);background:var(--color-surface);box-shadow:var(--shadow-overlay);}
+  .pmo-root .troca-menu .proj-busca{flex:none;}
+  .pmo-root .troca-menu h2{margin:var(--space-1) 0 0;padding:0 var(--space-2);font:var(--text-small);font-weight:700;color:var(--color-text-muted);}
+  .pmo-root .troca-lista{list-style:none;margin:0;padding:0;display:grid;gap:2px;max-height:320px;overflow-y:auto;}
+  .pmo-root .troca-item{display:grid;grid-template-columns:10px minmax(0,1fr);gap:var(--space-3);align-items:start;width:100%;padding:var(--space-2);border:0;border-radius:var(--radius-control);background:none;text-align:left;color:var(--color-text);font:inherit;cursor:pointer;}
+  .pmo-root .troca-item:hover,.pmo-root .troca-item:focus-visible{background:var(--color-primary-soft);outline:none;}
+  .pmo-root .troca-item .dot{margin-top:6px;} .pmo-root .troca-item b{display:block;font-weight:600;overflow-wrap:anywhere;} .pmo-root .troca-item small{font:var(--text-small);color:var(--color-text-muted);}
+  .pmo-root .troca-vazio{margin:0;padding:var(--space-2);font:var(--text-small);color:var(--color-text-muted);}
+  /* No celular o menu ocupa a largura do cabeçalho do projeto, para não passar da tela */
+  @media (max-width:640px){ .pmo-root .proj-head{position:relative;} .pmo-root .troca{position:static;} .pmo-root .troca-menu{left:var(--space-3);right:var(--space-3);width:auto;} }
+  .pmo-root .troca-todos{justify-self:start;padding:var(--space-2);border:0;background:none;font:var(--text-label);font-weight:700;color:var(--color-primary);cursor:pointer;text-decoration:underline;text-underline-offset:2px;}
+
   /* Aba Diário de bordo (projeto-diario.js): caixa de registro, filtros e linha do tempo por dia */
   .pmo-root .dj-novo{display:grid;gap:var(--space-3);padding:var(--space-4);border-radius:var(--radius-card);background:var(--color-card);}
   .pmo-root .dj-novo label,.pmo-root .dj-edit label{display:grid;gap:var(--space-1);font:var(--text-label);font-weight:700;color:var(--color-text-muted);}

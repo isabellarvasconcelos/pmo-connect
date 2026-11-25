@@ -26,6 +26,11 @@ export function lerData(s) {
   return m ? new Date(+m[3], +m[2] - 1, +m[1]) : null;
 }
 
+// Abas da tela Projetos: "Encerrados" junta concluídos e cancelados; "" é Todos.
+export const ABAS_STATUS = [['Em andamento', 'Em andamento'], ['Backlog', 'Backlog'], ['Encerrados', 'Encerrados'], ['', 'Todos']];
+const ENCERRADOS = ['Concluído', 'Cancelado'];
+const noStatus = (p, status) => (status === 'Encerrados' ? ENCERRADOS.includes(statusDe(p)) : statusDe(p) === status);
+
 export function filtrarProjetos(portfolio, f = {}, { ignorarFarol = false } = {}) {
   const termo = normalizar(f.busca);
   const limite = (campo, data, depois) => {
@@ -36,7 +41,7 @@ export function filtrarProjetos(portfolio, f = {}, { ignorarFarol = false } = {}
   return portfolio.filter((p) => {
     if (termo && !normalizar(`${p.nome} ${p.codigo} ${p.responsavel}`).includes(termo)) return false;
     if (!ignorarFarol && f.farol && farolDe(p) !== f.farol) return false;
-    if (f.status && statusDe(p) !== f.status) return false;
+    if (f.status && !noStatus(p, f.status)) return false;
     if (f.empresa && (p.emp || p.empresa) !== f.empresa) return false;
     if (f.responsavel && p.responsavel !== f.responsavel) return false;
     if (f.fase && p.faseAtual !== f.fase) return false;
@@ -47,7 +52,8 @@ export function filtrarProjetos(portfolio, f = {}, { ignorarFarol = false } = {}
 
 // Filtros em uso, na ordem da barra, para a linha "Filtrando por": cada um com o que mostrar e os campos
 // que o ✕ limpa. Busca e farol ficam de fora porque já aparecem nos próprios controles.
-const FILTROS_SIMPLES = [['status', 'Status'], ['empresa', 'Empresa'], ['responsavel', 'Responsável'], ['fase', 'Fase']];
+// O status fica de fora: as abas já mostram qual está escolhido.
+const FILTROS_SIMPLES = [['empresa', 'Empresa'], ['responsavel', 'Responsável'], ['fase', 'Fase']];
 const FILTROS_DE_DATA = [['inicio', 'Início'], ['fim', 'Término']];
 export const FILTROS_DO_PAINEL = ['responsavel', 'fase', 'inicio', 'fim'];
 
@@ -171,4 +177,61 @@ export function kanbanHtml(colunas, { agrupar, rotulos, podeMover = false }) {
       <h2 class="proj-coluna-t"><i class="${c.cor || ''}" aria-hidden="true"></i>${escapeHtml(c.titulo)}<span class="proj-coluna-n">${c.itens.length}</span></h2>
       ${c.itens.length ? c.itens.map((p) => cartaoHtml(p, { agrupar, rotulos, podeMover })).join('') : '<div class="proj-coluna-vazia">Nenhum projeto aqui</div>'}
     </section>`).join('')}</div>`;
+}
+
+// ---------- abas de status
+export function contarPorAba(portfolio, f = {}) {
+  const semStatus = filtrarProjetos(portfolio, { ...f, status: '' });
+  return Object.fromEntries(ABAS_STATUS.map(([status]) => [status, status ? semStatus.filter((p) => noStatus(p, status)).length : semStatus.length]));
+}
+
+export function abasStatusHtml(contagens, atual = '') {
+  return `<div class="tabs proj-abas" role="tablist" aria-label="Status dos projetos">${ABAS_STATUS.map(([status, rotulo]) => {
+    const on = status === (atual || '');
+    return `<button type="button" role="tab" class="tab${on ? ' active' : ''}" aria-selected="${on}" data-action="projetos-aba" data-status="${status}">${rotulo} <span class="proj-aba-n">${contagens[status] ?? 0}</span></button>`;
+  }).join('')}</div>`;
+}
+
+// ---------- projetos abertos recentemente (guardados no navegador de quem usa)
+export const RECENTES_MAX = 5;
+export const lembrarRecente = (ids, id) => [id, ...ids.filter((x) => x !== id)].slice(0, RECENTES_MAX);
+
+// Os recentes que a pessoa ainda vê; se faltarem, completa com os em andamento.
+export function recentesDe(ids, projetos, quantos = 4) {
+  const lista = ids.map((id) => projetos.find((p) => p.id === id)).filter(Boolean);
+  for (const p of projetos) {
+    if (lista.length >= quantos) break;
+    if (statusDe(p) === 'Em andamento' && !lista.includes(p)) lista.push(p);
+  }
+  return lista.slice(0, quantos);
+}
+
+export function rotuloRecentes(ids, lista) {
+  const abertos = lista.filter((p) => ids.includes(p.id)).length;
+  if (!abertos) return 'Em andamento';
+  return abertos === lista.length ? 'Abertos recentemente' : 'Recentes e em andamento';
+}
+
+// ---------- troca rápida de projeto, no cabeçalho do projeto
+export function buscarProjetos(projetos, termo, atualId) {
+  const t = normalizar(termo);
+  return projetos.filter((p) => p.id !== atualId && (!t || normalizar(`${p.nome} ${p.codigo}`).includes(t)));
+}
+
+const SETA_BAIXO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+const LUPA = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>';
+
+export function trocaProjetoHtml(p, { projetos = [], recentes = [], aberta = false, busca = '', titulo = 'Projetos' } = {}) {
+  const botao = `<button type="button" class="troca-bt" data-action="troca-projeto" aria-expanded="${aberta}" aria-haspopup="true" aria-label="${escapeHtml(p.nome)}: trocar de projeto"><h1 class="view-title">${escapeHtml(p.nome)}</h1>${SETA_BAIXO}</button>`;
+  if (!aberta) return `<div class="troca">${botao}</div>`;
+  const termo = String(busca || '').trim();
+  const lista = termo ? buscarProjetos(projetos, termo, p.id).slice(0, 8) : recentes.filter((x) => x.id !== p.id);
+  const item = (x) => `<li><button type="button" class="troca-item" data-action="goto-project" data-id="${escapeHtml(x.id)}"><span class="dot ${escapeHtml(farolDe(x))}"></span><span><b>${escapeHtml(x.nome)}</b><small>${escapeHtml(x.codigo || 'Sem código')}${x.faseAtual ? `, ${escapeHtml(x.faseAtual.toLowerCase())}` : ''}</small></span></button></li>`;
+  const corpo = lista.length
+    ? `<ul class="troca-lista">${lista.map(item).join('')}</ul>`
+    : `<p class="troca-vazio">${termo ? 'Nenhum projeto com esse nome ou código.' : 'Nenhum outro projeto para mostrar.'}</p>`;
+  return `<div class="troca">${botao}<div class="troca-menu" role="dialog" aria-label="Trocar de projeto">
+    <label class="proj-busca">${LUPA}<input type="search" id="trocaBusca" value="${escapeHtml(termo)}" placeholder="Buscar por nome ou código" aria-label="Buscar projeto por nome ou código" autocomplete="off"></label>
+    <h2>${termo ? 'Encontrados' : escapeHtml(titulo)}</h2>${corpo}
+    <button type="button" class="troca-todos" data-action="goto" data-view="projetos-lista">Ver todos os projetos</button></div></div>`;
 }
