@@ -12,7 +12,8 @@ import { diarioHtml, novoApontamento, paraBR, CLASSIFICACOES } from '@/lib/proje
 import { cronogramaHtml, calcTrabPlanejado, calcTrabConcluido, calcSPI, calcFarolSPI, FAROL_SPI_LABEL } from '@/lib/projeto-cronograma';
 import jsPDF from 'jspdf';
 import * as XLSX from 'xlsx';
-import { loadAumentoSolicitacoes, renderAumentoCustoTab, handleAumentoClick, initAumentoGlobals, destroyAumentoGlobals, resetAumentoView } from '@/lib/pmo-aumento-custo';
+import { loadAumentoSolicitacoes, renderAumentoCustoTab, handleAumentoClick, initAumentoGlobals, destroyAumentoGlobals, resetAumentoView, getAumentoSolicitacoes, todasAsSolicitacoes, abrirPedido } from '@/lib/pmo-aumento-custo';
+import { tapDoProjeto, pendentesDe, pendenciasHtml } from '@/lib/projeto-aumento';
 
 /* ===================== DADOS (seed) ===================== */
 const STATUS_LABEL = {verde:'No Prazo', amarelo:'Atenção', vermelho:'Atrasado', cinza:'A Definir'};
@@ -229,12 +230,16 @@ function renderPendingApproval(){
   `;
 }
 function isAdmin(){ return currentUser && currentUser.role==='admin'; }
+const pedidosAguardandoVoce = () => currentUser ? pendentesDe(currentUser, siteConfig||{}, todasAsSolicitacoes(), { projetos:portfolio }) : [];
 function getVisiblePortfolio(){
   if(!currentUser || currentUser.role==='admin') return portfolio;
   const email = (currentUser.email||'').toLowerCase().trim();
   const verEquipe = currentUser.verProjetosEquipe !== false;
   const myEquipes = getEquipesForUser(email);
+  // Quem aprova uma fase vê o projeto enquanto houver pedido de aumento de custo esperando a decisão dela.
+  const comDecisao = new Set(pedidosAguardandoVoce().map(x=>x.projeto_id));
   return portfolio.filter(p=>{
+    if(comDecisao.has(p.id)) return true;
     if((p.equipe||[]).map(e=>e.toLowerCase().trim()).includes(email)) return true;
     if(verEquipe && p.equipe_id && myEquipes.includes(p.equipe_id)) return true;
     return false;
@@ -572,7 +577,8 @@ function calcularMetricas(p){
   else if(deltaPrazo >= -15) farolPrazo='amarelo';
   else farolPrazo='vermelho';
   const ois = ensureCustosOI(p).map(computeOI);
-  const tapTotal = ois.reduce((s,o)=>s+(o.tap||0),0);
+  // O TAP soma os pedidos de aumento de custo já aprovados (projeto-aumento.js).
+  const tapTotal = tapDoProjeto(ois.reduce((s,o)=>s+(o.tap||0),0), getAumentoSolicitacoes(p.id)).total;
   const atualTotal = ois.reduce((s,o)=>s+(o.atual||0),0);
   const realTotal = ois.reduce((s,o)=>s+(o.realizado||0),0);
   // Estouro pela projeção (custo previsto x TAP): avisa antes de o dinheiro passar do orçamento.
@@ -856,7 +862,7 @@ function viewDashboard(){
   const r = resumoPortfolio(lista);
   const filtroEmp = empresas.length>1 ? `<div class="field flush dash-empresa"><label for="dashEmpresa">Empresa</label><select id="dashEmpresa"><option value="">Todas as empresas</option>${empresas.map(e=>`<option ${e===dashEmpresa?'selected':''}>${escapeHtml(e)}</option>`).join('')}</select></div>` : '';
   return `<div class="dash-grade">
-      <div class="dash-principal">${dashSaudacao(r, filtroEmp)}${dashAtencao(lista)}${dashEntregas(lista)}</div>
+      <div class="dash-principal">${dashSaudacao(r, filtroEmp)}${pendenciasHtml(pedidosAguardandoVoce(), portfolio)}${dashAtencao(lista)}${dashEntregas(lista)}</div>
       ${dashLado(lista, r)}
     </div>`;
 }
@@ -1382,6 +1388,7 @@ function viewDetalhe(){
   } else {
     let userTabs = (currentUser && Array.isArray(currentUser.abasVisiveis) && currentUser.abasVisiveis.length) ? currentUser.abasVisiveis.slice() : defaultUserTabs.slice();
     if(canViewDocs(p) && !userTabs.includes('documentos')) userTabs.push('documentos');
+    if(pedidosAguardandoVoce().some(x=>x.projeto_id===p.id) && !userTabs.includes('aumentocusto')) userTabs.push('aumentocusto');
     tabs = allTabs.filter(t => userTabs.includes(t));
   }
   const tabLabels = {statusreport:'Status report', informacao:'Informação', documentos:'Documentos', custos:'Custos', cronograma:'Cronograma', riscos:'Riscos', diario:'Diário de bordo', aumentocusto:'Aumento de custo'};
@@ -1405,7 +1412,7 @@ function viewDetalhe(){
     }
   } else if(currentTab==='custos'){
     tabContent = isAdmin()
-      ? custosHtml(p, { ois:ensureCustosOI(p), condicoes:condPagamento[p.id]||[], abertoId:custoAbertoId })
+      ? custosHtml(p, { ois:ensureCustosOI(p), condicoes:condPagamento[p.id]||[], abertoId:custoAbertoId, aumentos:tapDoProjeto(0, getAumentoSolicitacoes(p.id)).aumentos })
       : '<div class="empty">Acesso restrito a administradores.</div>';
   } else if(currentTab==='cronograma'){
     const anexo = anexos[p.id];
@@ -1418,7 +1425,9 @@ function viewDetalhe(){
   } else if(currentTab==='statusreport'){
     tabContent = statusReportHtml(p, dadosStatusDe(p));
   } else if(currentTab==='aumentocusto'){
-    tabContent = renderAumentoCustoTab(p, {isAdmin:isAdmin(), currentUser, siteConfig, currentProjectId, toast});
+    const oisAumento = ensureCustosOI(p).map(computeOI);
+    tabContent = renderAumentoCustoTab(p, {isAdmin:isAdmin(), currentUser, siteConfig, currentProjectId, toast,
+      tapCustos:oisAumento.reduce((s,o)=>s+(o.tap||0),0), previsto:oisAumento.reduce((s,o)=>s+(o.atual||0),0)});
   }
 
   // Farol de três luzes: só a luz do status atual acende (cinza = todas apagadas).
@@ -1570,7 +1579,8 @@ export function initPMOApp() {
     }
     if(action==='goto' || action==='goto-project' || action==='logout') fecharMenu();
 
-    if(action && action.startsWith('aumento-')){ await handleAumentoClick(action, el, {isAdmin:isAdmin(), currentUser, siteConfig, currentProjectId, toast}); render(); return; }
+    if(action && action.startsWith('aumento-')){ if(await handleAumentoClick(action, el, {isAdmin:isAdmin(), currentUser, siteConfig, currentProjectId, toast})){ recalcularFarois(); render(); } return; }
+    if(action==='abrir-aumento'){ fecharMenu(); currentView='detalhe'; currentProjectId=el.dataset.id; currentTab='aumentocusto'; abrirPedido(el.dataset.sid); render(); return; }
 
     if(action==='goto'){ currentView=el.dataset.view; if(currentView==='usuarios'&&isAdmin()){ userPage=0; await loadUsers(); await reloadSolicitacoes(); } if(currentView==='equipes'&&isAdmin()){ await reloadEquipes(); } render(); }
     else if(action==='user-page-prev'){ if(userPage>0) userPage--; render(); }
