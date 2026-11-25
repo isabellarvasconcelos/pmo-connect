@@ -52,6 +52,10 @@
       "type": "number",
       "default": 0,
       "description": "Custo realizado (R$)"
+    },
+    "descricao": {
+      "type": "string",
+      "description": "Para que \u00e9 o custo (ex.: pain\u00e9is e CLPs)"
     }
   },
   "required": [

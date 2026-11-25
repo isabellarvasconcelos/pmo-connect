@@ -21,6 +21,11 @@
       "type": "string",
       "format": "date",
       "description": "Data prevista de pagamento (ISO)"
+    },
+    "pago": {
+      "type": "boolean",
+      "default": false,
+      "description": "Se o pagamento j\u00e1 foi feito"
     }
   },
   "required": [

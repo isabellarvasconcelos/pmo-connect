@@ -371,3 +371,20 @@ describe('documentos do projeto', () => {
     expect(editado).toMatchObject({ valores: { Lições: 'b' }, atualizadoPor: 'Admin', dataAtualizacao: '23/11/2026' });
   });
 });
+
+describe('custos do projeto', () => {
+  it('o custo guarda a descrição e a condição de pagamento guarda se já foi paga (começa como não paga)', async () => {
+    const admin = await signIn('g-admin-custo', 'admin@x.com');
+    const { body: projeto } = await admin.post('/api/entities/Projeto').send({ nome: 'ERP', codigo: 'PRJ-1', unidade: 'TI' }).expect(201);
+    const { body: custo } = await admin
+      .post('/api/entities/CustoOI')
+      .send({ projeto_id: projeto.id, tipoCusto: 'OI', numero: 'OI-1', descricao: 'Painéis CLP', tap: 100, atual: 120, realizado: 50 })
+      .expect(201);
+    expect(custo.descricao).toBe('Painéis CLP');
+    const { body: cond } = await admin.post('/api/entities/CondicaoPagamento').send({ projeto_id: projeto.id, fornecedor: 'Siemens', pct: 40 }).expect(201);
+    expect(cond.pago).toBe(false);
+    await admin.put(`/api/entities/CondicaoPagamento/${cond.id}`).send({ pago: 'sim' }).expect(400);
+    const { body: paga } = await admin.put(`/api/entities/CondicaoPagamento/${cond.id}`).send({ pago: true }).expect(200);
+    expect(paga.pago).toBe(true);
+  });
+});
