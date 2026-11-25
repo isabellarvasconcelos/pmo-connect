@@ -5,6 +5,7 @@ import { informacaoHtml } from '@/lib/projeto-informacao';
 import { montarTAP } from '@/lib/tap-pdf';
 import { documentosHtml, modelosQueFaltam } from '@/lib/projeto-documentos';
 import { custosHtml, computeOI, lerReais } from '@/lib/projeto-custos';
+import { riscosHtml, novoRisco } from '@/lib/projeto-riscos';
 import { cronogramaHtml, calcTrabPlanejado, calcTrabConcluido, calcSPI, calcFarolSPI, FAROL_SPI_LABEL } from '@/lib/projeto-cronograma';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
@@ -131,6 +132,8 @@ let documentos = {};
 let formSolicitarDraft = null;
 let docTemplateAtivo = null;
 let docViewId = null;
+let riscoAbertoId = null; // registro aberto para editar na aba Riscos
+let riscoTipo = 'Todos'; let riscoSoAbertos = true; // filtros da aba Riscos
 let custoAbertoId = null; // custo aberto para editar na aba Custos
 let cronoAbertoId = null; // atividade aberta para editar na aba Cronograma
 let cronoVisao = (()=>{ try{ return localStorage.getItem('pmo_cronograma_visao')==='gantt'?'gantt':'tabela'; }catch(e){ return 'tabela'; } })();
@@ -460,9 +463,6 @@ function ensureCustosOI(p){
 }
 
 /* ===================== RISCOS — classificação ===================== */
-const RISCO_NIVEL = {1:'Muito Baixo',2:'Baixo',3:'Moderado',4:'Alto',5:'Muito Alto'};
-const RISCO_PROB = {1:'Muito Baixa',2:'Baixa',3:'Moderada',4:'Alta',5:'Muito Alta'};
-function riscoClassifInfo(grau){ if(grau<=4) return {label:'Não significativo', bg:'var(--color-status-ok-bg)', color:'var(--color-status-ok)'}; if(grau<=12) return {label:'Importante', bg:'var(--color-status-warn-bg)', color:'var(--color-status-warn)'}; return {label:'Significativo', bg:'var(--color-status-bad-bg)', color:'var(--color-status-bad)'}; }
 
 /* ===================== GUID ===================== */
 function guid(){ if(typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID(); return 'g'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,10); }
@@ -1467,39 +1467,7 @@ function viewDetalhe(){
       `;
     }
   } else if(currentTab==='riscos'){
-    const lista = registroRiscos[p.id] || [];
-    const rows = lista.map((r,i)=>{
-      const grau = (r.nivel||1)*(r.probabilidade||1), ci = riscoClassifInfo(grau);
-      const nivelOpts = [1,2,3,4,5].map(v=>`<option value="${v}" ${r.nivel==v?'selected':''}>${v} — ${RISCO_NIVEL[v]}</option>`).join('');
-      const probOpts = [1,2,3,4,5].map(v=>`<option value="${v}" ${r.probabilidade==v?'selected':''}>${v} — ${RISCO_PROB[v]}</option>`).join('');
-      const tipoOpts = ['Risco','Issue','Oportunidade'].map(t=>`<option ${r.tipo===t?'selected':''}>${t}</option>`).join('');
-      const medidaOpts = ['Mitigar','Compartilhar','Transferir','Eliminar','Justificar'].map(t=>`<option ${r.medida===t?'selected':''}>${t}</option>`).join('');
-      const statusOpts = ['Aberto','Concluído','Cancelado'].map(t=>`<option ${r.status===t?'selected':''}>${t}</option>`).join('');
-      return `<tr>
-        <td class="strong center">R${String(i+1).padStart(2,'0')}</td>
-        <td><input type="text" value="${escapeHtml(r.descricao||'')}" data-cid="${p.id}" data-rid="${r.id}" data-field="descricao" placeholder="Descrição"></td>
-        <td><select data-cid="${p.id}" data-rid="${r.id}" data-field="tipo">${tipoOpts}</select></td>
-        <td><input type="text" value="${escapeHtml(r.consequencia||'')}" data-cid="${p.id}" data-rid="${r.id}" data-field="consequencia"></td>
-        <td><select data-cid="${p.id}" data-rid="${r.id}" data-field="nivel">${nivelOpts}</select></td>
-        <td><select data-cid="${p.id}" data-rid="${r.id}" data-field="probabilidade">${probOpts}</select></td>
-        <td style="text-align:center;font-weight:bold;background:${ci.bg};color:${ci.color};">${grau}</td>
-        <td style="background:${ci.bg};color:${ci.color};font-weight:bold;font-size:11px;">${ci.label}</td>
-        <td><select data-cid="${p.id}" data-rid="${r.id}" data-field="medida">${medidaOpts}</select></td>
-        <td><input type="text" value="${escapeHtml(r.plano||'')}" data-cid="${p.id}" data-rid="${r.id}" data-field="plano"></td>
-        <td><input type="number" step="0.01" value="${r.custo||''}" data-cid="${p.id}" data-rid="${r.id}" data-field="custo" class="in-money num"></td>
-        <td><select data-cid="${p.id}" data-rid="${r.id}" data-field="status">${statusOpts}</select></td>
-        <td><input type="text" value="${escapeHtml(r.obs||'')}" data-cid="${p.id}" data-rid="${r.id}" data-field="obs"></td>
-        <td><button class="btn-del" aria-label="Remover" data-action="del-risco" data-id="${p.id}" data-rid="${r.id}">✕</button></td>
-      </tr>`;
-    }).join('');
-    tabContent = `
-      <div class="sr-head"><h3 class="flush">Registro de riscos</h3><button class="btn btn-ghost btn-sm" data-action="add-risco" data-id="${p.id}">+ Novo risco</button></div>
-      <div class="sr-sub">O grau é nível × probabilidade: até 4 é não significativo, de 5 a 12 é importante e a partir de 15 é significativo.</div>
-      ${lista.length ? `<div class="scroll-x"><table class="list cron-table">
-        <tr><th>ID</th><th>Descrição</th><th>Tipo</th><th>Consequência</th><th>Nível</th><th>Prob.</th><th>Grau</th><th>Classif.</th><th>Medida</th><th>Plano</th><th>Custo (R$)</th><th>Status</th><th>Obs.</th><th></th></tr>
-        ${rows}</table></div>
-        <div class="mt-3 t-label">Custo total de mitigação: <b>${fmtBRL(lista.reduce((s,r)=>s+(parseFloat(r.custo)||0),0))}</b></div>` : '<div class="empty">Nenhum risco. Clique em "+ Novo Risco".</div>'}
-    `;
+    tabContent = riscosHtml(p, { riscos:registroRiscos[p.id]||[], abertoId:riscoAbertoId, tipo:riscoTipo, soAbertos:riscoSoAbertos });
   } else if(currentTab==='diario'){
     const entries = diarios[p.id] || [];
     tabContent = `
@@ -1865,8 +1833,10 @@ export function initPMOApp() {
     else if(action==='cronograma-visao'){ cronoVisao=el.dataset.visao==='gantt'?'gantt':'tabela'; try{ localStorage.setItem('pmo_cronograma_visao',cronoVisao); }catch(e){} render(); focarDepois(`[data-action="cronograma-visao"][data-visao="${cronoVisao}"]`); }
     else if(action==='definir-linha-base'){ await definirLinhaDeBase(el.dataset.id); }
     else if(action==='exportar-cronograma'){ const p=portfolio.find(x=>x.id===el.dataset.id); if(p) try{ await exportarCronogramaExcel(p); }catch(e){ toast('Erro: '+(e.message||e)); } }
-    else if(action==='add-risco'){ const pid=el.dataset.id, list=registroRiscos[pid]||[]; try{ const rec=await api.entities.Risco.create({projeto_id:pid, descricao:'', tipo:'Risco', consequencia:'', nivel:1, probabilidade:1, medida:'Mitigar', plano:'', custo:0, status:'Aberto', obs:''}); list.push(rec); }catch(e){ list.push({id:'r_'+Date.now(), projeto_id:pid, descricao:'', tipo:'Risco', consequencia:'', nivel:1, probabilidade:1, medida:'Mitigar', plano:'', custo:0, status:'Aberto', obs:''}); } registroRiscos[pid]=list; render(); }
-    else if(action==='del-risco'){ const pid=el.dataset.id, rid=el.dataset.rid; try{ await api.entities.Risco.delete(rid); }catch(e){} registroRiscos[pid]=(registroRiscos[pid]||[]).filter(r=>r.id!==rid); toast('Risco removido.'); render(); }
+    else if(action==='abrir-risco'){ const rid=el.dataset.rid; riscoAbertoId = riscoAbertoId===rid ? null : rid; render(); focarDepois(`.rk-nome[data-rid="${rid}"]`); }
+    else if(action==='riscos-tipo'){ riscoTipo=el.dataset.tipo; render(); focarDepois(`[data-action="riscos-tipo"][data-tipo="${riscoTipo}"]`); }
+    else if(action==='add-risco'){ const pid=el.dataset.id, list=registroRiscos[pid]||[]; try{ const rec=await api.entities.Risco.create(novoRisco(pid)); list.push(rec); riscoAbertoId=rec.id; riscoTipo='Todos'; riscoSoAbertos=true; }catch(e){ toast('Não foi possível criar o registro: '+(e.message||e)+'. Tente de novo.'); return; } registroRiscos[pid]=list; render(); const campoNovo=document.querySelector(`.rk-det [data-field="descricao"][data-rid="${riscoAbertoId}"]`); if(campoNovo){ campoNovo.focus(); campoNovo.select(); } }
+    else if(action==='del-risco'){ const pid=el.dataset.id, rid=el.dataset.rid; try{ await api.entities.Risco.delete(rid); }catch(e){ toast('Não foi possível apagar o registro: '+(e.message||e)+'. Tente de novo.'); return; } if(riscoAbertoId===rid) riscoAbertoId=null; registroRiscos[pid]=(registroRiscos[pid]||[]).filter(r=>r.id!==rid); toast('Registro removido.'); render(); }
     else if(action==='criar-doc'){ docTemplateAtivo=el.dataset.tpl; docEditandoId=null; docViewId=null; render(); focarDepois('#docCampo-0'); }
     else if(action==='editar-doc'){ docTemplateAtivo=el.dataset.tpl; docEditandoId=el.dataset.doc; docViewId=null; render(); focarDepois('#docCampo-0'); }
     else if(action==='cancelar-doc'){ docTemplateAtivo=null; docEditandoId=null; render(); }
@@ -1900,6 +1870,7 @@ export function initPMOApp() {
   };
 
   changeHandler = async (ev)=>{
+    if(ev.target && ev.target.matches && ev.target.matches('[data-riscos-abertos]')){ riscoSoAbertos=ev.target.checked; render(); focarDepois('[data-riscos-abertos]'); return; }
     // File inputs
     const fileEl = ev.target.closest('[data-action-file]');
     if(fileEl){
@@ -1946,8 +1917,8 @@ export function initPMOApp() {
     } else if(el.dataset.rid){
       const list=registroRiscos[pid]; if(!list) return;
       const item=list.find(r=>r.id===el.dataset.rid); if(!item) return;
-      if(['nivel','probabilidade'].includes(field)) item[field]=parseInt(el.value)||1; else if(field==='custo') item[field]=parseFloat(el.value)||0; else item[field]=el.value;
-      try{ const u={}; u[field]=item[field]; await api.entities.Risco.update(item.id, u); }catch(e){}
+      if(['nivel','probabilidade'].includes(field)) item[field]=parseInt(el.value)||1; else if(field==='custo') item[field]=lerReais(el.value); else item[field]=el.value;
+      try{ const u={}; u[field]=item[field]; await api.entities.Risco.update(item.id, u); }catch(e){ toast('Não foi possível salvar a alteração: '+(e.message||e)+'. Recarregue a página e tente de novo.'); }
       render();
     } else if(el.dataset.condid){
       const list=condPagamento[pid]; if(!list) return;
