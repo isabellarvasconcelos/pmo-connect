@@ -363,35 +363,95 @@ describe('permissões de gravação', () => {
     await enviar({ realizado: 0, previsto: 100 }).expect(201);
   });
 
-  it('aumento de custo: a equipe pede e os aprovadores configurados agem na fase', async () => {
-    const { admin, membro, fora, projeto } = await cenario();
-    await admin.post('/api/entities/Configuracao').send({ nomeOrganizacao: 'PMO', emailPMO: 'Fora@x.com' }).expect(201);
-    const { body: pedido } = await membro
-      .post('/api/entities/SolicitacaoAumentoCusto')
-      .send({ projeto_id: projeto.id, solicitante_email: 'membro@x.com', justificativa: 'Escopo novo', status: 'Aguardando PMO', fase_atual: 2 })
+  // Evento do histórico do pedido, como a tela grava (src/lib/projeto-aumento.js).
+  const evento = (dados) => ({ rodada: 1, fase: 1, acao: 'Enviou o pedido', por: 'Pessoa', data: '2026-11-25T10:00:00.000Z', comentario: '', ...dados });
+  async function pedidoEnviado({ admin, membro, projeto }) {
+    await admin.post('/api/entities/Configuracao')
+      .send({ nomeOrganizacao: 'PMO', emailPMO: 'Fora@x.com', email_gerencia: 'time@x.com', email_diretoria: 'admin@x.com', email_diretor_geral: 'admin@x.com' })
       .expect(201);
+    const historico = [evento({ por_email: 'membro@x.com' })];
+    const { body } = await membro
+      .post('/api/entities/SolicitacaoAumentoCusto')
+      .send({ projeto_id: projeto.id, solicitante_email: 'membro@x.com', justificativa: 'Escopo novo', valor_adicional_solicitado: 120000, status: 'Aguardando PMO', fase_atual: 2, historico })
+      .expect(201);
+    return body;
+  }
+  const decidir = (quem, pedido, { fase, acao, status, fase_atual, comentario = 'ok', email, extra = {} }) => {
+    const historico = [...(pedido.historico || []), evento({ fase, acao, por_email: email, comentario, rodada: extra.rodada || 1 })];
+    const dados = { status, historico, [`fase${fase}_acao`]: acao, [`fase${fase}_comentario`]: comentario, ...extra };
+    delete dados.rodada;
+    if (fase_atual !== undefined) dados.fase_atual = fase_atual;
+    return quem.put(`/api/entities/SolicitacaoAumentoCusto/${pedido.id}`).send(dados);
+  };
+
+  it('aumento de custo: cada aprovador só registra a decisão da própria fase, e o pedido segue a ordem', async () => {
+    const ctx = await cenario();
+    const { membro, fora, time } = ctx;
+    const pedido = await pedidoEnviado(ctx);
     // Com o PMO, quem pediu não mexe mais no pedido, nem no valor.
     await membro.put(`/api/entities/SolicitacaoAumentoCusto/${pedido.id}`).send({ valor_adicional_solicitado: 999 }).expect(403);
-    await membro.put(`/api/entities/SolicitacaoAumentoCusto/${pedido.id}`).send({ fase2_acao: 'Ciente', status: 'Aprovada' }).expect(403);
-    await fora.put(`/api/entities/SolicitacaoAumentoCusto/${pedido.id}`).send({ fase2_acao: 'Ciente', status: 'Aguardando Gerência', fase_atual: 3 }).expect(200);
-    // Na fase 3 quem age é a gerência, que não foi configurada: o PMO não age de novo.
-    await fora.put(`/api/entities/SolicitacaoAumentoCusto/${pedido.id}`).send({ fase3_acao: 'Aprovar' }).expect(403);
+    // O PMO não muda o valor, não pula para aprovada e não decide sem registrar no histórico.
+    await fora.put(`/api/entities/SolicitacaoAumentoCusto/${pedido.id}`).send({ valor_adicional_solicitado: 1 }).expect(403);
+    await decidir(fora, pedido, { fase: 2, acao: 'Ciente', status: 'Aprovada', email: 'fora@x.com' }).expect(403);
+    await fora.put(`/api/entities/SolicitacaoAumentoCusto/${pedido.id}`).send({ status: 'Aguardando Gerência', fase_atual: 3 }).expect(403);
+    // Nem assina em nome de outra pessoa, nem decide sem comentário.
+    await decidir(fora, pedido, { fase: 2, acao: 'Ciente', status: 'Aguardando Gerência', fase_atual: 3, email: 'time@x.com' }).expect(403);
+    await decidir(fora, pedido, { fase: 2, acao: 'Ciente', status: 'Aguardando Gerência', fase_atual: 3, email: 'fora@x.com', comentario: ' ' }).expect(403);
+    const { body: comPMO } = await decidir(fora, pedido, { fase: 2, acao: 'Ciente', status: 'Aguardando Gerência', fase_atual: 3, email: 'fora@x.com' }).expect(200);
+    expect(comPMO.historico).toHaveLength(2);
+    // Na fase 3 quem age é a gerência; o PMO não age de novo e ninguém apaga o histórico.
+    await decidir(fora, comPMO, { fase: 3, acao: 'Aprovou', status: 'Aguardando Diretoria', fase_atual: 4, email: 'fora@x.com' }).expect(403);
+    await time.put(`/api/entities/SolicitacaoAumentoCusto/${pedido.id}`)
+      .send({ status: 'Aguardando Diretoria', fase_atual: 4, historico: [evento({ fase: 3, acao: 'Aprovou', por_email: 'time@x.com', comentario: 'ok' })] })
+      .expect(403);
+    await decidir(time, comPMO, { fase: 3, acao: 'Aprovou', status: 'Aguardando Diretor Geral', fase_atual: 5, email: 'time@x.com' }).expect(403);
+    await decidir(time, comPMO, { fase: 3, acao: 'Aprovou', status: 'Aguardando Diretoria', fase_atual: 4, email: 'time@x.com' }).expect(200);
     await membro.del(`/api/entities/SolicitacaoAumentoCusto/${pedido.id}`).expect(403);
+  });
+
+  it('aumento de custo: devolvido para ajuste, quem pediu reenvia numa nova rodada sem apagar a anterior', async () => {
+    const ctx = await cenario();
+    const { membro, fora, time } = ctx;
+    const pedido = await pedidoEnviado(ctx);
+    const { body: comPMO } = await decidir(fora, pedido, { fase: 2, acao: 'Ciente', status: 'Aguardando Gerência', fase_atual: 3, email: 'fora@x.com' }).expect(200);
+    const { body: devolvido } = await decidir(time, comPMO, { fase: 3, acao: 'Devolveu para ajuste', status: 'Devolvida para ajuste', fase_atual: 1, email: 'time@x.com' }).expect(200);
+    const reenvio = (dados) => membro.put(`/api/entities/SolicitacaoAumentoCusto/${pedido.id}`).send(dados);
+    // Reenviar sem registrar, ou registrando na mesma rodada, não vale.
+    await reenvio({ justificativa: 'detalhada', status: 'Aguardando PMO', fase_atual: 2 }).expect(403);
+    await reenvio({ status: 'Aguardando PMO', fase_atual: 2, historico: [...devolvido.historico, evento({ acao: 'Reenviou o pedido', por_email: 'membro@x.com', rodada: 1 })] }).expect(403);
+    const { body: reenviado } = await reenvio({
+      justificativa: 'detalhada', valor_adicional_solicitado: 100000, status: 'Aguardando PMO', fase_atual: 2,
+      historico: [...devolvido.historico, evento({ acao: 'Reenviou o pedido', por_email: 'membro@x.com', rodada: 2 })],
+    }).expect(200);
+    expect(reenviado.historico.map((e) => [e.rodada, e.fase, e.acao])).toEqual([
+      [1, 1, 'Enviou o pedido'], [1, 2, 'Ciente'], [1, 3, 'Devolveu para ajuste'], [2, 1, 'Reenviou o pedido'],
+    ]);
+    // Na rodada 2, o PMO registra a decisão na rodada 2.
+    await decidir(fora, reenviado, { fase: 2, acao: 'Ciente', status: 'Aguardando Gerência', fase_atual: 3, email: 'fora@x.com' }).expect(403);
+    await decidir(fora, reenviado, { fase: 2, acao: 'Ciente', status: 'Aguardando Gerência', fase_atual: 3, email: 'fora@x.com', extra: { rodada: 2 } }).expect(200);
   });
 
   it('aumento de custo: só quem pediu edita o rascunho, e no próprio nome', async () => {
     const { membro, time, projeto } = await cenario();
     const base = { projeto_id: projeto.id, justificativa: 'x', status: 'Rascunho', fase_atual: 1 };
     await membro.post('/api/entities/SolicitacaoAumentoCusto').send({ ...base, solicitante_email: 'time@x.com' }).expect(403);
+    await membro.post('/api/entities/SolicitacaoAumentoCusto').send({ ...base, solicitante_email: 'membro@x.com', status: 'Aguardando PMO', fase_atual: 2 }).expect(403);
     const { body: rascunho } = await membro
       .post('/api/entities/SolicitacaoAumentoCusto')
       .send({ ...base, solicitante_email: 'Membro@x.com' })
       .expect(201);
     await time.put(`/api/entities/SolicitacaoAumentoCusto/${rascunho.id}`).send({ justificativa: 'outra' }).expect(403);
     await membro.put(`/api/entities/SolicitacaoAumentoCusto/${rascunho.id}`).send({ solicitante_email: 'time@x.com' }).expect(403);
+    // Enviar registra o envio no histórico, no nome de quem pediu.
+    await membro.put(`/api/entities/SolicitacaoAumentoCusto/${rascunho.id}`)
+      .send({ status: 'Aguardando PMO', fase_atual: 2, historico: [evento({ por_email: 'time@x.com' })] })
+      .expect(403);
+    await membro.put(`/api/entities/SolicitacaoAumentoCusto/${rascunho.id}`)
+      .send({ status: 'Aguardando PMO', fase_atual: 2, historico: [evento({ fase: 3, acao: 'Aprovou', por_email: 'membro@x.com' })] })
+      .expect(403);
     await membro
       .put(`/api/entities/SolicitacaoAumentoCusto/${rascunho.id}`)
-      .send({ justificativa: 'revisada', status: 'Aguardando PMO', fase_atual: 2 })
+      .send({ justificativa: 'revisada', status: 'Aguardando PMO', fase_atual: 2, historico: [evento({ por_email: 'membro@x.com' })] })
       .expect(200);
   });
 
