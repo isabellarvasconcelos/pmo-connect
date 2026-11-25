@@ -85,7 +85,7 @@ export const QA_SCENARIOS = [
   { id:'TC-02', categoria:'Compatibilidade', cenario:'Renderização em Microsoft Edge', pre:'Navegador Edge', passos:'1) Acessar no Edge', esperado:'Layout e funções corretas', exemplo:'Edge 126', prioridade:'Média' },
   { id:'TC-03', categoria:'Compatibilidade', cenario:'Acesso em dispositivo móvel', pre:'Smartphone', passos:'1) Acessar em 375px', esperado:'Layout responsivo usável', exemplo:'iPhone 13 (375px)', prioridade:'Média' },
   { id:'TC-04', categoria:'Compatibilidade', cenario:'Renderização do Gantt (Frappe)', pre:'Projeto, aba Cronograma', passos:'1) Abrir Gantt', esperado:'Gráfico renderiza em navegadores suportados', exemplo:'Gantt exibe 8 fases no Chrome', prioridade:'Baixa' },
-  { id:'TC-05', categoria:'Compatibilidade', cenario:'Exportação PDF (jsPDF/html2canvas)', pre:'Status Report', passos:'1) Exportar PDF', esperado:'Funciona em navegadores suportados', exemplo:'PDF gerado no Chrome e Edge', prioridade:'Baixa' }
+  { id:'TC-05', categoria:'Compatibilidade', cenario:'Exportação PDF (jsPDF)', pre:'Status Report', passos:'1) Exportar PDF', esperado:'Funciona em navegadores suportados', exemplo:'PDF gerado no Chrome e Edge', prioridade:'Baixa' }
 ];
 
 export const QA_AUTOMACAO = [

@@ -1,0 +1,32 @@
+{
+  "name": "MedicaoProjeto",
+  "type": "object",
+  "properties": {
+    "projeto_id": {
+      "type": "string",
+      "description": "Referência ao Projeto (Projeto.id)"
+    },
+    "data": {
+      "type": "string",
+      "format": "data-iso",
+      "description": "Dia da medição (aaaa-mm-dd); uma por dia, atualizada a cada mudança no Cronograma"
+    },
+    "previsto": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 100,
+      "description": "% do cronograma que devia estar concluído no dia, pela linha de base"
+    },
+    "realizado": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 100,
+      "description": "% do cronograma concluído no dia (média das atividades, pesada pela duração)"
+    }
+  },
+  "required": [
+    "projeto_id",
+    "data",
+    "realizado"
+  ]
+}

@@ -53,6 +53,8 @@ async function aprovadorDaFase(user, pedido) {
 const REGRAS = {
   CronogramaAtividade: { criar: daEquipe, alterar: daEquipe, apagar: daEquipe },
   Risco: { criar: daEquipe, alterar: daEquipe, apagar: daEquipe },
+  // Medições da curva S: gravadas pela tela quando o cronograma muda; apagar é só do admin.
+  MedicaoProjeto: { criar: daEquipe, alterar: daEquipe },
   DiarioBordo: {
     criar: async (ctx) => registrouNoProprioNome(ctx.user, ctx.dados) && daEquipe(ctx),
     alterar: async (ctx) => foiQuemRegistrou(ctx.user, ctx.antes) && semTrocarAutoria(ctx.dados) && daEquipe(ctx),

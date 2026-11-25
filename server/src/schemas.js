@@ -24,8 +24,12 @@ const TYPE_CHECKS = {
   object: (v) => typeof v === 'object' && !Array.isArray(v),
 };
 
-// Formatos de texto aceitos em "format". data-br: dia que existe no calendário, em dd/mm/aaaa.
+// Formatos de texto aceitos em "format": dia que existe no calendário, em dd/mm/aaaa (data-br) ou aaaa-mm-dd (data-iso).
 const FORMATS = {
+  'data-iso': (v) => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v);
+    return Boolean(m) && FORMATS['data-br'](`${m[3]}/${m[2]}/${m[1]}`);
+  },
   'data-br': (v) => {
     const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(v);
     if (!m) return false;
@@ -35,7 +39,7 @@ const FORMATS = {
   },
 };
 
-// Validação leve: tipos, enums e formatos dos campos declarados, e obrigatórios na criação.
+// Validação leve: tipos, enums, limites de números e formatos dos campos declarados, e obrigatórios na criação.
 // Campos fora do esquema são aceitos, como na plataforma antiga, para não perder dados que a tela envia.
 export function validate(schema, data, { partial }) {
   const errors = [];
@@ -46,6 +50,7 @@ export function validate(schema, data, { partial }) {
     const check = TYPE_CHECKS[def.type];
     if (check && !check(value)) errors.push(`${field} deve ser do tipo ${def.type}`);
     else if (def.enum && !def.enum.includes(value) && value !== '') errors.push(`${field} tem valor inválido`);
+    else if (def.type === 'number' && ((def.minimum !== undefined && value < def.minimum) || (def.maximum !== undefined && value > def.maximum))) errors.push(`${field} está fora do intervalo`);
     else if (def.format && FORMATS[def.format] && value !== '' && !FORMATS[def.format](value)) errors.push(`${field} tem formato inválido`);
   }
   if (!partial) {

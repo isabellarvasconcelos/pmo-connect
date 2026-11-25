@@ -14,11 +14,17 @@ const br = (iso) => (iso ? iso.split('-').reverse().join('/') : '');
 const curta = (iso) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}` : '');
 const virgula = (n, casas = 2) => n.toFixed(casas).replace('.', ',');
 
-// Quanto da atividade devia estar feito hoje (0 a 100), em linha reta entre início e término.
-// Usa a linha de base quando ela existe; sem datas, não há previsto (null).
+// Datas contra as quais o previsto é medido: as da linha de base, quando a atividade tem as duas;
+// senão, as atuais. Misturar uma data da linha de base com uma atual dá um intervalo sem sentido.
+export function datasDoPrevisto(a) {
+  if (a.inicioLB && a.terminoLB) return { inicio: a.inicioLB, termino: a.terminoLB };
+  return { inicio: a.inicioCalc || a.inicioManual, termino: a.fimCalc };
+}
+
+// Quanto da atividade devia estar feito hoje (0 a 100), em linha reta entre início e término
+// (datasDoPrevisto); sem datas, não há previsto (null).
 export function calcTrabPlanejado(a, hoje = hojeISO()) {
-  const inicio = a.inicioLB || a.inicioCalc || a.inicioManual;
-  const termino = a.terminoLB || a.fimCalc;
+  const { inicio, termino } = datasDoPrevisto(a);
   if (!inicio || !termino) return null;
   const h = dia(hoje), i = dia(inicio), f = dia(termino);
   if (h <= i) return 0;
