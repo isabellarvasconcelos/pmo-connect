@@ -98,6 +98,10 @@
       "default": 0,
       "description": "Novo valor total = original + adicional (calculado)"
     },
+    "historico": {
+      "type": "array",
+      "description": "Eventos do pedido, em ordem: { rodada, fase, acao, por, por_email, data (ISO), comentario }. Cada gravação só acrescenta um no fim (regra em server/src/permissoes.js)"
+    },
     "fase_atual": {
       "type": "number",
       "minimum": 1,
