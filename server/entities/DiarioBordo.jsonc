@@ -4,23 +4,29 @@
   "properties": {
     "projeto_id": {
       "type": "string",
-      "description": "Refer\u00eancia ao Projeto (Projeto.id)"
+      "description": "Referência ao Projeto (Projeto.id)"
     },
     "autor": {
       "type": "string",
-      "description": "Nome do autor do apontamento"
+      "description": "Nome de quem registrou (Responsável pelo registro no modelo oficial)"
     },
     "autor_email": {
       "type": "string",
-      "description": "E-mail do autor (refer\u00eancia ao User)"
+      "description": "E-mail de quem registrou; quando vem, é o da pessoa logada"
     },
     "texto": {
       "type": "string",
-      "description": "Conte\u00fado do apontamento"
+      "description": "Ocorrência"
     },
     "data": {
       "type": "string",
-      "description": "Data do registro (pt-BR)"
+      "format": "data-br",
+      "description": "Dia da ocorrência (dd/mm/aaaa), que pode ser anterior ao registro"
+    },
+    "classificacao": {
+      "type": "string",
+      "enum": ["Decisão", "Técnica", "Segurança", "Cronograma", "Custo", "Comercial", "Outros"],
+      "description": "Classificação da ocorrência; registros antigos podem não ter"
     }
   },
   "required": [
