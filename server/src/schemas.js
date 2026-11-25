@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 const ENTITIES_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'entities');
 
-// Carrega os esquemas das tabelas (um .jsonc por entidade), herdados da plataforma antiga.
+// Carrega os esquemas das tabelas (um .jsonc por entidade).
 export function loadSchemas(dir = ENTITIES_DIR) {
   const schemas = {};
   for (const file of readdirSync(dir).filter((f) => f.endsWith('.jsonc'))) {
@@ -40,7 +40,7 @@ const FORMATS = {
 };
 
 // Validação leve: tipos, enums, limites de números e formatos dos campos declarados, e obrigatórios na criação.
-// Campos fora do esquema são aceitos, como na plataforma antiga, para não perder dados que a tela envia.
+// Campos fora do esquema são aceitos, para não perder dados que a tela envia.
 export function validate(schema, data, { partial }) {
   const errors = [];
   const props = schema.properties || {};
