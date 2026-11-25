@@ -2,7 +2,7 @@
 
 ## Contexto
 
-App PMO Connect, extraído do Base44 e migrado para backend próprio. Não há mais dependência do Base44 (SDK, plugin do Vite ou CLI). Comece pelo `README.md`.
+App PMO Connect: frontend React (Vite) e API própria em Express com MongoDB. Comece pelo `README.md`.
 
 ## Arquivos-chave
 
