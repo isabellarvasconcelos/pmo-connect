@@ -270,6 +270,15 @@ export const PMO_STYLES = `
   .pmo-root .phase-badge.naoiniciado{background:var(--color-status-none-bg);color:var(--color-status-none);}
   .pmo-root .phase-badge.atrasado{background:var(--color-status-bad-bg);color:var(--color-status-bad);}
 
+  /* Papéis (papeis.js): aviso do modo visitante, tela de acesso bloqueado e etiqueta do papel na lista de usuários */
+  .pmo-root .aviso-visitante{margin-bottom:var(--space-4);padding:var(--space-3) var(--space-4);border:1px solid var(--color-primary);border-radius:var(--radius-card);background:var(--color-primary-soft);font:var(--text-small);color:var(--color-text);}
+  .pmo-root .bloqueado{max-width:520px;margin:var(--space-10) auto;padding:var(--space-8);border:1px solid var(--color-border);border-radius:var(--radius-panel);background:var(--color-surface);text-align:center;}
+  .pmo-root .bloqueado h1{margin:0 0 var(--space-3);font:var(--text-display);}
+  .pmo-root .bloqueado p{margin:0 0 var(--space-5);color:var(--color-text-muted);line-height:1.6;}
+  .pmo-root .papel-tag{display:inline-block;padding:var(--space-1) var(--space-2);border-radius:var(--radius-pill);font:var(--text-small);font-weight:700;line-height:1;white-space:nowrap;background:var(--color-surface-muted);color:var(--color-text);}
+  .pmo-root .papel-tag.admin{background:var(--color-primary-soft);color:var(--color-primary);}
+  .pmo-root .papel-tag.visitante{background:var(--color-status-warn-bg);color:var(--color-status-warn);}
+
   /* Tela Configuração (configuracao.js): empresas, aprovadores do aumento de custo e limites do farol */
   .pmo-root .cf-pag{max-width:1080px;}
   .pmo-root .cf-cab{margin-bottom:var(--space-5);} .pmo-root .cf-cab .view-title{margin:0;}

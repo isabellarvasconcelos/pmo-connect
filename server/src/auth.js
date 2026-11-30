@@ -3,8 +3,9 @@ import { randomBytes, createHash, createHmac, timingSafeEqual } from 'node:crypt
 import rateLimit from 'express-rate-limit';
 import mongoose from 'mongoose';
 import { HttpError, toClient } from './http.js';
+import { estaBloqueado } from './acesso.js';
 
-// Login igual ao do Kroma: só Google, com desafio (nonce) de uso único, sessão opaca
+// Login só com Google, com desafio (nonce) de uso único, sessão opaca
 // guardada como hash no banco, cookie HttpOnly e token CSRF nas requisições que alteram dados.
 
 const CHALLENGE_TTL_MS = 5 * 60 * 1000;
@@ -110,9 +111,10 @@ export function createAuth({ config, identity }) {
       await users().updateOne({ _id: existing._id }, { $set: changes });
       return { ...existing, ...changes };
     }
-    // Enquanto não houver admin, quem entra primeiro vira admin.
+    // Enquanto não houver admin, quem entra primeiro vira admin. Depois, quem entra sem convite
+    // vira visitante: lê tudo e não grava nada (exigirAcesso em acesso.js).
     const hasAdmin = await users().findOne({ role: 'admin' });
-    const doc = { email, full_name: name, google_subject: subject, role: hasAdmin ? 'user' : 'admin', created_date: now, updated_date: now };
+    const doc = { email, full_name: name, google_subject: subject, role: hasAdmin ? 'visitante' : 'admin', created_date: now, updated_date: now };
     const { insertedId } = await users().insertOne(doc);
     return { ...doc, _id: insertedId };
   }
@@ -157,12 +159,15 @@ export function createAuth({ config, identity }) {
   });
 
   // Sessão atual + token CSRF que o frontend manda nas requisições que alteram dados.
-  router.get('/session', requireAuth, (req, res) => {
+  // A sessão diz se a pessoa foi bloqueada: bloqueada, ela não lê mais nada além disto.
+  const comBloqueio = async (user) => ({ ...publicUser(user), bloqueado: user.role !== 'admin' && (await estaBloqueado(user)) });
+
+  router.get('/session', requireAuth, async (req, res) => {
     res.set('Cache-Control', 'no-store');
-    res.json({ user: publicUser(req.user), csrfToken: csrf(req.sessionToken) });
+    res.json({ user: await comBloqueio(req.user), csrfToken: csrf(req.sessionToken) });
   });
 
-  router.get('/me', requireAuth, (req, res) => res.json(publicUser(req.user)));
+  router.get('/me', requireAuth, async (req, res) => res.json(await comBloqueio(req.user)));
 
   router.post('/logout', requireAuth, async (req, res) => {
     await credentials().deleteOne({ hash: sha256(req.sessionToken), kind: 'session' });

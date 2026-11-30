@@ -38,8 +38,17 @@ beforeEach(async () => {
   app = createApp({ config, schemas: loadSchemas(), identity: fakeGoogle });
 });
 
-// Faz o fluxo completo do navegador e devolve um "navegador" logado.
-async function signIn(sub, email, name) {
+// Faz o fluxo completo do navegador e devolve um "navegador" logado. Com { cadastrado: true },
+// a pessoa já existe como usuária comum antes de entrar, como quem foi convidada ou aprovada.
+async function signIn(sub, email, name, { cadastrado = false } = {}) {
+  if (cadastrado) {
+    const now = new Date();
+    await mongoose.connection.collection('users').updateOne(
+      { email: email.toLowerCase() },
+      { $setOnInsert: { email: email.toLowerCase(), role: 'user', full_name: '', created_date: now, updated_date: now } },
+      { upsert: true },
+    );
+  }
   const browser = request.agent(app);
   const challenge = await browser.get('/api/auth/challenge').expect(200);
   await browser
@@ -56,11 +65,11 @@ async function signIn(sub, email, name) {
 }
 
 describe('login com Google', () => {
-  it('primeira pessoa vira admin, as seguintes são usuárias comuns', async () => {
+  it('primeira pessoa vira admin; as seguintes, sem convite, entram como visitantes', async () => {
     const ana = await signIn('g-1', 'Ana@Empresa.com', 'Ana');
     const bia = await signIn('g-2', 'bia@empresa.com', 'Bia');
     expect(ana.user).toMatchObject({ email: 'ana@empresa.com', role: 'admin', full_name: 'Ana' });
-    expect(bia.user.role).toBe('user');
+    expect(bia.user.role).toBe('visitante');
     expect(ana.user.google_subject).toBeUndefined();
   });
 
@@ -113,9 +122,78 @@ describe('convite', () => {
 
   it('usuário comum não pode convidar nem listar usuários', async () => {
     await signIn('g-admin', 'admin@x.com');
-    const comum = await signIn('g-c', 'comum@x.com');
+    const comum = await signIn('g-c', 'comum@x.com', 'Comum', { cadastrado: true });
     await comum.post('/api/users/invite').send({ email: 'z@x.com' }).expect(403);
     await comum.browser.get('/api/entities/User').expect(403);
+  });
+});
+
+describe('visitantes e bloqueio', () => {
+  async function comProjeto() {
+    const admin = await signIn('g-admin', 'admin@x.com', 'Admin');
+    const { body: projeto } = await admin.post('/api/entities/Projeto').send({ nome: 'ERP', codigo: 'PRJ-1', unidade: 'TI' }).expect(201);
+    return { admin, projeto };
+  }
+
+  it('visitante lê tudo e não grava nada, menos o próprio pedido de acesso', async () => {
+    const { projeto } = await comProjeto();
+    const visitante = await signIn('g-v', 'visitante@x.com', 'Visitante');
+    expect(visitante.user.role).toBe('visitante');
+    const { body: lista } = await visitante.browser.get('/api/entities/Projeto').expect(200);
+    expect(lista.map((p) => p.nome)).toEqual(['ERP']);
+    const recusa = await visitante.post('/api/entities/DiarioBordo').send({ projeto_id: projeto.id, texto: 'x' }).expect(403);
+    expect(recusa.body.error || recusa.body.message || recusa.text).toMatch(/Modo visitante/);
+    await visitante.post('/api/entities/Projeto').send({ nome: 'Novo' }).expect(403);
+    await visitante.put(`/api/entities/Projeto/${projeto.id}`).send({ nome: 'Outro' }).expect(403);
+    await visitante.del(`/api/entities/Projeto/${projeto.id}`).expect(403);
+    await visitante.post(`/api/anexos?projeto_id=${projeto.id}&tipo=documento&nome=a.pdf`).set('Content-Type', 'application/pdf').send(Buffer.from('%PDF')).expect(403);
+    await visitante.post('/api/entities/solicitacoesAcesso').send({ email: 'visitante@x.com', nome: 'Visitante', aprovado: false, bloqueado: false }).expect(201);
+  });
+
+  it('convidado pela administração, o visitante vira usuário comum', async () => {
+    const { admin } = await comProjeto();
+    const visitante = await signIn('g-v', 'visitante@x.com', 'Visitante');
+    await admin.post('/api/users/invite').send({ email: 'visitante@x.com', role: 'user' }).expect(201);
+    const { body: me } = await visitante.browser.get('/api/auth/me').expect(200);
+    expect(me.role).toBe('user');
+  });
+
+  it('bloqueado não lê nem grava, mas ainda vê a própria sessão', async () => {
+    const { admin } = await comProjeto();
+    const pessoa = await signIn('g-b', 'bloqueada@x.com', 'Bloqueada', { cadastrado: true });
+    await pessoa.browser.get('/api/entities/Projeto').expect(200);
+    await admin.post('/api/entities/solicitacoesAcesso').send({ email: 'Bloqueada@x.com', aprovado: false, bloqueado: true }).expect(201);
+    const recusa = await pessoa.browser.get('/api/entities/Projeto').expect(403);
+    expect(recusa.text).toMatch(/bloqueado/);
+    await pessoa.browser.get('/api/anexos/qualquer').expect(403);
+    const { body: me } = await pessoa.browser.get('/api/auth/me').expect(200);
+    expect(me.bloqueado).toBe(true);
+    const { body: sessao } = await pessoa.browser.get('/api/auth/session').expect(200);
+    expect(sessao.user.bloqueado).toBe(true);
+    const { body: adminMe } = await admin.browser.get('/api/auth/me').expect(200);
+    expect(adminMe.bloqueado).toBe(false);
+  });
+
+  it('pedidos de acesso: cada pessoa lê só o próprio; a administração lê todos', async () => {
+    const { admin } = await comProjeto();
+    const ana = await signIn('g-ana', 'ana@x.com', 'Ana');
+    const bia = await signIn('g-bia', 'bia@x.com', 'Bia');
+    const { body: daAna } = await ana.post('/api/entities/solicitacoesAcesso').send({ email: 'ana@x.com', aprovado: false, bloqueado: false }).expect(201);
+    await bia.post('/api/entities/solicitacoesAcesso').send({ email: 'bia@x.com', aprovado: false, bloqueado: false }).expect(201);
+    const { body: vistosPelaAna } = await ana.browser.get('/api/entities/solicitacoesAcesso').expect(200);
+    expect(vistosPelaAna.map((s) => s.email)).toEqual(['ana@x.com']);
+    await bia.browser.get(`/api/entities/solicitacoesAcesso/${daAna.id}`).expect(404);
+    const { body: todos } = await admin.browser.get('/api/entities/solicitacoesAcesso').expect(200);
+    expect(todos).toHaveLength(2);
+  });
+
+  it('a administração pode tornar alguém visitante', async () => {
+    const { admin } = await comProjeto();
+    const pessoa = await signIn('g-p', 'pessoa@x.com', 'Pessoa', { cadastrado: true });
+    const { body: usuarios } = await admin.browser.get('/api/entities/User').expect(200);
+    const alvo = usuarios.find((u) => u.email === 'pessoa@x.com');
+    await admin.put(`/api/entities/User/${alvo.id}`).send({ role: 'visitante' }).expect(200);
+    await pessoa.post('/api/entities/Projeto').send({ nome: 'x' }).expect(403);
   });
 });
 
@@ -191,9 +269,9 @@ describe('anexos', () => {
 
   async function cenario() {
     const admin = await signIn('g-admin', 'admin@x.com');
-    const docs = await signIn('g-docs', 'docs@x.com');
-    const equipe = await signIn('g-eq', 'equipe@x.com');
-    const fora = await signIn('g-fora', 'fora@x.com');
+    const docs = await signIn('g-docs', 'docs@x.com', 'Docs', { cadastrado: true });
+    const equipe = await signIn('g-eq', 'equipe@x.com', 'Equipe', { cadastrado: true });
+    const fora = await signIn('g-fora', 'fora@x.com', 'Fora', { cadastrado: true });
     const { body: projeto } = await admin
       .post('/api/entities/Projeto')
       .send({ nome: 'ERP', codigo: 'PRJ-1', unidade: 'TI', docAcessos: ['Docs@x.com'], equipe: ['equipe@x.com'] })
@@ -259,9 +337,9 @@ describe('anexos', () => {
 describe('permissões de gravação', () => {
   async function cenario() {
     const admin = await signIn('g-admin', 'admin@x.com');
-    const membro = await signIn('g-membro', 'membro@x.com');
-    const time = await signIn('g-time', 'time@x.com');
-    const fora = await signIn('g-fora', 'fora@x.com');
+    const membro = await signIn('g-membro', 'membro@x.com', 'Membro', { cadastrado: true });
+    const time = await signIn('g-time', 'time@x.com', 'Time', { cadastrado: true });
+    const fora = await signIn('g-fora', 'fora@x.com', 'Fora', { cadastrado: true });
     const { body: equipe } = await admin.post('/api/entities/Equipe').send({ nome: 'Squad TI' }).expect(201);
     await admin.post('/api/entities/EquipeMembro').send({ equipe_id: equipe.id, email: 'time@x.com' }).expect(201);
     const { body: projeto } = await admin

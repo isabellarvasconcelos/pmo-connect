@@ -2,7 +2,7 @@
 // As telas usam api.entities.X.list/create/…, api.auth.… e api.anexos.…
 //
 // A sessão fica num cookie HttpOnly que o JavaScript não lê. Nas requisições que alteram dados,
-// vai junto o token CSRF recebido em /auth/session ou /auth/challenge (igual ao Kroma).
+// vai junto o token CSRF recebido em /auth/session ou /auth/challenge.
 
 const API_URL = '/api';
 let csrfToken = '';
