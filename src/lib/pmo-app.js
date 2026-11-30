@@ -1329,7 +1329,7 @@ function viewDetalhe(){
       });
     }
   } else if(currentTab==='custos'){
-    tabContent = isAdmin()
+    tabContent = isAdmin() || ehVisitante(currentUser)
       ? custosHtml(p, { ois:ensureCustosOI(p), condicoes:condPagamento[p.id]||[], abertoId:custoAbertoId, aumentos:tapDoProjeto(0, getAumentoSolicitacoes(p.id)).aumentos, limites:limitesDe(siteConfig) })
       : '<div class="empty">Acesso restrito a administradores.</div>';
   } else if(currentTab==='cronograma'){
