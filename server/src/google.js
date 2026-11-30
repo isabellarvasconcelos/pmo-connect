@@ -1,6 +1,6 @@
 import { OAuth2Client } from 'google-auth-library';
 
-// Confere o token que o botão do Google devolve ao navegador (mesma lógica do Kroma).
+// Confere o token que o botão do Google devolve ao navegador.
 export function createGoogleIdentity(clientId) {
   const client = new OAuth2Client();
   return {
