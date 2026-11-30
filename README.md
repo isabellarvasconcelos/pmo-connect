@@ -85,6 +85,10 @@ Sem `MONGODB_URI`, a API sobe um MongoDB local cujos dados ficam em `server/.dat
 
 Em produção (`NODE_ENV=production`), `MONGODB_URI`, `SESSION_SIGNING_SECRET`, `APP_URL` e `GOOGLE_CLIENT_ID` são obrigatórias. O limite de cada anexo é `ANEXO_MAX_MB` (10 MB, se não for definido).
 
+### Dados de demonstração
+
+Em produção, se o banco não tiver nenhum projeto, a API grava na subida 10 projetos fictícios gerados por `server/src/demo.js`: um em cada momento do ciclo de vida (iniciação, planejamento, execução, encerramento, backlog e concluído), com cronograma e linha de base, custos, condições de pagamento, riscos, diário, medições da curva S, documentos de encerramento, pedidos de aumento de custo e pedidos de projeto para aprovar. As datas são calculadas a partir do dia da carga. Um banco que já tem projetos não é tocado, e `DADOS_DEMO=false` desliga o carregamento.
+
 ## Testes
 
 ```bash
