@@ -14,6 +14,7 @@ import jsPDF from 'jspdf';
 import * as XLSX from 'xlsx';
 import { loadAumentoSolicitacoes, renderAumentoCustoTab, handleAumentoClick, initAumentoGlobals, destroyAumentoGlobals, resetAumentoView, getAumentoSolicitacoes, todasAsSolicitacoes, abrirPedido } from '@/lib/pmo-aumento-custo';
 import { tapDoProjeto, pendentesDe, pendenciasHtml } from '@/lib/projeto-aumento';
+import { PAPEIS, rotuloPapel, ehVisitante, avisoVisitanteHtml, bloqueadoHtml, mensagemParaVisitante } from '@/lib/papeis';
 import { empresasDe, limitesDe, farolCusto as farolDeCusto, farolPrazo as farolDePrazo, rascunhoDe, validarRascunho, paraGravar, mudou, adicionarEmpresa, configuracaoHtml, reguaHtml } from '@/lib/configuracao';
 
 /* ===================== DADOS (seed) ===================== */
@@ -186,58 +187,26 @@ async function loadCurrentUser(){
     const handle = (me.email||'').split('@')[0];
     if(!name || name===me.email || name===handle){ try{ const pn=localStorage.getItem('pmo_pending_name_'+(me.email||'').toLowerCase().trim()); if(pn) name=pn; }catch(e){} }
     if(!name) name = me.email || 'Usuário';
-    currentUser = { email: (me.email||'').toLowerCase().trim(), role: me.role||'user', name, verProjetosEquipe: me.verProjetosEquipe !== false, abasVisiveis: Array.isArray(me.abasVisiveis) ? me.abasVisiveis : null };
+    currentUser = { email: (me.email||'').toLowerCase().trim(), role: me.role||'user', name, verProjetosEquipe: me.verProjetosEquipe !== false, abasVisiveis: Array.isArray(me.abasVisiveis) ? me.abasVisiveis : null, bloqueado: me.bloqueado === true };
   }catch(e){ currentUser = null; }
 }
 
+// Quem foi bloqueado só vê a tela de bloqueio: a API também recusa tudo para essa pessoa.
+// Usuário comum é quem foi convidado ou aprovado; quem entra sem convite é visitante (só leitura).
 function isPendingApproval(){
-  if(!currentUser || isAdmin()) return false;
-  const email = currentUser.email;
-  // Bloqueado explicitamente pelo admin
-  if(solicitacoesAcesso.some(s => s.email === email && s.bloqueado === true)) return true;
-  // Aprovado ou membro de equipe
-  return !solicitacoesAcesso.some(s => s.email === email && s.aprovado === true) &&
-         !portfolio.some(p => (p.equipe||[]).map(e=>e.toLowerCase().trim()).includes(email));
+  return Boolean(currentUser && !isAdmin() && currentUser.bloqueado);
 }
 
 function renderPendingApproval(){
   const main = document.getElementById('main');
-  if(!main) return;
-  // Se já tem solicitação pendente
-  const jasolicitou = solicitacoesAcesso.some(s => s.email === currentUser.email);
-  main.innerHTML = `
-    <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:60vh;text-align:center;padding:40px;">
-      <div style="background:#fff;border:1px solid var(--border);border-radius:10px;padding:48px 40px;max-width:480px;width:100%;">
-        <div class="pending-icon">
-          <svg viewBox="0 0 24 24" fill="none" stroke="var(--color-primary)" stroke-width="2" width="32" height="32"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>
-        </div>
-        <h2 style="font-size:20px;font-weight:bold;margin:0 0 12px;color:var(--ink);">Acesso Pendente de Aprovação</h2>
-        <p style="font-size:13.5px;color:var(--ink-soft);line-height:1.6;margin:0 0 28px;">
-          Olá, <b>${currentUser.name}</b>! Seu cadastro foi realizado.<br>
-          ${jasolicitou
-            ? 'Sua solicitação de acesso já foi enviada ao administrador. Aguarde a aprovação para visualizar os projetos.'
-            : 'Para acessar o sistema, solicite ao administrador que libere seu acesso.'}
-        </p>
-        ${!jasolicitou ? `
-        <button class="btn btn-primary" data-action="solicitar-acesso-auto" style="width:100%;padding:12px;">
-          Solicitar acesso ao sistema
-        </button>` : `
-        <div style="background:var(--bg-soft);border-radius:6px;padding:14px;font-size:12.5px;color:var(--ink-soft);">
-          Solicitação enviada. Agora ela aguarda a aprovação do administrador.
-        </div>`}
-        <div class="mt-5">
-          <button class="btn btn-ghost btn-sm" data-action="logout">Sair</button>
-        </div>
-      </div>
-    </div>
-  `;
+  if(main) main.innerHTML = bloqueadoHtml(currentUser.name);
 }
 function isAdmin(){ return currentUser && currentUser.role==='admin'; }
 // Empresas da Configuração para o campo Empresa; a já escolhida continua na lista mesmo se saiu de lá.
 const opcoesEmpresa = (atual) => [...new Set([...empresasDe(siteConfig), ...(atual?[atual]:[])])].map(e=>`<option ${e===atual?'selected':''}>${escapeHtml(e)}</option>`).join('');
 const pedidosAguardandoVoce = () => currentUser ? pendentesDe(currentUser, siteConfig||{}, todasAsSolicitacoes(), { projetos:portfolio }) : [];
 function getVisiblePortfolio(){
-  if(!currentUser || currentUser.role==='admin') return portfolio;
+  if(!currentUser || currentUser.role==='admin' || ehVisitante(currentUser)) return portfolio;
   const email = (currentUser.email||'').toLowerCase().trim();
   const verEquipe = currentUser.verProjetosEquipe !== false;
   const myEquipes = getEquipesForUser(email);
@@ -251,7 +220,7 @@ function getVisiblePortfolio(){
   });
 }
 function canViewDocs(p){
-  if(isAdmin()) return true;
+  if(isAdmin() || ehVisitante(currentUser)) return true;
   return (p.docAcessos||[]).includes(currentUser && currentUser.email);
 }
 /* ===================== TEMA (claro / escuro) ===================== */
@@ -276,7 +245,7 @@ function renderUserBox(){
   const sair = `<button type="button" class="icone-btn" data-action="logout" aria-label="Sair" title="Sair">${svgIcon('logout')}</button>`;
   if(!currentUser){ el.innerHTML = `<div class="avatar" aria-hidden="true">··</div><div class="quem"><div class="name">Carregando…</div></div>${botaoTema()}`; return; }
   const initials = (currentUser.name||'?').split(/\s+/).map(w=>w[0]).slice(0,2).join('').toUpperCase();
-  const roleLabel = currentUser.role==='admin' ? 'Administrador do PMO' : 'Participante';
+  const roleLabel = currentUser.role==='admin' ? 'Administrador do PMO' : ehVisitante(currentUser) ? 'Visitante' : 'Participante';
   el.innerHTML = `<div class="avatar" aria-hidden="true" title="${escapeHtml(currentUser.email)}">${initials}</div><div class="quem"><div class="name" title="${escapeHtml(currentUser.email)}">${escapeHtml(currentUser.name)}</div><div class="role">${roleLabel}</div></div>${botaoTema()}${sair}`;
 }
 
@@ -340,7 +309,7 @@ let toastTimer = null;
 function toast(msg, acao){
   const t = document.getElementById('toast');
   if(!t) return;
-  t.textContent = msg;
+  t.textContent = mensagemParaVisitante(msg);
   if(acao){
     const b = document.createElement('button'); b.type='button'; b.className='toast-acao'; b.textContent=acao.rotulo;
     b.addEventListener('click', ()=>{ t.classList.remove('show'); acao.acao(); });
@@ -1252,11 +1221,11 @@ function viewUsuarioConfig(){
   ];
   return `
     <div class="view-title">Acesso de ${getRealName(u)}</div>
-    <div class="view-sub">${u.email}, ${u.role==='admin'?'administrador com acesso total':'usuário comum'}.</div>
+    <div class="view-sub">${u.email}, ${u.role==='admin'?'administrador com acesso total':rotuloPapel(u.role).toLowerCase()}.</div>
     ${u.role!=='admin' ? `
     <div class="panel">
       <h3>Nível de acesso</h3>
-      <div class="field"><label>Papel</label><select id="cfgRole"><option value="user">Usuário Comum</option><option value="admin">Administrador</option></select></div>
+      <div class="field"><label>Papel</label><select id="cfgRole">${PAPEIS.map(([v,r])=>`<option value="${v}" ${u.role===v?'selected':''}>${r}</option>`).join('')}</select></div>
       <div class="sr-sub">Promover a Administrador concede acesso total ao sistema. Não é possível alterar o nível de outro administrador.</div>
     </div>` : ''}
     <div class="panel">
@@ -1312,7 +1281,7 @@ function viewUsuarios(){
     return `<tr style="${bloqueado?'opacity:.45;':''}">
       <td>${getRealName(u)}</td>
       <td>${u.email}</td>
-      <td><span class="farol-pill ${u.role==='admin'?'vermelho':'verde'}"><span class="dot ${u.role==='admin'?'vermelho':'verde'}"></span>${u.role==='admin'?'Administrador':'Usuário Comum'}</span></td>
+      <td><span class="papel-tag ${escapeHtml(u.role||'user')}">${rotuloPapel(u.role)}</span></td>
       <td class="nowrap">${bloqueado ? `<span style="font-size:11px;color:var(--vermelho);font-weight:bold;">Acesso Bloqueado</span> <button class="btn btn-ghost btn-sm" data-action="desbloquear-usuario" data-email="${u.email}" style="margin-left:6px;">Reativar</button>` : `<button class="btn btn-ghost btn-sm" data-action="config-usuario" data-email="${u.email}" style="margin-right:6px;">Configurar</button>${!isMe ? `<button class="btn btn-reject btn-sm" data-action="bloquear-usuario" data-email="${u.email}">Remover acesso</button>` : ''}`}</td>
     </tr>`;
   }).join('') : '<tr><td colspan="4" class="muted">Nenhum usuário carregado.</td></tr>';
@@ -1334,7 +1303,7 @@ function viewUsuarios(){
       <div class="pend-action">
         <div class="pend-field">
           <span class="pend-lbl">Nível de acesso</span>
-          <select class="bs-select" data-aprovar-role="${s.email}"><option value="user">Usuário Comum</option><option value="admin">Administrador</option></select>
+          <select class="bs-select" data-aprovar-role="${s.email}"><option value="user">Usuário comum</option><option value="admin">Administrador</option></select>
         </div>
         <div class="pend-field">
           <span class="pend-lbl">Equipe</span>
@@ -1376,7 +1345,7 @@ function viewDetalhe(){
   const allTabs = ['informacao','documentos','cronograma','custos','riscos','diario','statusreport','aumentocusto'];
   const defaultUserTabs = ['informacao','cronograma','riscos','diario','statusreport','aumentocusto'];
   let tabs;
-  if(isAdmin()){
+  if(isAdmin() || ehVisitante(currentUser)){
     tabs = allTabs;
   } else {
     let userTabs = (currentUser && Array.isArray(currentUser.abasVisiveis) && currentUser.abasVisiveis.length) ? currentUser.abasVisiveis.slice() : defaultUserTabs.slice();
@@ -1492,6 +1461,7 @@ function render(){
   else if(currentView==='equipes') main.innerHTML = viewEquipes();
   else if(currentView==='configuracao') main.innerHTML = viewConfiguracao();
   else if(currentView==='detalhe') main.innerHTML = viewDetalhe();
+  if(ehVisitante(currentUser)) main.insertAdjacentHTML('afterbegin', avisoVisitanteHtml());
 
 
   if(currentView==='solicitar'){
@@ -1693,7 +1663,7 @@ export function initPMOApp() {
         const rec = solicitacoesAcesso.find(s=>s.email===email);
         if(rec) await api.entities.solicitacoesAcesso.update(rec.id, {aprovado:true, bloqueado:false});
         else await api.entities.solicitacoesAcesso.create({email, aprovado:true, bloqueado:false, data:new Date().toLocaleDateString('pt-BR')});
-        await reloadSolicitacoes(); toast('Acesso aprovado para '+email+' ('+(role==='admin'?'Administrador':'Usuário Comum')+(equipeId?', equipe vinculada':'')+').'); if(isAdmin()) await loadUsers();
+        await reloadSolicitacoes(); toast('Acesso aprovado para '+email+' ('+rotuloPapel(role)+(equipeId?', equipe vinculada':'')+').'); if(isAdmin()) await loadUsers();
       }catch(e){ toast('Erro: '+(e.message||e)); }
       render();
     }

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "@/api/client";
 
-// Botão oficial "Continuar com Google" (Google Identity Services), no mesmo fluxo do Kroma:
+// Botão oficial "Continuar com Google" (Google Identity Services), neste fluxo:
 // 1) pede um desafio à API (nonce + CSRF); 2) o Google devolve um token assinado com esse nonce;
 // 3) a API confere o token e cria a sessão no cookie.
 

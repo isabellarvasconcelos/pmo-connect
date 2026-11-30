@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import mongoose from 'mongoose';
 import { HttpError, toClient } from './http.js';
-import { buscarProjeto, isAdmin, veProjeto, veDocumentos } from './acesso.js';
+import { buscarProjeto, isAdmin, veProjeto, veDocumentos, exigirAcesso } from './acesso.js';
 
 // Arquivos anexados aos projetos. O conteúdo fica no GridFS (bucket "arquivos") do próprio MongoDB;
 // a coleção Anexo guarda os dados que a tela lista (nome, tamanho, data) e aponta para o arquivo.
@@ -83,7 +83,7 @@ export async function createAnexoIndexes() {
 
 export function createAnexosRouter({ requireAuth, maxBytes }) {
   const router = Router();
-  router.use(requireAuth);
+  router.use(requireAuth, exigirAcesso);
 
   // POST /api/anexos?projeto_id=…&tipo=documento&nome=relatorio.pdf  (corpo = o arquivo)
   // Para tipo=cronograma também: importado=1&qtdAtividades=12. Substitui o anexo anterior do projeto.

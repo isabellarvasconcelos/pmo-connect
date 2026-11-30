@@ -12,9 +12,9 @@ export default function Login() {
       subtitle="Sistema do escritório de projetos para acompanhar projetos, riscos, cronogramas e custos. Entre com sua conta Google."
       footer={
         <>
-          Primeiro acesso? Entre com o Google e solicite acesso.
+          Primeiro acesso? Entre com o Google e navegue como visitante,
           <br />
-          O administrador libera seu perfil.
+          com dados de demonstração. Nada do que você fizer é gravado.
           <br />
           <Link to="/privacidade" className="underline">Política de privacidade</Link>
         </>
