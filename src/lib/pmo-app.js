@@ -6,6 +6,7 @@ import { montarTAP } from '@/lib/tap-pdf';
 import { montarStatusReport } from '@/lib/status-pdf';
 import { statusReportHtml, medicaoDoDia, dataDoRelatorioValida } from '@/lib/projeto-status';
 import { documentosHtml, modelosQueFaltam } from '@/lib/projeto-documentos';
+import { MODELOS_PADRAO } from '@/lib/modelos-documentos';
 import { custosHtml, computeOI, lerReais } from '@/lib/projeto-custos';
 import { riscosHtml, novoRisco } from '@/lib/projeto-riscos';
 import { diarioHtml, novoApontamento, paraBR, CLASSIFICACOES } from '@/lib/projeto-diario';
@@ -60,52 +61,7 @@ const SEED_PENDENTES = [];
 
 const SEED_FASES = ['Planejamento e Governança','Engenharia e Documentação','Suprimentos e Contratos','Preparação da Área / Infraestrutura','Execução / Desenvolvimento','Testes e Validação','Go-Live / Entrada em Produção','Hypercare e Encerramento'];
 
-const SEED_TEMPLATES = [
-  {id:'tpl01', nome:'Termo de Abertura do Projeto (TAP)', codigo:'DOC-001',
-   descricao:'Formaliza a solicitação de criação de projeto antes da aprovação do PMO.',
-   campos:[
-     {label:'Nome do Projeto', tipo:'texto'},
-     {label:'Objetivo', tipo:'textarea'},
-     {label:'Justificativa', tipo:'textarea'},
-     {label:'Escopo', tipo:'textarea'},
-     {label:'Custo Estimado (R$)', tipo:'numero'},
-   ]},
-  {id:'tpl02', nome:'Plano de Projeto', codigo:'DOC-002',
-   descricao:'Consolida Iniciação e Planejamento — objetivo, escopo, riscos, cronograma macro, orçamento e plano de comunicação.',
-   campos:[
-     {label:'Objetivo', tipo:'textarea'},
-     {label:'Escopo', tipo:'textarea'},
-     {label:'Cronograma Macro', tipo:'textarea'},
-     {label:'Orçamento (R$)', tipo:'numero'},
-     {label:'Plano de Comunicação', tipo:'textarea'},
-   ]},
-  {id:'tpl03', nome:'Solicitação de Aumento de Custo', codigo:'DOC-003',
-   descricao:'Formulário de solicitação de aumento de custo (backing form / OI).',
-   campos:[
-     {label:'Motivo do Aumento', tipo:'textarea'},
-     {label:'Valor Solicitado (R$)', tipo:'numero'},
-     {label:'Justificativa', tipo:'textarea'},
-     {label:'Impacto no Cronograma', tipo:'texto'},
-   ]},
-  {id:'tpl04', nome:'Termo de encerramento', codigo:'DOC-004', fase:'Encerramento',
-   descricao:'Formaliza o fim do projeto: entregas, objetivos atingidos, pendências e aceite.',
-   campos:[
-     {label:'Entregas realizadas', tipo:'textarea'},
-     {label:'Objetivos atingidos', tipo:'textarea'},
-     {label:'Pendências e responsáveis', tipo:'textarea'},
-     {label:'Custo final (R$)', tipo:'numero'},
-     {label:'Data de encerramento', tipo:'data'},
-     {label:'Aceite (nome de quem aprovou o encerramento)', tipo:'texto'},
-   ]},
-  {id:'tpl05', nome:'Lições aprendidas', codigo:'DOC-005', fase:'Encerramento',
-   descricao:'Registra o que funcionou, o que não funcionou e o que levar para os próximos projetos.',
-   campos:[
-     {label:'O que funcionou bem', tipo:'textarea'},
-     {label:'O que não funcionou', tipo:'textarea'},
-     {label:'Riscos que se concretizaram', tipo:'textarea'},
-     {label:'Recomendações para os próximos projetos', tipo:'textarea'},
-   ]},
-];
+const SEED_TEMPLATES = MODELOS_PADRAO;
 
 const SEED_CONFIG = {
   nomeOrganizacao: 'PMO Connect',
