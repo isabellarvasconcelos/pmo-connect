@@ -4,6 +4,7 @@ import { HttpError, toClient } from './http.js';
 import { validate, applyDefaults } from './schemas.js';
 import { users, publicUser } from './auth.js';
 import { exigirPermissao } from './permissoes.js';
+import { exigirAcesso, isAdmin, normEmail } from './acesso.js';
 
 // Campos controlados pelo servidor, ignorados se vierem da tela.
 const SYSTEM_FIELDS = ['id', '_id', 'created_date', 'updated_date', 'created_by'];
@@ -64,7 +65,20 @@ function parseQuery(raw) {
 
 export function createEntitiesRouter({ schemas, requireAuth, requireAdmin }) {
   const router = Router();
-  router.use(requireAuth);
+  router.use(requireAuth, exigirAcesso);
+
+  // ---- Pedidos de acesso: têm nome e e-mail; quem não é admin lê só o próprio ----
+  router.get('/solicitacoesAcesso', async (req, res, next) => {
+    if (isAdmin(req.user)) return next();
+    const proprios = await mongoose.connection.collection('solicitacoesAcesso').find({}).toArray();
+    res.json(proprios.filter((s) => normEmail(s.email) === normEmail(req.user.email)).map(toClient));
+  });
+  router.get('/solicitacoesAcesso/:id', async (req, res, next) => {
+    if (isAdmin(req.user)) return next();
+    const doc = await mongoose.connection.collection('solicitacoesAcesso').findOne({ _id: objectId(req.params.id) });
+    if (!doc || normEmail(doc.email) !== normEmail(req.user.email)) throw new HttpError(404, 'Registro não encontrado');
+    res.json(toClient(doc));
+  });
 
   // ---- User: guardado na coleção "users", com regras próprias ----
   router.get('/User', requireAdmin, async (req, res) => {
