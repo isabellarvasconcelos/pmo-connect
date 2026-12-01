@@ -16,6 +16,7 @@ import * as XLSX from 'xlsx';
 import { loadAumentoSolicitacoes, renderAumentoCustoTab, handleAumentoClick, initAumentoGlobals, destroyAumentoGlobals, resetAumentoView, getAumentoSolicitacoes, todasAsSolicitacoes, abrirPedido } from '@/lib/pmo-aumento-custo';
 import { tapDoProjeto, pendentesDe, pendenciasHtml } from '@/lib/projeto-aumento';
 import { PAPEIS, rotuloPapel, ehVisitante, avisoVisitanteHtml, bloqueadoHtml, mensagemParaVisitante } from '@/lib/papeis';
+import { montarPessoas, usuariosHtml } from '@/lib/usuarios';
 import { ETAPAS, novoRascunho, faltaNaEtapa, primeiraEtapaIncompleta, totalRecursos, paraGravar as pedidoParaGravar, pedidosDe, lerRascunho, gravarRascunho, apagarRascunho, solicitarHtml } from '@/lib/solicitar-projeto';
 import { reais } from '@/lib/projeto-custos';
 import { empresasDe, limitesDe, farolCusto as farolDeCusto, farolPrazo as farolDePrazo, rascunhoDe, validarRascunho, paraGravar, mudou, adicionarEmpresa, configuracaoHtml, reguaHtml } from '@/lib/configuracao';
@@ -111,7 +112,8 @@ let docEditandoId = null; // documento aberto no formulário para editar (com do
 let siteConfig = {};
 let solicitacoesAcesso = [];
 let usersList = [];
-let userPage = 0;
+// Tela Usuários e acessos: filtro, busca, pessoa aberta na linha e o formulário de adicionar.
+let usFiltro = 'todos', usBusca = '', usAberta = null, usAdicionando = false;
 let projetosPage = 0;
 // Lista de projetos: abre nos projetos em andamento; a visão escolhida fica guardada neste navegador.
 const PROJETOS_FILTRO_INICIAL = {status:'Em andamento'};
@@ -123,7 +125,6 @@ let projetosOrdem = {k:'nome', asc:true};
 let equipes = [];
 let editandoCodigoId = null; // projeto com o código em edição na aba Informação
 let equipeMembros = {};
-let configUserEmail = null;
 let formRecursos = [{nome:'', qtd:1, valorUnit:0}];
 let aberturaState = {};
 let criarState = {codigo:'', pmoAprovador:'', prazo:1, impacto:1, aquisicao:1, equipe_id:'', status:'Backlog'};
@@ -625,7 +626,7 @@ function renderNav(){
     ${recentes.map(projItem).join('') || '<div class="nav-vazio">Nenhum projeto para mostrar.</div>'}
     ${item('projetos-lista','list','Todos os projetos')}`;
 
-  const pendSolic = solicitacoesAcesso.filter(s=>!s.aprovado&&!s.bloqueado).length;
+  const pendSolic = solicitacoesAcesso.filter(s=>!s.aprovado&&!s.bloqueado&&!s.recusado).length;
   let html = item('dashboard','dashboard','Dashboard');
   html += grupo('projetos', 'Projetos', projetos, 'folder', irPara('projetos-lista'));
   html += grupo('entrada', 'Entrada de projetos',
@@ -1166,47 +1167,6 @@ function viewEquipes(){
   `;
 }
 
-function viewUsuarioConfig(){
-  if(!isAdmin()) return '<div class="empty">Acesso restrito a administradores.</div>';
-  const u = usersList.find(x => (x.email||'').toLowerCase().trim() === configUserEmail);
-  if(!u) return '<div class="empty">Usuário não encontrado. <button class="btn btn-ghost btn-sm" data-action="voltar-usuarios">Voltar</button></div>';
-  const verEquipe = u.verProjetosEquipe !== false;
-  const abas = Array.isArray(u.abasVisiveis) && u.abasVisiveis.length ? u.abasVisiveis : ['informacao','cronograma','riscos','diario','statusreport','aumentocusto'];
-  const todasAbas = [
-    {k:'informacao', l:'Informação'}, {k:'cronograma', l:'Cronograma'}, {k:'riscos', l:'Riscos'},
-    {k:'diario', l:'Diário de bordo'}, {k:'statusreport', l:'Status report'},
-    {k:'custos', l:'Custos'}, {k:'aumentocusto', l:'Aumento de custo'},
-  ];
-  return `
-    <div class="view-title">Acesso de ${getRealName(u)}</div>
-    <div class="view-sub">${u.email}, ${u.role==='admin'?'administrador com acesso total':rotuloPapel(u.role).toLowerCase()}.</div>
-    ${u.role!=='admin' ? `
-    <div class="panel">
-      <h3>Nível de acesso</h3>
-      <div class="field"><label>Papel</label><select id="cfgRole">${PAPEIS.map(([v,r])=>`<option value="${v}" ${u.role===v?'selected':''}>${r}</option>`).join('')}</select></div>
-      <div class="sr-sub">Promover a Administrador concede acesso total ao sistema. Não é possível alterar o nível de outro administrador.</div>
-    </div>` : ''}
-    <div class="panel">
-      <h3>Visibilidade de projetos</h3>
-      <label class="check-row">
-        <input type="checkbox" id="cfgVerEquipe" ${verEquipe?'checked':''} class="in-auto"> Ver projetos da equipe (além dos próprios)
-      </label>
-      <div class="sr-sub mt-2">Desmarcado: o usuário vê apenas os projetos em que está alocado como participante.</div>
-    </div>
-    <div class="panel">
-      <h3>Abas visíveis no projeto</h3>
-      <div class="sr-sub">Marque as abas que este usuário pode ver. (Documentos é controlado por projeto, na aba Informação.)</div>
-      <div style="display:flex;flex-direction:column;gap:10px;margin-top:12px;">
-        ${todasAbas.map(t=>`<label class="check-row"><input type="checkbox" class="cfgAba in-auto" value="${t.k}" ${abas.includes(t.k)?'checked':''}> ${t.l}</label>`).join('')}
-      </div>
-    </div>
-    <div class="hstack">
-      <button class="btn btn-primary" data-action="salvar-config-usuario" data-email="${u.email}">Salvar</button>
-      <button class="btn btn-ghost" data-action="voltar-usuarios">Voltar</button>
-    </div>
-  `;
-}
-
 function viewConfiguracao(){
   if(!isAdmin()) return '<div class="empty">Acesso restrito a administradores.</div>';
   if(!cfgRascunho) cfgRascunho = rascunhoDe(siteConfig);
@@ -1226,71 +1186,63 @@ async function salvarConfiguracao(){
   recalcularFarois(); toast('Configuração salva. Os faróis dos projetos foram recalculados.'); render();
 }
 
+function pessoasDaTela(){ return montarPessoas({users:usersList, solicitacoes:solicitacoesAcesso, equipes, membros:equipeMembros, eu:currentUser}); }
 function viewUsuarios(){
   if(!isAdmin()) return '<div class="empty">Acesso restrito a administradores.</div>';
-  const blockedEmails = solicitacoesAcesso.filter(s=>s.bloqueado).map(s=>s.email);
-  const pageSize=10;
-  const totalPages=Math.max(1,Math.ceil(usersList.length/pageSize));
-  if(userPage>=totalPages) userPage=0;
-  const pageUsers=usersList.slice(userPage*pageSize,(userPage+1)*pageSize);
-  const userRows = pageUsers.length ? pageUsers.map(u=>{
-    const bloqueado = blockedEmails.includes((u.email||'').toLowerCase().trim());
-    const isMe = currentUser && (u.email||'').toLowerCase().trim() === currentUser.email;
-    return `<tr style="${bloqueado?'opacity:.45;':''}">
-      <td>${getRealName(u)}</td>
-      <td>${u.email}</td>
-      <td><span class="papel-tag ${escapeHtml(u.role||'user')}">${rotuloPapel(u.role)}</span></td>
-      <td class="nowrap">${bloqueado ? `<span style="font-size:11px;color:var(--vermelho);font-weight:bold;">Acesso Bloqueado</span> <button class="btn btn-ghost btn-sm" data-action="desbloquear-usuario" data-email="${u.email}" style="margin-left:6px;">Reativar</button>` : `<button class="btn btn-ghost btn-sm" data-action="config-usuario" data-email="${u.email}" style="margin-right:6px;">Configurar</button>${!isMe ? `<button class="btn btn-reject btn-sm" data-action="bloquear-usuario" data-email="${u.email}">Remover acesso</button>` : ''}`}</td>
-    </tr>`;
-  }).join('') : '<tr><td colspan="4" class="muted">Nenhum usuário carregado.</td></tr>';
-  const pagControls = usersList.length > pageSize ? `
-    <div class="spread mt-3">
-      <span class="t-label muted">Página ${userPage+1} de ${totalPages}, ${usersList.length===1?'1 usuário':usersList.length+' usuários'}</span>
-      <div class="hstack">
-        <button class="btn btn-ghost btn-sm is-disabled" data-action="user-page-prev" ${userPage===0?'disabled':''}>← anterior</button>
-        <button class="btn btn-ghost btn-sm" data-action="user-page-next" ${userPage>=totalPages-1?'disabled class="is-disabled"':''}>Próxima →</button>
-      </div>
-    </div>` : '';
-  const pendSol = solicitacoesAcesso.filter(s=>!s.aprovado && !s.bloqueado);
-  const eqOpts = equipes.map(eq=>`<option value="${eq.id}">${eq.nome}</option>`).join('');
-  const reqRows = pendSol.length ? pendSol.map(s=>`<tr>
-    <td>${s.nome||''}</td>
-    <td>${s.email}</td>
-    <td>${s.data||'—'}</td>
-    <td>
-      <div class="pend-action">
-        <div class="pend-field">
-          <span class="pend-lbl">Nível de acesso</span>
-          <select class="bs-select" data-aprovar-role="${s.email}"><option value="user">Usuário comum</option><option value="admin">Administrador</option></select>
-        </div>
-        <div class="pend-field">
-          <span class="pend-lbl">Equipe</span>
-          <select class="bs-select" data-aprovar-equipe="${s.email}"><option value="">Sem equipe</option>${eqOpts}</select>
-        </div>
-        <div class="pend-btns">
-          <button class="btn btn-approve btn-sm" data-action="aprovar-solicitacao" data-email="${s.email}">Aprovar</button>
-          <button class="btn btn-reject btn-sm" data-action="rejeitar-solicitacao" data-email="${s.email}" title="Rejeitar">Rejeitar</button>
-        </div>
-      </div>
-    </td>
-  </tr>`).join('') : '<tr><td colspan="4" class="muted">Nenhuma solicitação pendente.</td></tr>';
-  return `
-    <div class="view-title">Usuários e acessos</div>
-    <div class="view-sub">Quem pode entrar no PMO Connect e com qual papel.</div>
-    <div class="panel"><h3>Usuários com acesso (${usersList.length})</h3><table class="list"><tr><th>Nome</th><th>E-mail</th><th>Papel</th><th>Ação</th></tr>${userRows}</table>${pagControls}</div>
-    <div class="panel">
-      <h3>Adicionar usuário por e-mail</h3>
-      <div class="sr-sub">Informe o e-mail do usuário para registrar uma solicitação de acesso em nome dele.</div>
-      <form id="formSolicitarAcesso">
-        <div class="row2">
-          <div class="field"><label>Nome <span class="req">*</span></label><input type="text" name="nome" required></div>
-          <div class="field"><label>E-mail <span class="req">*</span></label><input type="email" name="email" required></div>
-        </div>
-        <button class="btn btn-primary" type="button" data-action="add-solicitacao">Registrar solicitação</button>
-      </form>
-    </div>
-    <div class="panel"><h3>Solicitações pendentes (${pendSol.length})</h3><table class="list"><tr><th>Nome</th><th>E-mail</th><th>Data</th><th>Ação</th></tr>${reqRows}</table></div>
-  `;
+  return usuariosHtml({pessoas:pessoasDaTela(), equipes, filtro:usFiltro, busca:usBusca, aberta:usAberta, adicionando:usAdicionando});
+}
+const hojeBR = () => new Date().toLocaleDateString('pt-BR');
+const solicitacaoDe = (email) => solicitacoesAcesso.find(s=>(s.email||'').toLowerCase().trim()===email);
+async function gravarSolicitacao(email, dados, nome=''){
+  const rec = solicitacaoDe(email);
+  if(rec) await api.entities.solicitacoesAcesso.update(rec.id, dados);
+  else await api.entities.solicitacoesAcesso.create({email, nome, data:hojeBR(), aprovado:false, bloqueado:false, ...dados});
+}
+// Deixa a pessoa só na equipe escolhida ('' tira de todas; 'varias' mantém como está).
+async function definirEquipe(email, equipeId){
+  if(equipeId==='varias') return;
+  const registros = (await api.entities.EquipeMembro.list()).filter(m=>(m.email||'').toLowerCase().trim()===email);
+  for(const m of registros) if(m.equipe_id!==equipeId) await api.entities.EquipeMembro.delete(m.id);
+  if(equipeId && !registros.some(m=>m.equipe_id===equipeId)) await api.entities.EquipeMembro.create({equipe_id:equipeId, email});
+}
+// Dar acesso: libera o e-mail com o papel, coloca na equipe e marca o pedido como aprovado. Qualquer falha aparece na tela.
+async function darAcesso(email, {nome='', papel='user', equipeId=''}={}){
+  await api.users.inviteUser(email, papel, nome);
+  await definirEquipe(email, equipeId);
+  await gravarSolicitacao(email, {aprovado:true, bloqueado:false, recusado:false}, nome);
+}
+async function recarregarUsuarios(){ await Promise.all([loadUsers(), reloadSolicitacoes(), reloadEquipes()]); }
+async function acaoDeUsuario(fazer, sucesso){
+  try{ await fazer(); toast(sucesso); }
+  catch(e){ toast('Não foi possível concluir: '+(e.message||e)+'. Nada mais foi alterado depois do erro.'); }
+  await recarregarUsuarios(); render();
+}
+function camposDaPessoa(email){
+  const box = document.querySelector(`[data-config="${CSS.escape(email)}"]`) || document.querySelector(`[data-pedido="${CSS.escape(email)}"]`);
+  const val = (c) => box && box.querySelector(`[data-campo="${c}"]`);
+  return {
+    papel: val('papel') && !val('papel').disabled ? val('papel').value : null,
+    equipeId: val('equipe') ? val('equipe').value : 'varias',
+    verProjetosEquipe: val('verProjetosEquipe') ? val('verProjetosEquipe').value==='sim' : undefined,
+    abas: box && box.querySelector('[data-campo="aba"]') ? [...box.querySelectorAll('[data-campo="aba"]:checked')].map(c=>c.value) : undefined,
+  };
+}
+async function salvarPessoa(email){
+  const p = pessoasDaTela().find(x=>x.email===email); if(!p) return;
+  const c = camposDaPessoa(email);
+  const darAgora = ['visitante','recusado'].includes(p.situacao);
+  await acaoDeUsuario(async ()=>{
+    if(darAgora) await darAcesso(email, {nome:p.nome, papel:c.papel||'user', equipeId:c.equipeId});
+    const u = (await api.entities.User.list()).find(x=>(x.email||'').toLowerCase().trim()===email);
+    if(!u) return;
+    const dados = {};
+    if(!darAgora && c.papel && c.papel!==u.role) dados.role = c.papel;
+    if(c.verProjetosEquipe!==undefined) dados.verProjetosEquipe = c.verProjetosEquipe;
+    if(c.abas) dados.abasVisiveis = c.abas;
+    if(Object.keys(dados).length) await api.entities.User.update(u.id, dados);
+    if(!darAgora) await definirEquipe(email, c.equipeId);
+    usAberta = null;
+  }, darAgora ? `Acesso liberado para ${p.nome}.` : `Alterações de ${p.nome} salvas.`);
 }
 
 /* ===================== VIEW DETALHE ===================== */
@@ -1415,8 +1367,7 @@ function render(){
   else if(currentView==='projetos-lista') main.innerHTML = viewProjetosLista();
   else if(currentView==='artefatos') main.innerHTML = viewArtefatos();
   else if(currentView==='usuarios') main.innerHTML = viewUsuarios();
-  else if(currentView==='usuario-config') main.innerHTML = viewUsuarioConfig();
-  else if(currentView==='equipes') main.innerHTML = viewEquipes();
+    else if(currentView==='equipes') main.innerHTML = viewEquipes();
   else if(currentView==='configuracao') main.innerHTML = viewConfiguracao();
   else if(currentView==='detalhe') main.innerHTML = viewDetalhe();
   if(ehVisitante(currentUser)) main.insertAdjacentHTML('afterbegin', avisoVisitanteHtml());
@@ -1489,9 +1440,7 @@ export function initPMOApp() {
     if(action && action.startsWith('aumento-')){ if(await handleAumentoClick(action, el, {isAdmin:isAdmin(), currentUser, siteConfig, currentProjectId, toast})){ recalcularFarois(); render(); } return; }
     if(action==='abrir-aumento'){ fecharMenu(); abrirProjeto(el.dataset.id, 'aumentocusto'); abrirPedido(el.dataset.sid); render(); return; }
 
-    if(action==='goto'){ currentView=el.dataset.view; if(currentView==='usuarios'&&isAdmin()){ userPage=0; await loadUsers(); await reloadSolicitacoes(); } if(currentView==='equipes'&&isAdmin()){ await reloadEquipes(); } if(currentView==='configuracao'&&isAdmin()){ cfgAberto=null; cfgBusca=''; await loadUsers(); } render(); }
-    else if(action==='user-page-prev'){ if(userPage>0) userPage--; render(); }
-    else if(action==='user-page-next'){ const tp=Math.max(1,Math.ceil(usersList.length/10)); if(userPage<tp-1) userPage++; render(); }
+    if(action==='goto'){ currentView=el.dataset.view; if(currentView==='usuarios'&&isAdmin()){ usAberta=null; usAdicionando=false; await recarregarUsuarios(); } if(currentView==='equipes'&&isAdmin()){ await reloadEquipes(); } if(currentView==='configuracao'&&isAdmin()){ cfgAberto=null; cfgBusca=''; await loadUsers(); } render(); }
     else if(action==='projetos-page-prev'){ if(projetosPage>0) projetosPage--; render(); }
     else if(action==='projetos-page-next'){ projetosPage++; render(); }
     else if(action==='toggle-filtros-projetos'){ projetosFiltrosOpen=!projetosFiltrosOpen; render(); focarDepois('[data-action="toggle-filtros-projetos"]'); }
@@ -1599,66 +1548,38 @@ export function initPMOApp() {
     else if(action==='config-add-empresa'){ const r=adicionarEmpresa(cfgRascunho.empresas, cfgNovaEmpresa); if(r.erro){ toast(r.erro); focarDepois('#cfNovaEmpresa'); return; } cfgRascunho.empresas=r.lista; cfgNovaEmpresa=''; render(); focarDepois('#cfNovaEmpresa'); }
     else if(action==='config-aprovador'){ const f=Number(el.dataset.fase); cfgAberto = cfgAberto===f ? null : f; cfgBusca=''; render(); focarDepois(cfgAberto?'#cfBuscaPessoa':`[data-action="config-aprovador"][data-fase="${f}"]`); }
     else if(action==='config-escolher'){ const f=Number(el.dataset.fase); cfgRascunho.aprovadores[f]=el.dataset.email; cfgAberto=null; cfgBusca=''; render(); focarDepois(`[data-action="config-aprovador"][data-fase="${f}"]`); }
-    else if(action==='add-solicitacao'){ const form=document.getElementById('formSolicitarAcesso'); if(!form) return; const fd=new FormData(form); const nome=(fd.get('nome')||'').toString().trim(), email=(fd.get('email')||'').toString().trim().toLowerCase(); if(!email||!email.includes('@')){ toast('E-mail inválido.'); return; } if(solicitacoesAcesso.some(s=>s.email===email)){ toast('Já existe solicitação para este e-mail.'); return; } try{ await api.entities.solicitacoesAcesso.create({nome,email,data:new Date().toLocaleDateString('pt-BR'),aprovado:false,bloqueado:false}); await reloadSolicitacoes(); toast('Solicitação registrada.'); }catch(e){ toast('Erro: '+(e.message||e)); } render(); }
-    else if(action==='aprovar-solicitacao'){
-      const email=el.dataset.email;
-      const roleSel=document.querySelector('[data-aprovar-role="'+CSS.escape(email)+'"]');
-      const eqSel=document.querySelector('[data-aprovar-equipe="'+CSS.escape(email)+'"]');
-      const role=roleSel?roleSel.value:'user';
-      const equipeId=eqSel?eqSel.value:'';
-      try{ await api.users.inviteUser(email, role); }catch(e){ console.warn('inviteUser:', e.message||e); }
-      const existUser=usersList.find(u=>(u.email||'').toLowerCase().trim()===email.toLowerCase().trim());
-      if(existUser){ try{ await api.entities.User.update(existUser.id, {role}); }catch(e){ console.warn('User.update role:', e.message||e); } }
-      if(equipeId){ try{ await api.entities.EquipeMembro.create({equipe_id:equipeId, email:email.toLowerCase().trim()}); (equipeMembros[equipeId]=equipeMembros[equipeId]||[]).push(email.toLowerCase().trim()); }catch(e){ console.warn('EquipeMembro:', e.message||e); } }
-      try{
-        const rec = solicitacoesAcesso.find(s=>s.email===email);
-        if(rec) await api.entities.solicitacoesAcesso.update(rec.id, {aprovado:true, bloqueado:false});
-        else await api.entities.solicitacoesAcesso.create({email, aprovado:true, bloqueado:false, data:new Date().toLocaleDateString('pt-BR')});
-        await reloadSolicitacoes(); toast('Acesso aprovado para '+email+' ('+rotuloPapel(role)+(equipeId?', equipe vinculada':'')+').'); if(isAdmin()) await loadUsers();
-      }catch(e){ toast('Erro: '+(e.message||e)); }
-      render();
+    else if(action==='us-filtro'){ usFiltro=el.dataset.filtro; usAberta=null; render(); focarDepois(`[data-action="us-filtro"][data-filtro="${usFiltro}"]`); }
+    else if(action==='us-abrir'){ const email=el.dataset.email; usAberta = usAberta===email ? null : email; render(); focarDepois(`tr[data-email="${CSS.escape(email)}"] [data-action="us-abrir"]`); }
+    else if(action==='us-adicionar'){ usAdicionando=!usAdicionando; render(); focarDepois(usAdicionando?'[data-novo="nome"]':'[data-action="us-adicionar"]'); }
+    else if(action==='us-adicionar-salvar'){
+      const v=(c)=>((document.querySelector(`[data-novo="${c}"]`)||{}).value||'').trim();
+      const nome=v('nome'), email=v('email').toLowerCase();
+      if(!nome){ toast('Informe o nome.'); focarDepois('[data-novo="nome"]'); return; }
+      if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){ toast('Informe um e-mail válido.'); focarDepois('[data-novo="email"]'); return; }
+      if(pessoasDaTela().some(p=>p.email===email && !['visitante','recusado'].includes(p.situacao))){ toast(email+' já está na lista.'); return; }
+      usAdicionando=false;
+      await acaoDeUsuario(()=>darAcesso(email, {nome, papel:v('papel')||'user', equipeId:v('equipe')}), `Acesso liberado para ${nome}. A pessoa entra com a conta Google desse e-mail.`);
     }
-    else if(action==='rejeitar-solicitacao'){ const email=el.dataset.email; const rec=solicitacoesAcesso.find(s=>s.email===email); if(rec) try{ await api.entities.solicitacoesAcesso.delete(rec.id); await reloadSolicitacoes(); }catch(e){ toast('Erro: '+(e.message||e)); } toast('Solicitação rejeitada.'); render(); }
-    else if(action==='bloquear-usuario'){
-      const email=(el.dataset.email||'').toLowerCase().trim();
-      if(!confirm('Remover acesso de '+email+'? O usuário não conseguirá mais acessar o sistema.')) return;
-      try{
-        const rec = solicitacoesAcesso.find(s=>s.email===email);
-        if(rec) await api.entities.solicitacoesAcesso.update(rec.id, {aprovado:false, bloqueado:true});
-        else await api.entities.solicitacoesAcesso.create({email, aprovado:false, bloqueado:true, data:new Date().toLocaleDateString('pt-BR')});
-        await reloadSolicitacoes(); toast('Acesso removido de '+email+'.');
-      }catch(e){ toast('Erro: '+(e.message||e)); }
-      render();
+    else if(action==='us-dar-acesso'){
+      const email=el.dataset.email; const p=pessoasDaTela().find(x=>x.email===email); if(!p) return;
+      const c=camposDaPessoa(email);
+      await acaoDeUsuario(()=>darAcesso(email, {nome:p.nome, papel:c.papel||'user', equipeId:c.equipeId}), `Acesso liberado para ${p.nome}.`);
     }
-    else if(action==='desbloquear-usuario'){
-      const email=(el.dataset.email||'').toLowerCase().trim();
-      try{
-        const rec = solicitacoesAcesso.find(s=>s.email===email);
-        if(rec) await api.entities.solicitacoesAcesso.update(rec.id, {bloqueado:false, aprovado:true});
-        await reloadSolicitacoes(); toast('Acesso reativado para '+email+'.');
-      }catch(e){ toast('Erro: '+(e.message||e)); }
-      render();
+    else if(action==='us-recusar'){
+      const email=el.dataset.email; const p=pessoasDaTela().find(x=>x.email===email); if(!p) return;
+      if(!confirm(`Recusar o pedido de ${p.nome}? A pessoa continua como visitante, e você pode dar o acesso depois.`)) return;
+      await acaoDeUsuario(()=>gravarSolicitacao(email, {recusado:true, recusadoPor:currentUser.name||'', dataRecusa:hojeBR()}), `Pedido de ${p.nome} recusado.`);
     }
-    else if(action==='config-usuario'){ configUserEmail=(el.dataset.email||'').toLowerCase().trim(); currentView='usuario-config'; render(); }
-    else if(action==='voltar-usuarios'){ currentView='usuarios'; render(); }
-    else if(action==='salvar-config-usuario'){
-      const email=(el.dataset.email||'').toLowerCase().trim();
-      const u = usersList.find(x=>(x.email||'').toLowerCase().trim()===email);
-      if(!u){ toast('Usuário não encontrado.'); return; }
-      const verEquipe = document.getElementById('cfgVerEquipe') ? document.getElementById('cfgVerEquipe').checked : true;
-      const abas = Array.from(document.querySelectorAll('.cfgAba:checked')).map(c=>c.value);
-      const roleSel = document.getElementById('cfgRole');
-      const newRole = roleSel ? roleSel.value : null;
-      const updateData = {verProjetosEquipe:verEquipe, abasVisiveis:abas};
-      if(newRole && newRole !== u.role) updateData.role = newRole;
-      try{
-        await api.entities.User.update(u.id, updateData);
-        u.verProjetosEquipe = verEquipe; u.abasVisiveis = abas;
-        if(newRole) u.role = newRole;
-        if(currentUser && (currentUser.email||'').toLowerCase().trim()===email){ currentUser.verProjetosEquipe=verEquipe; currentUser.abasVisiveis=abas; if(newRole) currentUser.role=newRole; }
-        toast('Configuração salva para '+email+'.'); currentView='usuarios';
-      }catch(e){ toast('Erro: '+(e.message||e)); }
-      render();
+    else if(action==='us-salvar'){ await salvarPessoa(el.dataset.email); }
+    else if(action==='us-bloquear'){
+      const email=el.dataset.email; const p=pessoasDaTela().find(x=>x.email===email); if(!p) return;
+      if(!confirm(`Bloquear o acesso de ${p.nome}? A pessoa não consegue mais usar o PMO Connect até ser reativada.`)) return;
+      usAberta=null;
+      await acaoDeUsuario(()=>gravarSolicitacao(email, {bloqueado:true, aprovado:false, bloqueadoPor:currentUser.name||'', dataBloqueio:hojeBR()}, p.nome), `Acesso de ${p.nome} bloqueado.`);
+    }
+    else if(action==='us-reativar'){
+      const email=el.dataset.email; const p=pessoasDaTela().find(x=>x.email===email); if(!p) return;
+      await acaoDeUsuario(()=>gravarSolicitacao(email, {bloqueado:false, aprovado:true}), `Acesso de ${p.nome} reativado.`);
     }
     else if(action==='criar-equipe'){
       const form=document.getElementById('formEquipe'); if(!form) return;
@@ -1863,6 +1784,7 @@ export function initPMOApp() {
 
   // Busca de projetos no menu: filtra a cada letra.
   const buscaHandler = (ev) => {
+    if(ev.target && ev.target.id==='usBusca'){ usBusca = ev.target.value; usAberta = null; render(); const b=document.getElementById('usBusca'); if(b){ b.focus(); b.setSelectionRange(b.value.length, b.value.length); } return; }
     if(ev.target && ev.target.closest && ev.target.closest('#spPainel') && ev.target.matches('[data-sp-campo],[data-sp-recurso]')){ campoDoPedido(ev.target); return; }
     if(ev.target && ev.target.id==='cfBuscaPessoa'){ cfgBusca = ev.target.value; render(); const b=document.getElementById('cfBuscaPessoa'); if(b){ b.focus(); b.setSelectionRange(b.value.length, b.value.length); } }
     if(ev.target && ev.target.id==='cfNovaEmpresa'){ cfgNovaEmpresa = ev.target.value; }
