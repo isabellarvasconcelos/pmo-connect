@@ -1,8 +1,12 @@
 # PMO Connect
 
+**Acesse o sistema: [pmo-connect.onrender.com](https://pmo-connect.onrender.com)**
+
+Entre com a sua conta Google. Quem não foi convidado entra como **visitante**: navega por todo o sistema, com 10 projetos de demonstração, e nada do que faz é gravado. O servidor fica no plano gratuito e dorme sem uso, então o primeiro acesso pode levar cerca de um minuto.
+
 Sistema de escritório de projetos (PMO) para acompanhar um portfólio do pedido ao encerramento: quem pede um projeto, quem aprova, como anda o cronograma, quanto custa, quais riscos estão abertos e o que dizer à empresa no status report.
 
-Entre com a sua conta Google. Quem não foi convidado entra como **visitante**: navega por todo o sistema, com dados de demonstração, e nada do que faz é gravado.
+![Dashboard do PMO Connect com os projetos que pedem atenção, os faróis, os custos e as fases do portfólio](docs/telas/01-dashboard.png)
 
 ## O que o sistema faz
 
@@ -19,6 +23,64 @@ Entre com a sua conta Google. Quem não foi convidado entra como **visitante**: 
   - **Aumento de custo:** pedidos que passam por PMO, gerência, diretoria e diretor geral, com histórico por rodada.
 - **Entrada de projetos:** solicitar, aprovar e abrir projetos.
 - **Administração:** usuários e acessos, equipes, modelos de documentos e configuração (empresas, aprovadores e limites do farol).
+
+## Telas
+
+As telas abaixo usam os dados de demonstração, os mesmos que o visitante vê.
+
+### Projetos em Kanban
+
+O portfólio por fase, com o farol de cada projeto. Arrastar um cartão muda a fase.
+
+![Lista de projetos em Kanban, com as colunas Iniciação, Planejamento, Execução e Encerramento](docs/telas/02-projetos-kanban.png)
+
+### Projetos em Gantt
+
+O período de cada projeto, com a linha de hoje e a cor do farol.
+
+![Lista de projetos em Gantt, com uma barra por projeto e a linha de hoje](docs/telas/03-projetos-gantt.png)
+
+### Cronograma do projeto
+
+Realizado contra o previsto pela linha de base, desempenho de prazo e o Gantt das atividades.
+
+![Aba Cronograma com os cartões de realizado, desempenho e término previsto, e o Gantt das atividades](docs/telas/04-cronograma.png)
+
+### Custos
+
+TAP, previsto, realizado e saldo, com o aviso de estouro e o atalho para pedir aumento de custo.
+
+![Aba Custos com os cartões de resumo, o aviso de estouro e a tabela de custos do projeto](docs/telas/05-custos.png)
+
+### Riscos
+
+Riscos, issues e oportunidades, com grau (impacto × probabilidade), resposta e custo.
+
+![Aba Riscos com os cartões de resumo e o registro de riscos ordenado pelo grau](docs/telas/06-riscos.png)
+
+### Status report
+
+O status para apresentar à empresa: farol, prazo, curva S e atividades atrasadas, com PDF e modo de apresentação.
+
+![Aba Status report com os cartões de farol, prazo, atividades atrasadas e riscos, e a curva S](docs/telas/07-status-report.png)
+
+### Aumento de custo
+
+Cada pedido passa pelo PMO, pela gerência, pela diretoria e pelo diretor geral, com o histórico de cada rodada.
+
+![Aba Aumento de custo com a lista de pedidos e o pedido aberto mostrando as fases de aprovação](docs/telas/08-aumento-de-custo.png)
+
+### Solicitar projeto
+
+O pedido de um projeto novo em cinco etapas, com rascunho salvo e o acompanhamento em Meus pedidos.
+
+![Tela Solicitar projeto na etapa Custo estimado, com os itens em reais e o total](docs/telas/09-solicitar-projeto.png)
+
+### Tema escuro
+
+Todas as telas têm tema claro e escuro.
+
+![Dashboard no tema escuro](docs/telas/10-dashboard-escuro.png)
 
 ## Como é feito
 
