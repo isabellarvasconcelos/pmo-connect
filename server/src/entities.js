@@ -174,7 +174,19 @@ export function createEntitiesRouter({ schemas, requireAuth, requireAdmin }) {
     return doc;
   }
 
+  // O código identifica o projeto em todo o app: não pode repetir, sem diferença de maiúsculas nem espaços.
+  async function conferirCodigoDoProjeto(req, data, idAtual = null) {
+    if (req.params.entity !== 'Projeto' || typeof data.codigo !== 'string' || !data.codigo.trim()) return;
+    const codigo = data.codigo.trim();
+    const igual = await req.collection.findOne(
+      { codigo: { $regex: `^\\s*${codigo.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`, $options: 'i' }, ...(idAtual ? { _id: { $ne: idAtual } } : {}) },
+      { projection: { _id: 1 } },
+    );
+    if (igual) throw new HttpError(409, `Já existe um projeto com o código ${codigo}.`);
+  }
+
   router.post('/:entity', async (req, res) => {
+    await conferirCodigoDoProjeto(req, req.body || {});
     res.status(201).json(await insert(req, await prepare(req, req.body)));
   });
 
@@ -193,6 +205,7 @@ export function createEntitiesRouter({ schemas, requireAuth, requireAdmin }) {
     if (errors.length) throw new HttpError(400, errors.join('; '));
     const antes = await findExisting(req);
     await exigirPermissao(req.user, req.params.entity, 'alterar', { antes, dados: data });
+    await conferirCodigoDoProjeto(req, data, antes._id);
     const doc = await req.collection.findOneAndUpdate(
       { _id: antes._id },
       { $set: { ...data, updated_date: new Date() } },
