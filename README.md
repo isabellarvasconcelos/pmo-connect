@@ -1,10 +1,8 @@
 # PMO Connect
 
-**Acesse o sistema: [pmo-connect.onrender.com](https://pmo-connect.onrender.com)**
+**Sistema de escritório de projetos (PMO) para acompanhar um portfólio do pedido ao encerramento: [pmo-connect.onrender.com](https://pmo-connect.onrender.com)**
 
-Entre com a sua conta Google. Quem não foi convidado entra como **visitante**: navega por todo o sistema, com 10 projetos de demonstração, e nada do que faz é gravado. O servidor fica no plano gratuito e dorme sem uso, então o primeiro acesso pode levar cerca de um minuto.
-
-Sistema de escritório de projetos (PMO) para acompanhar um portfólio do pedido ao encerramento: quem pede um projeto, quem aprova, como anda o cronograma, quanto custa, quais riscos estão abertos e o que dizer à empresa no status report.
+Quem pede um projeto, quem aprova, como anda o cronograma, quanto custa, quais riscos estão abertos e o que dizer à empresa no status report.
 
 ![Dashboard do PMO Connect com os projetos que pedem atenção, os faróis, os custos e as fases do portfólio](docs/telas/01-dashboard.png)
 
