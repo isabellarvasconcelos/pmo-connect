@@ -56,8 +56,8 @@ export function situacaoDoPedido(p) {
   const enviado = `Enviado em ${p.dataAbertura || 'data não informada'}`;
   const por = (data, quem) => `${data}${quem ? ` por ${quem}` : ''}`;
   if (p.status === 'aprovado') return { chave: 'aprovado', texto: 'Aprovado, aguardando abertura', detalhe: p.dataAprovacao ? `Aprovado em ${por(p.dataAprovacao, p.aprovador)}` : enviado };
-  if (p.status === 'aberto') return { chave: 'projeto', texto: 'Virou projeto', detalhe: enviado };
-  if (p.status === 'reprovado') return { chave: 'reprovado', texto: 'Reprovado', detalhe: p.dataReprovacao ? `Reprovado em ${por(p.dataReprovacao, p.reprovadoPor)}` : enviado };
+  if (p.status === 'aberto') return { chave: 'projeto', texto: 'Virou projeto', detalhe: p.dataAberturaProjeto ? `Aberto em ${p.dataAberturaProjeto}` : enviado };
+  if (p.status === 'reprovado') return { chave: 'reprovado', texto: 'Reprovado', detalhe: p.dataReprovacao ? `Reprovado em ${por(p.dataReprovacao, p.reprovadoPor)}` : enviado, motivo: p.motivoReprovacao || '' };
   return { chave: 'aguardando', texto: 'Aguardando aprovação', detalhe: enviado };
 }
 
@@ -154,7 +154,7 @@ function meusHtml(pedidos, rascunho) {
   const linhas = pedidos.map((p) => {
     const s = situacaoDoPedido(p);
     const link = s.chave === 'projeto' && p.projeto_id ? `<button type="button" class="ct-link" data-action="goto-project" data-id="${escapeHtml(p.projeto_id)}">${escapeHtml(p.codigoAtribuido || 'Abrir projeto')}</button>` : '';
-    return `<tr><td><b>${escapeHtml(p.nome)}</b></td><td>${situacaoHtml(s.chave, s.texto)}</td><td class="muted">${escapeHtml(s.detalhe)}</td><td>${link}</td></tr>`;
+    return `<tr><td><b>${escapeHtml(p.nome)}</b></td><td>${situacaoHtml(s.chave, s.texto)}</td><td class="muted">${escapeHtml(s.detalhe)}${s.motivo ? `<span class="sp-motivo">${escapeHtml(s.motivo)}</span>` : ''}</td><td>${link}</td></tr>`;
   }).join('');
   if (!linhaRascunho && !linhas) return '<div class="panel"><div class="empty">Nenhum pedido ainda.</div></div>';
   return `<div class="panel"><table class="list sp-meus"><thead><tr><th>Pedido</th><th>Situação</th><th>Data</th><th><span class="sr-only">Ação</span></th></tr></thead><tbody>${linhaRascunho}${linhas}</tbody></table></div>`;
