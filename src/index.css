@@ -87,15 +87,16 @@
     --color-focus: var(--azul-600);
     --color-track: var(--cinza-100);
 
-    /* Moldura escura (barra superior, menu de ícones e submenu): igual nos dois temas, só escurece no escuro */
-    --color-chrome: linear-gradient(180deg, #002638 0%, #01334D 55%, #004161 100%);
+    /* Moldura escura (barra superior, menu de ícones e submenu): só cores da tabela; no escuro, do Marinho 950 ao Marinho 900 */
+    --color-chrome: linear-gradient(180deg, var(--marinho-950) 0%, var(--azul-700) 100%);
     --color-chrome-top: var(--marinho-950);
     --color-chrome-surface: var(--marinho-900);
     --color-chrome-text: var(--cinza-0);
     --color-chrome-text-muted: var(--chrome-claro);
-    --color-chrome-hover: rgb(255 255 255 / 0.08);
-    --color-chrome-border: rgb(255 255 255 / 0.14);
-    --color-chrome-divider: rgb(255 255 255 / 0.24);
+    --color-chrome-hover: color-mix(in srgb, var(--cinza-0) 8%, transparent);
+    --color-chrome-border: color-mix(in srgb, var(--cinza-0) 14%, transparent);
+    --color-chrome-divider: color-mix(in srgb, var(--cinza-0) 24%, transparent);
+    --color-overlay: color-mix(in srgb, var(--marinho-950) 80%, transparent); /* fundo atrás de janelas */
     --color-chrome-control: var(--chrome-controle);
     --color-chrome-active: var(--marinho-700);
     --color-chrome-accent: var(--ciano-500);
@@ -177,8 +178,8 @@
     --size-rail-item: 48px;
 
     /* Elevação: painéis usam borda; sombra só no que flutua */
-    --shadow-overlay: 0 8px 24px rgb(29 32 36 / 0.18);
-    --shadow-flyout: 0 12px 32px rgb(0 0 0 / 0.35);
+    --shadow-overlay: 0 8px 24px color-mix(in srgb, var(--noite-950) 18%, transparent);
+    --shadow-flyout: 0 12px 32px color-mix(in srgb, var(--noite-950) 35%, transparent);
 
     /* Movimento */
     --motion-fast: 150ms;
@@ -245,8 +246,9 @@
       --color-primary-muted: var(--azul-noite-500);
       --color-focus: var(--azul-noite-400);
       --color-track: var(--noite-800);
-      --color-chrome: linear-gradient(180deg, #001A27 0%, #00263A 55%, #00324B 100%);
-      --color-chrome-top: #001A27;
+      --color-chrome: linear-gradient(180deg, var(--marinho-950) 0%, var(--marinho-900) 100%);
+      --color-chrome-top: var(--marinho-950);
+      --color-overlay: color-mix(in srgb, var(--noite-950) 80%, transparent);
       --color-status-ok: var(--verde-noite);
       --color-status-warn: var(--ambar-noite);
       --color-status-bad: var(--vermelho-noite);
@@ -268,7 +270,7 @@
       --color-phase-2: var(--azul-noite-500);
       --color-phase-3: var(--azul-noite-400);
       --color-phase-4: var(--ciano-100);
-      --shadow-overlay: 0 8px 24px rgb(0 0 0 / 0.5);
+      --shadow-overlay: 0 8px 24px color-mix(in srgb, var(--noite-950) 50%, transparent);
 
       --background: 210 30% 7.8%;
       --foreground: 207 25.6% 91.6%;
@@ -322,8 +324,9 @@
     --color-primary-muted: var(--azul-noite-500);
     --color-focus: var(--azul-noite-400);
     --color-track: var(--noite-800);
-    --color-chrome: linear-gradient(180deg, #001A27 0%, #00263A 55%, #00324B 100%);
-    --color-chrome-top: #001A27;
+    --color-chrome: linear-gradient(180deg, var(--marinho-950) 0%, var(--marinho-900) 100%);
+    --color-chrome-top: var(--marinho-950);
+    --color-overlay: color-mix(in srgb, var(--noite-950) 80%, transparent);
     --color-status-ok: var(--verde-noite);
     --color-status-warn: var(--ambar-noite);
     --color-status-bad: var(--vermelho-noite);
@@ -345,7 +348,7 @@
     --color-phase-2: var(--azul-noite-500);
     --color-phase-3: var(--azul-noite-400);
     --color-phase-4: var(--ciano-100);
-    --shadow-overlay: 0 8px 24px rgb(0 0 0 / 0.5);
+    --shadow-overlay: 0 8px 24px color-mix(in srgb, var(--noite-950) 50%, transparent);
 
     --background: 210 30% 7.8%;
     --foreground: 207 25.6% 91.6%;
