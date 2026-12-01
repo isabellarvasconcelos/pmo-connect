@@ -123,6 +123,15 @@
       ],
       "description": "Classifica\u00e7\u00e3o de criticidade"
     },
+    "dataReprovacao": {
+      "type": "string",
+      "format": "data-br",
+      "description": "Data em que o PMO reprovou o pedido"
+    },
+    "reprovadoPor": {
+      "type": "string",
+      "description": "Quem reprovou o pedido"
+    },
     "projeto_id": {
       "type": "string",
       "description": "Refer\u00eancia ao Projeto criado ap\u00f3s abertura"
@@ -130,7 +139,15 @@
   },
   "required": [
     "nome",
+    "empresa",
     "tipoProjeto",
+    "areaSolicitante",
+    "solicitanteNome",
+    "solicitanteEmail",
+    "justificativa",
+    "objetivo",
+    "escopo",
+    "criterios",
     "status"
   ]
 }
