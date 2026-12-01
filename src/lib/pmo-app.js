@@ -17,6 +17,7 @@ import { loadAumentoSolicitacoes, renderAumentoCustoTab, handleAumentoClick, ini
 import { tapDoProjeto, pendentesDe, pendenciasHtml } from '@/lib/projeto-aumento';
 import { PAPEIS, rotuloPapel, ehVisitante, avisoVisitanteHtml, bloqueadoHtml, mensagemParaVisitante } from '@/lib/papeis';
 import { montarPessoas, usuariosHtml } from '@/lib/usuarios';
+import { pedidosHtml, novaAbertura, validarAbertura, projetoDaAbertura, custoDoPedido, CRITICIDADE_CRITERIOS, calcularCriticidade, bandaCustoAuto, bandaAreasAuto } from '@/lib/pedidos-projeto';
 import { ETAPAS, novoRascunho, faltaNaEtapa, primeiraEtapaIncompleta, totalRecursos, paraGravar as pedidoParaGravar, pedidosDe, lerRascunho, gravarRascunho, apagarRascunho, solicitarHtml } from '@/lib/solicitar-projeto';
 import { reais } from '@/lib/projeto-custos';
 import { empresasDe, limitesDe, farolCusto as farolDeCusto, farolPrazo as farolDePrazo, rascunhoDe, validarRascunho, paraGravar, mudou, adicionarEmpresa, configuracaoHtml, reguaHtml } from '@/lib/configuracao';
@@ -126,7 +127,8 @@ let equipes = [];
 let editandoCodigoId = null; // projeto com o código em edição na aba Informação
 let equipeMembros = {};
 let formRecursos = [{nome:'', qtd:1, valorUnit:0}];
-let aberturaState = {};
+// Tela Pedidos de projeto: aba, pedido escolhido, rascunho da abertura de cada pedido e a reprovação em curso.
+let ppAba = 'aprovacao', ppSel = null, ppAbertura = {}, ppReprovando = false, ppMotivo = '', ppErros = [];
 let criarState = {codigo:'', pmoAprovador:'', prazo:1, impacto:1, aquisicao:1, equipe_id:'', status:'Backlog'};
 let currentView = 'dashboard';
 let currentProjectId = null;
@@ -344,21 +346,6 @@ function fmtK(v){
 const AREAS_LIST = ['TI','Produção','Financeiro','Civil','Qualidade','RH','Comercial','Suprimentos','Logística','Jurídico','Manutenção'];
 
 /* ===================== CRITICIDADE ===================== */
-const CRITICIDADE_CRITERIOS = [
-  {key:'prazo', label:'Prazo total do projeto', peso:0.20, opcoes:[{v:1,l:'Baixo — < 3 meses'},{v:2,l:'Médio — 3 a 9 meses'},{v:3,l:'Alto — > 9 meses'}]},
-  {key:'custo', label:'Custo total estimado', peso:0.25, opcoes:[{v:1,l:'Baixo — < R$ 100k'},{v:2,l:'Médio — R$ 100k a 500k'},{v:3,l:'Alto — > R$ 500k'}]},
-  {key:'areas', label:'Nº de áreas envolvidas', peso:0.20, opcoes:[{v:1,l:'Baixo — 1 a 2 áreas'},{v:2,l:'Médio — 3 a 4 áreas'},{v:3,l:'Alto — 5 ou mais áreas'}]},
-  {key:'impacto', label:'Impacto operacional', peso:0.20, opcoes:[{v:1,l:'Baixo — Melhoria local'},{v:2,l:'Médio — Impacto em linha'},{v:3,l:'Alto — Parada / virada de planta'}]},
-  {key:'aquisicao', label:'Nível de aquisição externa', peso:0.15, opcoes:[{v:1,l:'Baixo — Sem fornecedor'},{v:2,l:'Médio — Fornecedor local'},{v:3,l:'Alto — Importação / fornecedor único'}]},
-];
-function calcularCriticidade(vals){
-  const score = CRITICIDADE_CRITERIOS.reduce((s,c)=> s + (vals[c.key]||1)*c.peso, 0);
-  let label; if(score < 1.7) label='Baixa'; else if(score < 2.3) label='Média'; else label='Alta';
-  return {score: Math.round(score*100)/100, label};
-}
-function bandaCustoAuto(total){ if(total>500000) return 3; if(total>=100000) return 2; return 1; }
-function bandaAreasAuto(qtd){ if(qtd>=5) return 3; if(qtd>=3) return 2; return 1; }
-
 function ensureCustosOI(p){
   if(!custosOI[p.id]) custosOI[p.id] = [];
   return custosOI[p.id];
@@ -631,7 +618,7 @@ function renderNav(){
   html += grupo('projetos', 'Projetos', projetos, 'folder', irPara('projetos-lista'));
   html += grupo('entrada', 'Entrada de projetos',
     item('solicitar','solicitar','Solicitar projeto') +
-    (admin ? item('aprovar','aprovar','Aprovar solicitações', pendentes.length) + item('abertura','abrir','Abrir projetos', aprovados.length) + item('criar','criar','Criar projeto') : ''), 'solicitar', irPara('solicitar'));
+    (admin ? item('pedidos','aprovar','Pedidos de projeto', pendentes.length + aprovados.length) + item('criar','criar','Criar projeto') : ''), 'solicitar', irPara('solicitar'));
   if(admin) html += grupo('admin', 'Administração',
     item('usuarios','users','Usuários e acessos', pendSolic) + item('equipes','groups','Equipes') + item('artefatos','artefatos','Artefatos') + item('configuracao','config','Configuração'), 'config', irPara('usuarios'));
 
@@ -974,68 +961,58 @@ function campoDoPedido(el, {saiu=false}={}){
 // Quem reprovou e quando: aparece para quem pediu, na aba Meus pedidos.
 const reprovacao = () => ({dataReprovacao: new Date().toLocaleDateString('pt-BR'), reprovadoPor: (currentUser&&currentUser.name)||''});
 
-function viewAprovar(){
-  return `
-    <div class="view-title">Aprovar criação de projeto</div>
-    <div class="view-sub">${pendentes.length===1?'1 solicitação aguardando':pendentes.length+' solicitações aguardando'} sua aprovação.</div>
-    ${pendentes.length ? pendentes.map(r=>`
-      <div class="req-card">
-        <div class="req-top"><div><div class="req-nome">${escapeHtml(r.nome)}</div>
-          <div class="req-meta">${escapeHtml(r.empresa)} • ${r.tipoProjeto==='NEGOCIO'?'Negócio':'TI'} • Área: ${escapeHtml(r.areaSolicitante)} • Aberto em ${escapeHtml(r.dataAbertura)}</div>
-          <div class="req-meta">Solicitante: ${escapeHtml(r.solicitanteNome)} (${escapeHtml(r.solicitanteEmail)})</div></div></div>
-        <div class="req-body"><b>Objetivo:</b> ${escapeHtml(r.objetivo)}<br><b>Escopo:</b> ${escapeHtml(r.escopo)}<br><b>Justificativa:</b> ${escapeHtml(r.justificativa)}<br><b>Áreas:</b> ${escapeHtml((r.areasImpactadas||[]).join(', ')||'nenhuma')}</div>
-        <div class="req-body"><b>Custo Estimado:</b>
-          <table class="list mt-2">
-            <tr><th>Item</th><th class="num">Qtd</th><th class="num">Unitário (R$)</th><th class="num">Total (R$)</th></tr>
-            ${(r.recursos||[]).map(rec=>`<tr><td>${escapeHtml(rec.nome)}</td><td class="num">${rec.qtd||1}</td><td class="num">${fmtBRL(parseFloat(rec.valorUnit||rec.valor||0))}</td><td class="num">${fmtBRL(parseFloat(rec.qtd||1)*parseFloat(rec.valorUnit||rec.valor||0))}</td></tr>`).join('')}
-            <tr><td colspan="3" class="strong">Total</td><td class="num strong">${fmtBRL(getCustoTotal(r))}</td></tr>
-          </table>
-        </div>
-        <div class="field" style="max-width:320px;margin-top:14px;"><label>Aprovador (nome) <span class="req">*</span></label><input type="text" id="aprovador-${r.id}" placeholder="Nome de quem está aprovando"></div>
-        <div class="req-actions">
-          <button class="btn btn-approve btn-sm" data-action="aprovar" data-id="${r.id}">Aprovar</button>
-          <button class="btn btn-reject btn-sm" data-action="reprovar" data-id="${r.id}">Reprovar</button>
-        </div>
-      </div>`).join('') : '<div class="panel"><div class="empty">Nenhuma solicitação pendente.</div></div>'}
-  `;
+function viewPedidos(){
+  if(!isAdmin()) return '<div class="empty">Acesso restrito a administradores.</div>';
+  // Responsável: quem tem acesso (administração e usuários), menos quem está bloqueado.
+  const bloqueados = new Set(solicitacoesAcesso.filter(s=>s.bloqueado).map(s=>(s.email||'').toLowerCase().trim()));
+  const pessoas = usersList.filter(u=>['admin','user'].includes(u.role) && !bloqueados.has((u.email||'').toLowerCase().trim())).map(getRealName).filter(Boolean);
+  return pedidosHtml({pedidos:solicitacoesProjeto, aba:ppAba, selecionado:ppSel, aberturas:ppAbertura, reprovando:ppReprovando, motivo:ppMotivo, erros:ppErros,
+    pessoas, equipes, codigos:portfolio.map(p=>p.codigo), ano:new Date().getFullYear()});
 }
-
-function viewAberturaPMO(){
-  return `
-    <div class="view-title">Abertura de projeto pelo PMO</div>
-    <div class="view-sub">${aprovados.length===1?'1 projeto aprovado aguardando':aprovados.length+' projetos aprovados aguardando'} a abertura formal.</div>
-    ${aprovados.length ? aprovados.map(r=>{
-      const st = aberturaState[r.id] || (aberturaState[r.id] = {codigo:'', prazo:1, impacto:1, aquisicao:1, pmoAprovador:'', equipe_id:'', status:'Backlog'});
-      const custoTotal = getCustoTotal(r);
-      const custoBand = bandaCustoAuto(custoTotal), areasBand = bandaAreasAuto((r.areasImpactadas||[]).length);
-      const crit = calcularCriticidade({prazo:st.prazo, custo:custoBand, areas:areasBand, impacto:st.impacto, aquisicao:st.aquisicao});
-      const critCor = crit.label==='Alta' ? 'var(--vermelho)' : crit.label==='Média' ? 'var(--amarelo)' : 'var(--verde)';
-      return `<div class="req-card">
-        <div class="req-top"><div><div class="req-nome">${escapeHtml(r.nome)}</div>
-          <div class="req-meta">${escapeHtml(r.empresa)} • Aprovado por ${escapeHtml(r.aprovador)} em ${escapeHtml(r.dataAprovacao)}</div></div></div>
-        <div class="row2 mt-4">
-          <div class="field"><label>Código do projeto <span class="req">*</span></label><input type="text" placeholder="Ex.: PRJ-2026-XX" data-draft-id="${r.id}" data-draft-field="codigo" value="${escapeHtml(st.codigo)}"></div>
-          <div class="field"><label>Nome do PMO aprovador <span class="req">*</span></label><input type="text" data-draft-id="${r.id}" data-draft-field="pmoAprovador" value="${escapeHtml(st.pmoAprovador)}"></div>
-        </div>
-        <div class="field"><label>Equipe</label><select data-draft-id="${r.id}" data-draft-field="equipe_id"><option value="">Nenhuma</option>${equipes.map(eq=>`<option value="${eq.id}" ${st.equipe_id===eq.id?'selected':''}>${escapeHtml(eq.nome)}</option>`).join('')}</select></div>
-        <div class="field"><label>Status</label><select data-draft-id="${r.id}" data-draft-field="status"><option value="Backlog" ${st.status==='Backlog'?'selected':''}>Backlog</option><option value="Em andamento" ${st.status==='Em andamento'?'selected':''}>Em andamento</option><option value="Concluído" ${st.status==='Concluído'?'selected':''}>Concluído</option><option value="Cancelado" ${st.status==='Cancelado'?'selected':''}>Cancelado</option></select></div>
-        <h3 class="section-title">Cálculo de criticidade</h3>
-        <table class="list" style="font-size:12px;">
-          <tr><th>Critério</th><th>Peso</th><th>Classificação</th></tr>
-          <tr><td>Prazo total</td><td>20%</td><td><select data-draft-id="${r.id}" data-draft-field="prazo">${CRITICIDADE_CRITERIOS[0].opcoes.map(o=>`<option value="${o.v}" ${st.prazo==o.v?'selected':''}>${o.l}</option>`).join('')}</select></td></tr>
-          <tr><td>Custo estimado</td><td>25%</td><td class="muted">${fmtBRL(custoTotal)} → automático</td></tr>
-          <tr><td>Nº de áreas</td><td>20%</td><td class="muted">${(r.areasImpactadas||[]).length} área(s) → automático</td></tr>
-          <tr><td>Impacto operacional</td><td>20%</td><td><select data-draft-id="${r.id}" data-draft-field="impacto">${CRITICIDADE_CRITERIOS[3].opcoes.map(o=>`<option value="${o.v}" ${st.impacto==o.v?'selected':''}>${o.l}</option>`).join('')}</select></td></tr>
-          <tr><td>Aquisição externa</td><td>15%</td><td><select data-draft-id="${r.id}" data-draft-field="aquisicao">${CRITICIDADE_CRITERIOS[4].opcoes.map(o=>`<option value="${o.v}" ${st.aquisicao==o.v?'selected':''}>${o.l}</option>`).join('')}</select></td></tr>
-        </table>
-        <div class="mt-3 t-label">Criticidade: <b style="color:${critCor};">${crit.score.toFixed(2)} — ${crit.label}</b></div>
-        <div class="req-actions">
-          <button class="btn btn-primary btn-sm" data-action="abrir-projeto" data-id="${r.id}">Confirmar abertura</button>
-          <button class="btn btn-reject btn-sm" data-action="reprovar-aprovado" data-id="${r.id}">Reprovar</button>
-        </div>
-      </div>`;
-    }).join('') : '<div class="panel"><div class="empty">Nenhum projeto aprovado aguardando abertura.</div></div>'}
-  `;
+async function recarregarPedidos(){
+  const sols = await safeList('SolicitacaoProjeto');
+  solicitacoesProjeto = sols; pendentes = sols.filter(s=>s.status==='pendente'); aprovados = sols.filter(s=>s.status==='aprovado');
+}
+// O pedido que a tela mostra agora (o escolhido, ou o primeiro da aba) e o rascunho da abertura dele.
+function pedidoNaTela(){ const id = document.querySelector('#ppPainel .pp-item.on')?.dataset.id; return solicitacoesProjeto.find(s=>s.id===id) || null; }
+function aberturaDe(p){ return ppAbertura[p.id] || (ppAbertura[p.id] = novaAbertura(p, {codigos:portfolio.map(x=>x.codigo), ano:new Date().getFullYear()})); }
+function limparDecisao(){ ppReprovando=false; ppMotivo=''; ppErros=[]; }
+async function decidirPedido(p, dados, sucesso, depois){
+  try{ await api.entities.SolicitacaoProjeto.update(p.id, dados); }
+  catch(e){ toast('Não foi possível gravar a decisão: '+(e.message||e)+'. Tente de novo.'); return; }
+  await recarregarPedidos(); limparDecisao(); if(depois) depois(); toast(sucesso); render(); focarDepois('#ppTitulo');
+}
+// Abre o projeto: grava o projeto e marca o pedido; depois coloca quem pediu na equipe e lança o custo inicial.
+// O que falhar depois do projeto criado é avisado na tela, para ser acertado no próprio projeto.
+async function abrirProjetoDoPedido(p){
+  const a = aberturaDe(p);
+  ppErros = validarAbertura(a, portfolio.map(x=>x.codigo));
+  if(ppErros.length){ render(); focarDepois('#ppPainel [aria-invalid="true"]'); return; }
+  const dados = projetoDaAbertura(p, a, currentUser);
+  let np;
+  try{ np = await api.entities.Projeto.create(dados); }
+  catch(e){ ppErros = ['Não foi possível abrir o projeto: '+(e.message||e)]; render(); return; }
+  portfolio.push({...np, emp:np.empresa, equipe:[], docAcessos:[]});
+  const falhas = [];
+  try{ await api.entities.SolicitacaoProjeto.update(p.id, {status:'aberto', projeto_id:np.id, codigoAtribuido:np.codigo, criticidade:np.criticidade, criticidadeLabel:np.criticidadeLabel, pmoAprovador:np.pmoAprovador, dataAberturaProjeto:np.dataAberturaPMO}); }
+  catch(e){ falhas.push('marcar o pedido como aberto'); }
+  const email = (p.solicitanteEmail||'').toLowerCase().trim();
+  if(email){ try{ await api.entities.EquipeProjeto.create({projeto_id:np.id, email, papel:'Solicitante'}); portfolio[portfolio.length-1].equipe.push(email); }catch(e){ falhas.push('colocar quem pediu na equipe'); } }
+  const custo = custoDoPedido(p);
+  if(custo){ try{ const oi = await api.entities.CustoOI.create({projeto_id:np.id, tipoCusto:'PC', numero:'', descricao:'Custo estimado no pedido', controladoPMO:'Não', status:'Aberta', tap:custo, atual:custo, realizado:0}); custosOI[np.id]=[oi]; }catch(e){ falhas.push('lançar o custo inicial'); } }
+  delete ppAbertura[p.id]; limparDecisao(); ppSel = null;
+  await recarregarPedidos();
+  toast(falhas.length ? `Projeto ${np.codigo} aberto, mas não foi possível ${falhas.join(', ')}. Acerte no próprio projeto.` : `Projeto ${np.codigo} aberto.`);
+  abrirProjeto(np.id); render();
+}
+// Campos da abertura e o motivo da reprovação: o rascunho guarda cada mudança; datas e critérios recalculam a criticidade.
+function campoDaAbertura(el, {mudou=false}={}){
+  const p = pedidoNaTela(); if(!p) return;
+  const campo = el.dataset.pp;
+  if(campo==='motivo'){ ppMotivo = el.value; return; }
+  const a = aberturaDe(p);
+  a[campo] = ['impacto','aquisicao'].includes(campo) ? Number(el.value)||1 : el.value;
+  if(mudou && ['inicio','fim','impacto','aquisicao'].includes(campo)){ render(); focarDepois(`#ppPainel [data-pp="${campo}"]`); }
 }
 
 function viewCriarProjeto(){
@@ -1361,8 +1338,7 @@ function render(){
   renderNav();
   if(currentView==='dashboard') main.innerHTML = viewDashboard();
   else if(currentView==='solicitar') main.innerHTML = viewSolicitar();
-  else if(currentView==='aprovar') main.innerHTML = viewAprovar();
-  else if(currentView==='abertura') main.innerHTML = viewAberturaPMO();
+  else if(['pedidos','aprovar','abertura'].includes(currentView)){ if(currentView!=='pedidos'){ ppAba = currentView==='abertura'?'abertura':'aprovacao'; currentView='pedidos'; } main.innerHTML = viewPedidos(); }
   else if(currentView==='criar') main.innerHTML = viewCriarProjeto();
   else if(currentView==='projetos-lista') main.innerHTML = viewProjetosLista();
   else if(currentView==='artefatos') main.innerHTML = viewArtefatos();
@@ -1440,7 +1416,7 @@ export function initPMOApp() {
     if(action && action.startsWith('aumento-')){ if(await handleAumentoClick(action, el, {isAdmin:isAdmin(), currentUser, siteConfig, currentProjectId, toast})){ recalcularFarois(); render(); } return; }
     if(action==='abrir-aumento'){ fecharMenu(); abrirProjeto(el.dataset.id, 'aumentocusto'); abrirPedido(el.dataset.sid); render(); return; }
 
-    if(action==='goto'){ currentView=el.dataset.view; if(currentView==='usuarios'&&isAdmin()){ usAberta=null; usAdicionando=false; await recarregarUsuarios(); } if(currentView==='equipes'&&isAdmin()){ await reloadEquipes(); } if(currentView==='configuracao'&&isAdmin()){ cfgAberto=null; cfgBusca=''; await loadUsers(); } render(); }
+    if(action==='goto'){ currentView=el.dataset.view; if(currentView==='usuarios'&&isAdmin()){ usAberta=null; usAdicionando=false; await recarregarUsuarios(); } if(currentView==='pedidos'&&isAdmin()){ ppSel=null; limparDecisao(); await Promise.all([loadUsers(), reloadSolicitacoes(), reloadEquipes(), recarregarPedidos()]); } if(currentView==='equipes'&&isAdmin()){ await reloadEquipes(); } if(currentView==='configuracao'&&isAdmin()){ cfgAberto=null; cfgBusca=''; await loadUsers(); } render(); }
     else if(action==='projetos-page-prev'){ if(projetosPage>0) projetosPage--; render(); }
     else if(action==='projetos-page-next'){ projetosPage++; render(); }
     else if(action==='toggle-filtros-projetos'){ projetosFiltrosOpen=!projetosFiltrosOpen; render(); focarDepois('[data-action="toggle-filtros-projetos"]'); }
@@ -1467,40 +1443,22 @@ export function initPMOApp() {
     else if(action==='sp-adicionar-item'){ const r = rascunhoDoPedido(); r.recursos.push({nome:'',qtd:1,valorUnit:0}); salvarRascunhoDoPedido(); render(); focarDepois(`[data-sp-recurso="${r.recursos.length-1}"][data-sp-item="nome"]`); }
     else if(action==='sp-remover-item'){ const r = rascunhoDoPedido(); r.recursos.splice(Number(el.dataset.idx),1); if(!r.recursos.length) r.recursos.push({nome:'',qtd:1,valorUnit:0}); salvarRascunhoDoPedido(); render(); focarDepois('[data-action="sp-adicionar-item"]'); }
     else if(action==='sp-enviar'){ await enviarPedidoDeProjeto(); }
-    else if(action==='aprovar'){
-      const r=pendentes.find(x=>x.id===el.dataset.id); if(!r) return;
-      const nomeAprovador=(document.getElementById('aprovador-'+r.id)||{}).value||'';
-      if(!nomeAprovador){ toast('Informe o nome do aprovador.'); return; }
-      try{
-        await api.entities.SolicitacaoProjeto.update(r.id, {status:'aprovado', aprovador:nomeAprovador, dataAprovacao:new Date().toLocaleDateString('pt-BR')});
-        aprovados.push({...r, status:'aprovado', aprovador:nomeAprovador, dataAprovacao:new Date().toLocaleDateString('pt-BR')});
-        pendentes=pendentes.filter(x=>x.id!==el.dataset.id);
-        toast('Solicitação aprovada. Agora ela aguarda a abertura pelo PMO.');
-      }catch(e){ toast('Erro: '+(e.message||e)); }
-      render();
+    else if(action==='pp-aba'){ ppAba=el.dataset.aba; ppSel=null; limparDecisao(); render(); focarDepois('#ppAba-'+ppAba); }
+    else if(action==='pp-selecionar'){ ppSel=el.dataset.id; limparDecisao(); render(); focarDepois('#ppTitulo'); }
+    else if(action==='pp-status'){ const p=pedidoNaTela(); if(!p) return; aberturaDe(p).status=el.dataset.valor; render(); focarDepois(`[data-action="pp-status"][data-valor="${el.dataset.valor}"]`); }
+    else if(action==='pp-reprovar'){ ppReprovando=true; ppErros=[]; render(); focarDepois('[data-pp="motivo"]'); }
+    else if(action==='pp-cancelar-reprovacao'){ limparDecisao(); render(); focarDepois('[data-action="pp-reprovar"]'); }
+    else if(action==='pp-confirmar-reprovacao'){
+      const p=pedidoNaTela(); if(!p) return;
+      const motivo=(ppMotivo||'').trim();
+      if(!motivo){ ppErros=['Escreva o motivo da reprovação.']; render(); focarDepois('[data-pp="motivo"]'); return; }
+      await decidirPedido(p, {status:'reprovado', motivoReprovacao:motivo, dataReprovacao:new Date().toLocaleDateString('pt-BR'), reprovadoPor:currentUser.name||''}, `Pedido ${p.nome} reprovado.`, ()=>{ ppSel=null; });
     }
-    else if(action==='reprovar'){ if(!confirm('Reprovar esta solicitação?')) return; try{ await api.entities.SolicitacaoProjeto.update(el.dataset.id, {status:'reprovado', ...reprovacao()}); }catch(e){ toast('Erro: '+(e.message||e)); } pendentes=pendentes.filter(x=>x.id!==el.dataset.id); toast('Solicitação reprovada.'); render(); }
-    else if(action==='reprovar-aprovado'){ if(!confirm('Reprovar este projeto aprovado?')) return; try{ await api.entities.SolicitacaoProjeto.update(el.dataset.id, {status:'reprovado', ...reprovacao()}); }catch(e){ toast('Erro: '+(e.message||e)); } aprovados=aprovados.filter(x=>x.id!==el.dataset.id); delete aberturaState[el.dataset.id]; toast('Projeto reprovado antes da abertura.'); render(); }
-    else if(action==='abrir-projeto'){
-      const r=aprovados.find(x=>x.id===el.dataset.id); if(!r) return;
-      const st=aberturaState[r.id]||{};
-      if(!st.codigo||!st.codigo.trim()){ toast('Informe o Código.'); return; }
-      if(portfolio.some(p=>(p.codigo||'').trim().toLowerCase()===st.codigo.trim().toLowerCase())){ toast('Código de projeto já existente'); return; }
-      if(!st.pmoAprovador||!st.pmoAprovador.trim()){ toast('Informe o PMO Aprovador.'); return; }
-      const custoTotal=getCustoTotal(r);
-      const crit=calcularCriticidade({prazo:st.prazo||1, custo:bandaCustoAuto(custoTotal), areas:bandaAreasAuto((r.areasImpactadas||[]).length), impacto:st.impacto||1, aquisicao:st.aquisicao||1});
-      try{
-        const np=await api.entities.Projeto.create({codigo:st.codigo, nome:r.nome, unidade:r.tipoProjeto||'NEGOCIO', empresa:r.empresa||'Empresa A', responsavel:r.solicitanteNome||'a definir', status:st.status||'Backlog', farol:'cinza', faseAtual:'Iniciação', dataInicio:'a definir', dataFim:'a definir', kickoff:'a definir', golive:'a definir', custoPrevisto:custoTotal||null, prazoPrevisto:null, prazoRealizado:null, objetivo:r.objetivo, justificativa:r.justificativa, escopo:r.escopo, foraEscopo:r.foraEscopo, criterios:r.criterios, areaSolicitante:r.areaSolicitante, solicitanteNome:r.solicitanteNome, solicitanteEmail:r.solicitanteEmail, areasImpactadas:r.areasImpactadas||[], recursos:r.recursos||[], criticidade:crit.score, criticidadeLabel:crit.label, equipe_id:st.equipe_id||'', aprovadorSolicitacao:r.aprovador, dataAprovacaoSolicitacao:r.dataAprovacao, pmoAprovador:st.pmoAprovador, dataAberturaPMO:new Date().toLocaleDateString('pt-BR'), proximas:[], atrasadas:[], curva:[]});
-        const novoId=np.id;
-        portfolio.push({...np, emp:np.empresa, equipe:[], docAcessos:[]});
-        if(r.solicitanteEmail){ try{ await api.entities.EquipeProjeto.create({projeto_id:novoId, email:r.solicitanteEmail.toLowerCase().trim(), papel:'Solicitante'}); portfolio[portfolio.length-1].equipe.push(r.solicitanteEmail.toLowerCase().trim()); }catch(e){} }
-        if(custoTotal){ try{ const oi=await api.entities.CustoOI.create({projeto_id:novoId, tipoCusto:'PC', numero:'', controladoPMO:'Não', status:'Aberta', tap:custoTotal, atual:custoTotal, realizado:0}); custosOI[novoId]=[oi]; }catch(e){} }
-        await api.entities.SolicitacaoProjeto.update(r.id, {status:'aberto', projeto_id:novoId, codigoAtribuido:st.codigo, criticidade:crit.score, criticidadeLabel:crit.label, pmoAprovador:st.pmoAprovador});
-        aprovados=aprovados.filter(x=>x.id!==r.id); delete aberturaState[r.id];
-        toast('Projeto aberto: '+st.codigo); abrirProjeto(novoId);
-      }catch(e){ toast('Erro ao abrir projeto: '+(e.message||e)); }
-      render();
+    else if(action==='pp-aprovar'){
+      const p=pedidoNaTela(); if(!p) return;
+      await decidirPedido(p, {status:'aprovado', aprovador:currentUser.name||'', dataAprovacao:new Date().toLocaleDateString('pt-BR')}, `Pedido ${p.nome} aprovado. Agora é só abrir o projeto.`, ()=>{ ppAba='abertura'; ppSel=p.id; });
     }
+    else if(action==='pp-abrir'){ const p=pedidoNaTela(); if(p) await abrirProjetoDoPedido(p); }
     else if(action==='alternar-tema'){ alternarTema(); }
     else if(action==='dash-farol'){ const k=el.dataset.farol; dashFarol = dashFarol===k ? '' : k; render(); const alvo=document.querySelector('.legend-filtro button[data-farol="'+k+'"]'); if(alvo) alvo.focus(); }
     else if(action==='editar-codigo'){ editandoCodigoId=currentProjectId; render(); focarDepois('#editCodigo-'+currentProjectId); }
@@ -1656,6 +1614,7 @@ export function initPMOApp() {
   };
 
   changeHandler = async (ev)=>{
+    if(ev.target && ev.target.closest && ev.target.closest('#ppPainel') && ev.target.matches('[data-pp]')){ campoDaAbertura(ev.target, {mudou:true}); return; }
     if(ev.target && ev.target.closest && ev.target.closest('#spPainel') && ev.target.matches('[data-sp-campo],[data-sp-recurso],[data-sp-area]')){ campoDoPedido(ev.target, {saiu:true}); return; }
     if(ev.target && ev.target.id==='statusData'){
       const valida = dataDoRelatorioValida(ev.target.value, hojeISO());
@@ -1684,8 +1643,6 @@ export function initPMOApp() {
     if(ev.target.closest&&ev.target.closest('#formCriar')) captureFormDraft();
     const criarEl = ev.target.closest('[data-criar-field]');
     if(criarEl){ const field=criarEl.dataset.criarField; if(['prazo','impacto','aquisicao'].includes(field)) criarState[field]=parseInt(criarEl.value); else criarState[field]=criarEl.value; render(); return; }
-    const draftEl = ev.target.closest('[data-draft-id]');
-    if(draftEl){ const rid=draftEl.dataset.draftId, field=draftEl.dataset.draftField, st=aberturaState[rid]||(aberturaState[rid]={codigo:'',prazo:1,impacto:1,aquisicao:1,pmoAprovador:'',equipe_id:'',status:'Backlog'}); if(['prazo','impacto','aquisicao'].includes(field)) st[field]=parseInt(draftEl.value); else st[field]=draftEl.value; render(); return; }
     const el = ev.target.closest('[data-field]');
     if(!el) return;
     const pid=el.dataset.cid, field=el.dataset.field;
@@ -1784,6 +1741,7 @@ export function initPMOApp() {
 
   // Busca de projetos no menu: filtra a cada letra.
   const buscaHandler = (ev) => {
+    if(ev.target && ev.target.closest && ev.target.closest('#ppPainel') && ev.target.matches('[data-pp]')){ campoDaAbertura(ev.target); return; }
     if(ev.target && ev.target.id==='usBusca'){ usBusca = ev.target.value; usAberta = null; render(); const b=document.getElementById('usBusca'); if(b){ b.focus(); b.setSelectionRange(b.value.length, b.value.length); } return; }
     if(ev.target && ev.target.closest && ev.target.closest('#spPainel') && ev.target.matches('[data-sp-campo],[data-sp-recurso]')){ campoDoPedido(ev.target); return; }
     if(ev.target && ev.target.id==='cfBuscaPessoa'){ cfgBusca = ev.target.value; render(); const b=document.getElementById('cfBuscaPessoa'); if(b){ b.focus(); b.setSelectionRange(b.value.length, b.value.length); } }

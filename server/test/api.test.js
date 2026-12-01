@@ -267,6 +267,14 @@ describe('entidades', () => {
     await s.post('/api/entities/Projeto').send({ $where: 'x' }).expect(400);
   });
 
+  it('o código do projeto é único, sem diferença de maiúsculas nem espaços', async () => {
+    const { body: um } = await s.post('/api/entities/Projeto').send({ unidade: 'TI', nome: 'A', codigo: 'PRJ-TI-2026-01' }).expect(201);
+    const { body: outro } = await s.post('/api/entities/Projeto').send({ unidade: 'TI', nome: 'B', codigo: 'PRJ-TI-2026-02' }).expect(201);
+    await s.post('/api/entities/Projeto').send({ unidade: 'TI', nome: 'C', codigo: ' prj-ti-2026-01 ' }).expect(409);
+    await s.put(`/api/entities/Projeto/${outro.id}`).send({ codigo: 'PRJ-TI-2026-01' }).expect(409);
+    await s.put(`/api/entities/Projeto/${um.id}`).send({ codigo: 'PRJ-TI-2026-01', nome: 'A2' }).expect(200);
+  });
+
   it('admin atualiza papel de usuário pela entidade User', async () => {
     const other = await signIn('g-outro', 'outro@x.com');
     const users = await s.browser.get('/api/entities/User').expect(200);

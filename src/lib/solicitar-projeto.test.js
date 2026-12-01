@@ -89,6 +89,15 @@ describe('meus pedidos', () => {
     expect(c).toMatchObject({ chave: 'projeto', texto: 'Virou projeto', detalhe: 'Enviado em 01/11/2026' });
     expect(d).toMatchObject({ chave: 'reprovado', texto: 'Reprovado', detalhe: 'Reprovado em 10/10/2026 por Equipe do PMO' });
     expect(situacaoDoPedido({ status: 'reprovado', dataAbertura: '01/10/2026' }).detalhe).toBe('Enviado em 01/10/2026');
+    expect(situacaoDoPedido({ status: 'aberto', dataAbertura: '01/11/2026', dataAberturaProjeto: '18/11/2026' }).detalhe).toBe('Aberto em 18/11/2026');
+    expect(situacaoDoPedido({ status: 'reprovado', motivoReprovacao: 'Sem orçamento.' }).motivo).toBe('Sem orçamento.');
+  });
+
+  it('o motivo da reprovação aparece para quem pediu', () => {
+    const div = document.createElement('div');
+    div.innerHTML = solicitarHtml({ aba: 'meus', rascunho: null, user: USER, opcoes: { empresas: [], areas: [] },
+      pedidos: [{ id: '4', nome: 'D', status: 'reprovado', dataReprovacao: '10/10/2026', reprovadoPor: 'Equipe do PMO', motivoReprovacao: '<b>Sem</b> orçamento.' }] });
+    expect(div.querySelector('.sp-motivo').textContent).toBe('<b>Sem</b> orçamento.');
   });
 });
 
