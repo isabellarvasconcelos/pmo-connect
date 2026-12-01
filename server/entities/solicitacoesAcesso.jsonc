@@ -23,7 +23,12 @@
       "type": "boolean",
       "default": false,
       "description": "Se o acesso foi bloqueado/removido pelo admin"
-    }
+    },
+    "bloqueadoPor": { "type": "string", "description": "Quem bloqueou o acesso" },
+    "dataBloqueio": { "type": "string", "format": "data-br", "description": "Data do bloqueio" },
+    "recusado": { "type": "boolean", "default": false, "description": "Se o pedido de acesso foi recusado pela administração" },
+    "recusadoPor": { "type": "string", "description": "Quem recusou o pedido" },
+    "dataRecusa": { "type": "string", "format": "data-br", "description": "Data da recusa" }
   },
   "required": [
     "email"

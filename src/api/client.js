@@ -90,7 +90,7 @@ export const api = {
   },
 
   users: {
-    inviteUser: (email, role) => request('POST', '/users/invite', { email, role }),
+    inviteUser: (email, role, nome = '') => request('POST', '/users/invite', { email, role, nome }),
   },
 
   // Arquivos dos projetos. O corpo da requisição é o próprio arquivo (sem JSON nem formulário).

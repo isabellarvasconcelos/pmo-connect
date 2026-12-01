@@ -120,6 +120,30 @@ describe('convite', () => {
     expect(novo.user).toMatchObject({ email: 'novo@x.com', role: 'admin', full_name: 'Novo' });
   });
 
+  it('o convite guarda o nome; a lista mostra quem ainda não entrou', async () => {
+    const admin = await signIn('g-admin', 'admin@x.com');
+    await admin.post('/api/users/invite').send({ email: 'nova@x.com', role: 'user', nome: 'Nova Pessoa' }).expect(201);
+    const lista = async () => (await admin.browser.get('/api/entities/User').expect(200)).body;
+    expect((await lista()).find((u) => u.email === 'nova@x.com')).toMatchObject({ full_name: 'Nova Pessoa', entrou: false });
+    expect((await lista()).find((u) => u.email === 'admin@x.com').entrou).toBe(true);
+    await signIn('g-nova', 'nova@x.com', 'Nome do Google');
+    expect((await lista()).find((u) => u.email === 'nova@x.com')).toMatchObject({ full_name: 'Nova Pessoa', entrou: true });
+  });
+
+  it('ninguém muda o próprio papel, e o último administrador não é rebaixado', async () => {
+    const admin = await signIn('g-admin', 'admin@x.com');
+    const outro = await signIn('g-outro', 'outro@x.com', 'Outro', { cadastrado: true });
+    const lista = (await admin.browser.get('/api/entities/User').expect(200)).body;
+    const eu = lista.find((u) => u.email === 'admin@x.com');
+    const ele = lista.find((u) => u.email === 'outro@x.com');
+    await admin.put(`/api/entities/User/${eu.id}`).send({ role: 'user' }).expect(400);
+    await admin.put(`/api/entities/User/${eu.id}`).send({ role: 'admin', full_name: 'Admin' }).expect(200);
+    await admin.put(`/api/entities/User/${ele.id}`).send({ role: 'admin' }).expect(200);
+    // Com dois administradores, um pode rebaixar o outro; o que sobra não pode ser rebaixado por ninguém.
+    await outro.put(`/api/entities/User/${eu.id}`).send({ role: 'user' }).expect(200);
+    await outro.put(`/api/entities/User/${ele.id}`).send({ role: 'user' }).expect(400);
+  });
+
   it('usuário comum não pode convidar nem listar usuários', async () => {
     await signIn('g-admin', 'admin@x.com');
     const comum = await signIn('g-c', 'comum@x.com', 'Comum', { cadastrado: true });
@@ -185,6 +209,13 @@ describe('visitantes e bloqueio', () => {
     await bia.browser.get(`/api/entities/solicitacoesAcesso/${daAna.id}`).expect(404);
     const { body: todos } = await admin.browser.get('/api/entities/solicitacoesAcesso').expect(200);
     expect(todos).toHaveLength(2);
+  });
+
+  it('visitante não pede acesso já marcado como recusado', async () => {
+    await comProjeto();
+    const ana = await signIn('g-ana2', 'ana2@x.com', 'Ana');
+    await ana.post('/api/entities/solicitacoesAcesso').send({ email: 'ana2@x.com', recusado: true }).expect(403);
+    await ana.post('/api/entities/solicitacoesAcesso').send({ email: 'ana2@x.com', nome: 'Ana' }).expect(201);
   });
 
   it('a administração pode tornar alguém visitante', async () => {
