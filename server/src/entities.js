@@ -12,6 +12,16 @@ const SYSTEM_FIELDS = ['id', '_id', 'created_date', 'updated_date', 'created_by'
 const USER_ADMIN_EDITABLE = ['role', 'full_name', 'verProjetosEquipe', 'abasVisiveis'];
 const MAX_LIMIT = 5000;
 
+// O sistema nunca fica sem administrador: ninguém muda o próprio papel, e o último admin não é rebaixado.
+async function conferirMudancaDePapel(quem, _id, papel) {
+  const alvo = await users().findOne({ _id });
+  if (!alvo || alvo.role === papel) return;
+  if (quem._id.equals(_id)) throw new HttpError(400, 'Você não pode mudar o próprio papel.');
+  if (alvo.role === 'admin' && (await users().countDocuments({ role: 'admin' })) <= 1) {
+    throw new HttpError(400, 'O sistema precisa de pelo menos um administrador.');
+  }
+}
+
 function objectId(id) {
   if (!mongoose.isValidObjectId(id)) throw new HttpError(404, 'Registro não encontrado');
   return new mongoose.Types.ObjectId(id);
@@ -101,6 +111,7 @@ export function createEntitiesRouter({ schemas, requireAuth, requireAdmin }) {
     for (const field of USER_ADMIN_EDITABLE) if (field in body) changes[field] = body[field];
     const errors = validate(schemas.User, changes, { partial: true });
     if (errors.length) throw new HttpError(400, errors.join('; '));
+    if ('role' in changes) await conferirMudancaDePapel(req.user, _id, changes.role);
     changes.updated_date = new Date();
     const doc = await users().findOneAndUpdate({ _id }, { $set: changes }, { returnDocument: 'after' });
     if (!doc) throw new HttpError(404, 'Registro não encontrado');

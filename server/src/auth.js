@@ -41,6 +41,8 @@ export async function createAuthIndexes() {
 export function publicUser(doc) {
   const user = toClient(doc);
   for (const field of PRIVATE_FIELDS) delete user[field];
+  // Quem foi convidado e ainda não entrou com o Google não tem conta ligada.
+  user.entrou = Boolean(doc.google_subject);
   return user;
 }
 
@@ -180,13 +182,15 @@ export function createAuth({ config, identity }) {
   async function invite(req, res) {
     const email = normalizeEmail(req.body?.email);
     const role = req.body?.role === 'admin' ? 'admin' : 'user';
+    const nome = String(req.body?.nome ?? '').trim();
     if (!isEmail(email)) throw new HttpError(400, 'E-mail inválido');
     const now = new Date();
-    const result = await users().findOneAndUpdate(
+    let result = await users().findOneAndUpdate(
       { email },
-      { $set: { role, updated_date: now }, $setOnInsert: { email, full_name: '', created_date: now, invited_by: req.user.email } },
+      { $set: { role, updated_date: now }, $setOnInsert: { email, full_name: nome, created_date: now, invited_by: req.user.email } },
       { upsert: true, returnDocument: 'after' },
     );
+    if (nome && !result.full_name) result = await users().findOneAndUpdate({ _id: result._id }, { $set: { full_name: nome } }, { returnDocument: 'after' });
     res.status(201).json(publicUser(result));
   }
 

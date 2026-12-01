@@ -118,7 +118,7 @@ const REGRAS = {
   // Quem pede o projeto pede no próprio nome, e o pedido nasce aguardando aprovação.
   SolicitacaoProjeto: { criar: ({ user, dados }) => dados.status === 'pendente' && normEmail(dados.solicitanteEmail) === normEmail(user.email) },
   solicitacoesAcesso: {
-    criar: ({ user, dados }) => normEmail(dados.email) === normEmail(user.email) && !dados.aprovado && !dados.bloqueado,
+    criar: ({ user, dados }) => normEmail(dados.email) === normEmail(user.email) && !dados.aprovado && !dados.bloqueado && !dados.recusado,
   },
 };
 
