@@ -671,6 +671,64 @@ export const PMO_STYLES = `
   }
   @media (max-width:640px){ .pmo-root .ct-cards{grid-template-columns:minmax(0,1fr);} }
 
+  /* Tela Solicitar projeto (solicitar-projeto.js): abas, etapas do pedido e Meus pedidos. */
+  .pmo-root .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;}
+  .pmo-root .sp-abas{display:flex;gap:var(--space-5);margin-bottom:var(--space-4);border-bottom:1px solid var(--color-border);}
+  .pmo-root .sp-abas button{display:inline-flex;align-items:center;gap:var(--space-2);padding:var(--space-2) 0 var(--space-3);border:0;border-bottom:3px solid transparent;margin-bottom:-1px;background:none;color:var(--color-text-muted);font:var(--text-label);font-weight:700;cursor:pointer;}
+  .pmo-root .sp-abas button.on{border-color:var(--color-primary);color:var(--color-primary);}
+  .pmo-root .sp-abas .ct-chip{margin:0;}
+  .pmo-root .sp-etapas{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:var(--space-2);list-style:none;margin:0 0 var(--space-6);padding:0;}
+  .pmo-root .sp-etapas li,.pmo-root .sp-etapas button{display:flex;align-items:center;gap:var(--space-2);color:var(--color-text-muted);font:var(--text-label);}
+  .pmo-root .sp-etapas li{padding-top:var(--space-3);border-top:3px solid var(--color-track);}
+  .pmo-root .sp-etapas button{padding:0;border:0;background:none;cursor:pointer;color:var(--color-text);text-align:left;}
+  .pmo-root .sp-etapas button:hover{color:var(--color-primary);}
+  .pmo-root .sp-etapas li.feita,.pmo-root .sp-etapas li.atual{border-color:var(--color-primary);}
+  .pmo-root .sp-etapas li.atual{color:var(--color-primary);font-weight:700;}
+  .pmo-root .sp-num{display:inline-grid;place-items:center;flex:none;width:26px;height:26px;border-radius:var(--radius-pill);background:var(--color-primary-soft);color:var(--color-primary);font:var(--text-small);font-weight:700;}
+  .pmo-root .sp-num svg{width:14px;height:14px;}
+  .pmo-root .sp-etapas li:not(.feita):not(.atual) .sp-num{background:var(--color-surface-muted);color:var(--color-text-muted);}
+  .pmo-root .sp-etapa{max-width:960px;}
+  .pmo-root .sp-de{display:none;}
+  .pmo-root .sp-etapa .field > label{display:grid;gap:var(--space-1);}
+  .pmo-root .sp-rotulo{display:block;margin-bottom:var(--space-1);font:var(--text-label);}
+  .pmo-root .sp-tres{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--space-4);}
+  .pmo-root .sp-quem{display:flex;align-items:center;gap:var(--space-3);min-height:40px;padding:0 var(--space-3);border-radius:var(--radius-control);background:var(--color-surface-muted);}
+  .pmo-root .sp-quem .avatar{width:28px;height:28px;font:var(--text-small);font-weight:700;}
+  .pmo-root .sp-quem div{display:grid;min-width:0;} .pmo-root .sp-quem span{color:var(--color-text-muted);font:var(--text-small);overflow-wrap:anywhere;}
+  .pmo-root .sp-trava{margin-left:auto;display:inline-flex;} .pmo-root .sp-trava svg{width:16px;height:16px;}
+  .pmo-root .sp-erro{margin-bottom:var(--space-4);padding:var(--space-3);border-radius:var(--radius-card);background:var(--color-status-bad-bg);color:var(--color-status-bad);font:var(--text-label);}
+  .pmo-root .sp-etapa [aria-invalid="true"]{border-color:var(--color-status-bad);}
+  .pmo-root .sp-custo{width:100%;table-layout:fixed;} .pmo-root .sp-custo th:nth-child(1){width:46%;} .pmo-root .sp-custo th:nth-child(5){width:48px;}
+  .pmo-root .sp-custo td{padding:var(--space-2);} .pmo-root .sp-custo input{width:100%;}
+  .pmo-root .sp-custo .sp-qtd{max-width:90px;margin-left:auto;display:block;} .pmo-root .sp-custo .sp-rs{max-width:160px;margin-left:auto;display:block;}
+  .pmo-root .sp-custo tfoot td{border-bottom:0;} .pmo-root .sp-total{font:var(--text-heading);}
+  .pmo-root .sp-del svg{width:16px;height:16px;}
+  .pmo-root .sp-areas{display:flex;flex-wrap:wrap;gap:var(--space-2);margin:0;padding:0;border:0;}
+  .pmo-root .sp-area{display:inline-flex;align-items:center;gap:var(--space-2);padding:var(--space-2) var(--space-3);border:1px solid var(--color-border-control);border-radius:var(--radius-pill);font:var(--text-label);cursor:pointer;}
+  .pmo-root .sp-area.on{border-color:var(--color-primary);background:var(--color-primary-soft);color:var(--color-primary);}
+  .pmo-root .sp-area input{margin:0;width:auto;}
+  .pmo-root .sp-rodape{display:flex;align-items:center;justify-content:space-between;gap:var(--space-4);margin-top:var(--space-6);padding-top:var(--space-4);border-top:1px solid var(--color-border);}
+  .pmo-root .sp-rodape .btn{display:inline-flex;align-items:center;gap:var(--space-2);} .pmo-root .sp-rodape .btn svg,.pmo-root .sp-custo .btn svg{width:16px;height:16px;}
+  .pmo-root .sp-custo .btn{display:inline-flex;align-items:center;gap:var(--space-2);}
+  .pmo-root .sp-sit{display:inline-flex;align-items:center;gap:var(--space-2);font:var(--text-small);font-weight:700;white-space:nowrap;}
+  .pmo-root .sp-dot{width:8px;height:8px;border-radius:var(--radius-pill);background:var(--color-status-none);}
+  .pmo-root .sp-sit.amarelo .sp-dot{background:var(--color-status-warn);} .pmo-root .sp-sit.verde .sp-dot{background:var(--color-status-ok);}
+  .pmo-root .sp-sit.vermelho .sp-dot{background:var(--color-status-bad);} .pmo-root .sp-sit.azul .sp-dot{background:var(--color-primary);}
+  @media (max-width:860px){
+    .pmo-root .sp-etapas{grid-template-columns:minmax(0,1fr);margin-bottom:var(--space-4);}
+    .pmo-root .sp-etapas li:not(.atual){display:none;}
+    .pmo-root .sp-de{display:inline;margin-left:auto;color:var(--color-text-muted);font-weight:400;}
+    .pmo-root .sp-tres{grid-template-columns:minmax(0,1fr);}
+    .pmo-root .sp-custo,.pmo-root .sp-custo tbody,.pmo-root .sp-custo tr,.pmo-root .sp-custo td{display:block;width:100%;}
+    .pmo-root .sp-custo thead{display:none;}
+    .pmo-root .sp-custo tr{padding:var(--space-2) 0;border-bottom:1px solid var(--color-border);}
+    .pmo-root .sp-custo .sp-qtd,.pmo-root .sp-custo .sp-rs{max-width:none;}
+    .pmo-root .sp-custo tfoot{display:block;} .pmo-root .sp-custo tfoot tr{display:flex;justify-content:space-between;align-items:center;border:0;}
+    .pmo-root .sp-custo tfoot td{width:auto;}
+    .pmo-root .sp-rodape .ct-salvo{display:none;}
+    .pmo-root .sp-meus td:nth-child(3){white-space:normal;}
+  }
+
   /* ===== ABA CRONOGRAMA DO PROJETO (projeto-cronograma.js) ===== */
   .pmo-root .cg-resumo{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--space-3);margin-bottom:var(--space-3);}
   .pmo-root .cg-num{padding:var(--space-4);border-radius:var(--radius-card);background:var(--color-card);}

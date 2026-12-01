@@ -16,6 +16,8 @@ import * as XLSX from 'xlsx';
 import { loadAumentoSolicitacoes, renderAumentoCustoTab, handleAumentoClick, initAumentoGlobals, destroyAumentoGlobals, resetAumentoView, getAumentoSolicitacoes, todasAsSolicitacoes, abrirPedido } from '@/lib/pmo-aumento-custo';
 import { tapDoProjeto, pendentesDe, pendenciasHtml } from '@/lib/projeto-aumento';
 import { PAPEIS, rotuloPapel, ehVisitante, avisoVisitanteHtml, bloqueadoHtml, mensagemParaVisitante } from '@/lib/papeis';
+import { ETAPAS, novoRascunho, faltaNaEtapa, primeiraEtapaIncompleta, totalRecursos, paraGravar as pedidoParaGravar, pedidosDe, lerRascunho, gravarRascunho, apagarRascunho, solicitarHtml } from '@/lib/solicitar-projeto';
+import { reais } from '@/lib/projeto-custos';
 import { empresasDe, limitesDe, farolCusto as farolDeCusto, farolPrazo as farolDePrazo, rascunhoDe, validarRascunho, paraGravar, mudou, adicionarEmpresa, configuracaoHtml, reguaHtml } from '@/lib/configuracao';
 
 /* ===================== DADOS (seed) ===================== */
@@ -80,6 +82,9 @@ const SEED_CONFIG = {
 /* ===================== ESTADO ===================== */
 let portfolio = [];
 let pendentes = [];
+let solicitacoesProjeto = [];
+// Tela Solicitar projeto: aba aberta, rascunho (guardado no navegador, por pessoa) e campos que faltam na etapa.
+let spAba = 'novo', spRascunho = null, spErros = [];
 let aprovados = [];
 let diarios = {};
 let cronogramas = {};
@@ -215,6 +220,7 @@ async function loadData(){
   portfolio = await safeList('Projeto');
   portfolio.forEach(p=>{ if(!Array.isArray(p.equipe)) p.equipe=[]; if(!Array.isArray(p.docAcessos)) p.docAcessos=[]; if(!Array.isArray(p.proximas)) p.proximas=[]; if(!Array.isArray(p.atrasadas)) p.atrasadas=[]; if(!Array.isArray(p.curva)) p.curva=[]; if(!Array.isArray(p.recursos)) p.recursos=[]; if(!Array.isArray(p.areasImpactadas)) p.areasImpactadas=[]; if(!p.status) p.status='Backlog'; p.emp=p.empresa; });
   const sols = await safeList('SolicitacaoProjeto');
+  solicitacoesProjeto = sols;
   pendentes = sols.filter(s=>s.status==='pendente');
   aprovados = sols.filter(s=>s.status==='aprovado');
   diarios = indexByProjeto(await safeList('DiarioBordo'));
@@ -914,62 +920,58 @@ async function moverFaseProjeto(id, fase, {desfazendo=false}={}){
 }
 
 /* ===================== VIEW SOLICITAR ===================== */
-function viewSolicitar(){
-  const d = formSolicitarDraft || {};
-  const areasSel = d.areasImpactadas || [];
-  const recursoRows = formRecursos.map((r,i)=>`
-    <tr>
-      <td><input type="text" value="${escapeHtml(r.nome||'')}" placeholder="Ex.: Robô de solda" oninput="window.__updRecurso(${i},'nome',this.value)"></td>
-      <td><input type="number" min="1" step="1" value="${r.qtd||1}" oninput="window.__updRecurso(${i},'qtd',this.value)" class="in-pct num"></td>
-      <td><input type="number" step="0.01" value="${r.valorUnit||0}" oninput="window.__updRecurso(${i},'valorUnit',this.value)" class="in-money num"></td>
-      <td class="num strong t-small" id="rec-val-${i}">${fmtBRL(parseFloat(r.qtd||1)*parseFloat(r.valorUnit||0))}</td>
-      <td><button type="button" class="btn-del" data-action="del-recurso" data-ridx="${i}" title="Remover">✕</button></td>
-    </tr>`).join('');
-  const total = formRecursos.reduce((s,r)=>s+parseFloat(r.qtd||1)*parseFloat(r.valorUnit||0),0);
-  return `
-    <div class="view-title">Solicitar criação de projeto</div>
-    <div class="view-sub">Preencha o termo de abertura simplificado. Depois de enviada, a solicitação vai para aprovação do PMO.</div>
-    <div class="panel">
-      <form id="formSolicitar">
-        <div class="field"><label>Nome do projeto <span class="req">*</span></label><input type="text" name="nome" value="${d.nome||''}" required></div>
-        <div class="row2">
-          <div class="field"><label>Empresa <span class="req">*</span></label><select name="empresa" required><option value="">Selecione</option>${opcoesEmpresa(d.empresa)}</select></div>
-          <div class="field"><label>Tipo de projeto <span class="req">*</span></label><select name="tipoProjeto" required><option value="">Selecione</option><option value="NEGOCIO" ${d.tipoProjeto==='NEGOCIO'?'selected':''}>Negócio</option><option value="TI" ${d.tipoProjeto==='TI'?'selected':''}>TI</option></select></div>
-        </div>
-        <div class="row2">
-          <div class="field"><label>Nome do solicitante <span class="req">*</span></label><input type="text" name="solicitanteNome" value="${d.solicitanteNome||''}" required></div>
-          <div class="field"><label>E-mail do solicitante <span class="req">*</span></label><input type="email" name="solicitanteEmail" value="${d.solicitanteEmail||''}" required></div>
-        </div>
-        <div class="field"><label>Área solicitante <span class="req">*</span></label><input type="text" name="areaSolicitante" value="${d.areaSolicitante||''}" required></div>
-        <div class="field"><label>Objetivo do projeto <span class="req">*</span></label><textarea name="objetivo" required>${d.objetivo||''}</textarea></div>
-        <div class="row2">
-          <div class="field"><label>Escopo do projeto <span class="req">*</span></label><textarea name="escopo" required>${d.escopo||''}</textarea></div>
-          <div class="field"><label>Fora de escopo do projeto</label><textarea name="foraEscopo">${d.foraEscopo||''}</textarea></div>
-        </div>
-        <div class="field">
-          <label>Custo estimado do projeto</label>
-          <table class="list cron-table mb-2">
-            <tr><th>Recurso / Item</th><th class="in-short">Qtd</th><th class="in-date">Custo Unitário (R$)</th><th class="in-date">Valor Total (R$)</th><th></th></tr>
-            ${recursoRows}
-          </table>
-          <div class="spread">
-            <button type="button" class="btn btn-ghost btn-sm" data-action="add-recurso">+ Adicionar item</button>
-            <div class="t-label">Total estimado: <b id="recursoTotalDisplay">${fmtBRL(total)}</b></div>
-          </div>
-        </div>
-        <div class="field"><label>Justificativa / problema a resolver <span class="req">*</span></label><textarea name="justificativa" required>${d.justificativa||''}</textarea></div>
-        <div class="field"><label>Critérios de aceitação do projeto <span class="req">*</span></label><textarea name="criterios" required>${d.criterios||''}</textarea></div>
-        <div class="field">
-          <label>Áreas impactadas</label>
-          <div class="check-group">
-            ${AREAS_LIST.map(a=>`<label class="check-row"><input type="checkbox" name="areasImpactadas" value="${a}" ${areasSel.includes(a)?'checked':''} class="in-auto"> ${a}</label>`).join('')}
-          </div>
-        </div>
-        <button class="btn btn-primary" type="submit">Enviar solicitação</button>
-      </form>
-    </div>
-  `;
+// O pedido em etapas e a lista dos pedidos da pessoa (solicitar-projeto.js). O visitante vê todos os pedidos.
+const quemPede = () => ({email: currentUser.email, full_name: currentUser.name});
+const armazenamentoLocal = () => { try{ return window.localStorage; }catch(e){ return null; } };
+function rascunhoDoPedido(){
+  if(!spRascunho && currentUser) spRascunho = lerRascunho(armazenamentoLocal(), currentUser) || novoRascunho(quemPede());
+  return spRascunho;
 }
+function salvarRascunhoDoPedido(){ if(currentUser && spRascunho) gravarRascunho(armazenamentoLocal(), currentUser, spRascunho); }
+function viewSolicitar(){
+  if(!currentUser) return '';
+  return solicitarHtml({
+    aba: spAba, rascunho: rascunhoDoPedido(), user: quemPede(), erros: spErros, visitante: ehVisitante(currentUser),
+    pedidos: pedidosDe(solicitacoesProjeto, currentUser, {todos: ehVisitante(currentUser)}),
+    opcoes: {empresas: empresasDe(siteConfig), areas: AREAS_LIST},
+  });
+}
+async function enviarPedidoDeProjeto(){
+  const r = rascunhoDoPedido();
+  const incompleta = primeiraEtapaIncompleta(r);
+  if(incompleta >= 0){ r.etapa = incompleta; spErros = faltaNaEtapa(r, incompleta); render(); focarDepois('#spPainel [aria-invalid="true"]'); return; }
+  try{
+    const rec = await api.entities.SolicitacaoProjeto.create(pedidoParaGravar(r, quemPede()));
+    solicitacoesProjeto.push(rec); pendentes.push(rec);
+    apagarRascunho(armazenamentoLocal(), currentUser); spRascunho = null; spErros = []; spAba = 'meus';
+    toast('Pedido enviado para aprovação do PMO.');
+  }catch(e){ toast('Não foi possível enviar o pedido: '+(e.message||e)+'. Tente de novo.'); }
+  render(); focarDepois('#spAba-'+spAba);
+}
+// Campos do pedido: guarda no rascunho a cada letra, sem redesenhar; o custo atualiza só a linha e o total.
+function campoDoPedido(el, {saiu=false}={}){
+  const r = rascunhoDoPedido(); if(!r) return;
+  if(el.dataset.spCampo){ r[el.dataset.spCampo] = el.value; }
+  else if(el.dataset.spArea){
+    const area = el.dataset.spArea; r.areasImpactadas = el.checked ? [...new Set([...(r.areasImpactadas||[]), area])] : (r.areasImpactadas||[]).filter(a=>a!==area);
+    el.closest('.sp-area')?.classList.toggle('on', el.checked);
+  }
+  else if(el.dataset.spRecurso){
+    const n = Number(el.dataset.spRecurso), item = r.recursos[n]; if(!item) return;
+    const campo = el.dataset.spItem;
+    if(campo==='nome') item.nome = el.value;
+    else if(campo==='qtd') item.qtd = Math.max(1, parseInt(el.value,10)||1);
+    else item.valorUnit = lerReais(el.value);
+    if(saiu && campo==='valorUnit') el.value = reais(item.valorUnit);
+    if(saiu && campo==='qtd') el.value = String(item.qtd);
+    const cel = document.querySelector(`[data-sp-valor="${n}"]`); if(cel) cel.textContent = reais(item.qtd*item.valorUnit);
+    const tot = document.querySelector('.sp-total'); if(tot) tot.textContent = reais(totalRecursos(r));
+  }
+  salvarRascunhoDoPedido();
+}
+
+// Quem reprovou e quando: aparece para quem pediu, na aba Meus pedidos.
+const reprovacao = () => ({dataReprovacao: new Date().toLocaleDateString('pt-BR'), reprovadoPor: (currentUser&&currentUser.name)||''});
 
 function viewAprovar(){
   return `
@@ -977,14 +979,14 @@ function viewAprovar(){
     <div class="view-sub">${pendentes.length===1?'1 solicitação aguardando':pendentes.length+' solicitações aguardando'} sua aprovação.</div>
     ${pendentes.length ? pendentes.map(r=>`
       <div class="req-card">
-        <div class="req-top"><div><div class="req-nome">${r.nome}</div>
-          <div class="req-meta">${r.empresa} • ${r.tipoProjeto==='NEGOCIO'?'Negócio':'TI'} • Área: ${r.areaSolicitante} • Aberto em ${r.dataAbertura}</div>
-          <div class="req-meta">Solicitante: ${r.solicitanteNome} (${r.solicitanteEmail})</div></div></div>
-        <div class="req-body"><b>Objetivo:</b> ${r.objetivo}<br><b>Escopo:</b> ${r.escopo}<br><b>Justificativa:</b> ${r.justificativa}<br><b>Áreas:</b> ${(r.areasImpactadas||[]).join(', ')||'nenhuma'}</div>
+        <div class="req-top"><div><div class="req-nome">${escapeHtml(r.nome)}</div>
+          <div class="req-meta">${escapeHtml(r.empresa)} • ${r.tipoProjeto==='NEGOCIO'?'Negócio':'TI'} • Área: ${escapeHtml(r.areaSolicitante)} • Aberto em ${escapeHtml(r.dataAbertura)}</div>
+          <div class="req-meta">Solicitante: ${escapeHtml(r.solicitanteNome)} (${escapeHtml(r.solicitanteEmail)})</div></div></div>
+        <div class="req-body"><b>Objetivo:</b> ${escapeHtml(r.objetivo)}<br><b>Escopo:</b> ${escapeHtml(r.escopo)}<br><b>Justificativa:</b> ${escapeHtml(r.justificativa)}<br><b>Áreas:</b> ${escapeHtml((r.areasImpactadas||[]).join(', ')||'nenhuma')}</div>
         <div class="req-body"><b>Custo Estimado:</b>
           <table class="list mt-2">
             <tr><th>Item</th><th class="num">Qtd</th><th class="num">Unitário (R$)</th><th class="num">Total (R$)</th></tr>
-            ${(r.recursos||[]).map(rec=>`<tr><td>${rec.nome}</td><td class="num">${rec.qtd||1}</td><td class="num">${fmtBRL(parseFloat(rec.valorUnit||rec.valor||0))}</td><td class="num">${fmtBRL(parseFloat(rec.qtd||1)*parseFloat(rec.valorUnit||rec.valor||0))}</td></tr>`).join('')}
+            ${(r.recursos||[]).map(rec=>`<tr><td>${escapeHtml(rec.nome)}</td><td class="num">${rec.qtd||1}</td><td class="num">${fmtBRL(parseFloat(rec.valorUnit||rec.valor||0))}</td><td class="num">${fmtBRL(parseFloat(rec.qtd||1)*parseFloat(rec.valorUnit||rec.valor||0))}</td></tr>`).join('')}
             <tr><td colspan="3" class="strong">Total</td><td class="num strong">${fmtBRL(getCustoTotal(r))}</td></tr>
           </table>
         </div>
@@ -1008,13 +1010,13 @@ function viewAberturaPMO(){
       const crit = calcularCriticidade({prazo:st.prazo, custo:custoBand, areas:areasBand, impacto:st.impacto, aquisicao:st.aquisicao});
       const critCor = crit.label==='Alta' ? 'var(--vermelho)' : crit.label==='Média' ? 'var(--amarelo)' : 'var(--verde)';
       return `<div class="req-card">
-        <div class="req-top"><div><div class="req-nome">${r.nome}</div>
-          <div class="req-meta">${r.empresa} • Aprovado por ${r.aprovador} em ${r.dataAprovacao}</div></div></div>
+        <div class="req-top"><div><div class="req-nome">${escapeHtml(r.nome)}</div>
+          <div class="req-meta">${escapeHtml(r.empresa)} • Aprovado por ${escapeHtml(r.aprovador)} em ${escapeHtml(r.dataAprovacao)}</div></div></div>
         <div class="row2 mt-4">
-          <div class="field"><label>Código do projeto <span class="req">*</span></label><input type="text" placeholder="Ex.: PRJ-2026-XX" data-draft-id="${r.id}" data-draft-field="codigo" value="${st.codigo}"></div>
-          <div class="field"><label>Nome do PMO aprovador <span class="req">*</span></label><input type="text" data-draft-id="${r.id}" data-draft-field="pmoAprovador" value="${st.pmoAprovador}"></div>
+          <div class="field"><label>Código do projeto <span class="req">*</span></label><input type="text" placeholder="Ex.: PRJ-2026-XX" data-draft-id="${r.id}" data-draft-field="codigo" value="${escapeHtml(st.codigo)}"></div>
+          <div class="field"><label>Nome do PMO aprovador <span class="req">*</span></label><input type="text" data-draft-id="${r.id}" data-draft-field="pmoAprovador" value="${escapeHtml(st.pmoAprovador)}"></div>
         </div>
-        <div class="field"><label>Equipe</label><select data-draft-id="${r.id}" data-draft-field="equipe_id"><option value="">Nenhuma</option>${equipes.map(eq=>`<option value="${eq.id}" ${st.equipe_id===eq.id?'selected':''}>${eq.nome}</option>`).join('')}</select></div>
+        <div class="field"><label>Equipe</label><select data-draft-id="${r.id}" data-draft-field="equipe_id"><option value="">Nenhuma</option>${equipes.map(eq=>`<option value="${eq.id}" ${st.equipe_id===eq.id?'selected':''}>${escapeHtml(eq.nome)}</option>`).join('')}</select></div>
         <div class="field"><label>Status</label><select data-draft-id="${r.id}" data-draft-field="status"><option value="Backlog" ${st.status==='Backlog'?'selected':''}>Backlog</option><option value="Em andamento" ${st.status==='Em andamento'?'selected':''}>Em andamento</option><option value="Concluído" ${st.status==='Concluído'?'selected':''}>Concluído</option><option value="Cancelado" ${st.status==='Cancelado'?'selected':''}>Cancelado</option></select></div>
         <h3 class="section-title">Cálculo de criticidade</h3>
         <table class="list" style="font-size:12px;">
@@ -1420,23 +1422,6 @@ function render(){
   if(ehVisitante(currentUser)) main.insertAdjacentHTML('afterbegin', avisoVisitanteHtml());
 
 
-  if(currentView==='solicitar'){
-    const form = document.getElementById('formSolicitar');
-    if(form) form.addEventListener('submit', async (ev)=>{
-      ev.preventDefault();
-      const fd = new FormData(ev.target);
-      const recursos = formRecursos.map(r=>({nome:r.nome,qtd:parseFloat(r.qtd)||1,valorUnit:parseFloat(r.valorUnit)||0,valor:parseFloat(r.qtd||1)*parseFloat(r.valorUnit||0)})).filter(r=>r.nome&&r.nome.trim());
-      const total = recursos.reduce((s,r)=>s+r.qtd*r.valorUnit,0);
-      try{
-        const rec = await api.entities.SolicitacaoProjeto.create({nome:fd.get('nome'), empresa:fd.get('empresa'), tipoProjeto:fd.get('tipoProjeto'), solicitanteNome:fd.get('solicitanteNome'), solicitanteEmail:fd.get('solicitanteEmail'), areaSolicitante:fd.get('areaSolicitante'), objetivo:fd.get('objetivo'), escopo:fd.get('escopo'), foraEscopo:fd.get('foraEscopo'), justificativa:fd.get('justificativa'), criterios:fd.get('criterios'), areasImpactadas:fd.getAll('areasImpactadas'), recursos, custoEstimadoTotal:total, dataAbertura:new Date().toLocaleDateString('pt-BR'), status:'pendente'});
-        pendentes.push(rec);
-        formSolicitarDraft=null; formRecursos=[{nome:'',qtd:1,valorUnit:0}];
-        toast('Solicitação enviada para aprovação.'); currentView='aprovar';
-      }catch(e){ toast('Erro: '+(e.message||e)); }
-      render();
-    });
-  }
-
   if(currentView==='criar'){
     const form = document.getElementById('formCriar');
     if(form) form.addEventListener('submit', async (ev)=>{
@@ -1523,6 +1508,16 @@ export function initPMOApp() {
     else if(action==='switch-tab'){ currentTab=el.dataset.tab; statusCustos=false; statusApresentando=false; if(currentTab==='cronograma' && currentProjectId){ await ensureCronogramaDB(currentProjectId); } render(); }
     else if(action==='add-recurso'){ captureFormDraft(); formRecursos.push({nome:'',qtd:1,valorUnit:0}); render(); }
     else if(action==='del-recurso'){ captureFormDraft(); const idx=parseInt(el.dataset.ridx); formRecursos.splice(idx,1); if(!formRecursos.length) formRecursos.push({nome:'',qtd:1,valorUnit:0}); render(); }
+    else if(action==='sp-aba'){ spAba = el.dataset.aba; spErros = []; render(); focarDepois('#spAba-'+spAba); }
+    else if(action==='sp-proxima' || action==='sp-voltar' || action==='sp-ir-etapa'){
+      const r = rascunhoDoPedido();
+      if(action==='sp-proxima'){ spErros = faltaNaEtapa(r, r.etapa); if(spErros.length){ render(); focarDepois('#spPainel [aria-invalid="true"]'); return; } r.etapa = Math.min(ETAPAS.length-1, r.etapa+1); }
+      else { spErros = []; r.etapa = action==='sp-voltar' ? Math.max(0, r.etapa-1) : Number(el.dataset.etapa); }
+      salvarRascunhoDoPedido(); render(); focarDepois('#spEtapaTit');
+    }
+    else if(action==='sp-adicionar-item'){ const r = rascunhoDoPedido(); r.recursos.push({nome:'',qtd:1,valorUnit:0}); salvarRascunhoDoPedido(); render(); focarDepois(`[data-sp-recurso="${r.recursos.length-1}"][data-sp-item="nome"]`); }
+    else if(action==='sp-remover-item'){ const r = rascunhoDoPedido(); r.recursos.splice(Number(el.dataset.idx),1); if(!r.recursos.length) r.recursos.push({nome:'',qtd:1,valorUnit:0}); salvarRascunhoDoPedido(); render(); focarDepois('[data-action="sp-adicionar-item"]'); }
+    else if(action==='sp-enviar'){ await enviarPedidoDeProjeto(); }
     else if(action==='aprovar'){
       const r=pendentes.find(x=>x.id===el.dataset.id); if(!r) return;
       const nomeAprovador=(document.getElementById('aprovador-'+r.id)||{}).value||'';
@@ -1535,8 +1530,8 @@ export function initPMOApp() {
       }catch(e){ toast('Erro: '+(e.message||e)); }
       render();
     }
-    else if(action==='reprovar'){ if(!confirm('Reprovar esta solicitação?')) return; try{ await api.entities.SolicitacaoProjeto.update(el.dataset.id, {status:'reprovado'}); }catch(e){ toast('Erro: '+(e.message||e)); } pendentes=pendentes.filter(x=>x.id!==el.dataset.id); toast('Solicitação reprovada.'); render(); }
-    else if(action==='reprovar-aprovado'){ if(!confirm('Reprovar este projeto aprovado?')) return; try{ await api.entities.SolicitacaoProjeto.update(el.dataset.id, {status:'reprovado'}); }catch(e){ toast('Erro: '+(e.message||e)); } aprovados=aprovados.filter(x=>x.id!==el.dataset.id); delete aberturaState[el.dataset.id]; toast('Projeto reprovado antes da abertura.'); render(); }
+    else if(action==='reprovar'){ if(!confirm('Reprovar esta solicitação?')) return; try{ await api.entities.SolicitacaoProjeto.update(el.dataset.id, {status:'reprovado', ...reprovacao()}); }catch(e){ toast('Erro: '+(e.message||e)); } pendentes=pendentes.filter(x=>x.id!==el.dataset.id); toast('Solicitação reprovada.'); render(); }
+    else if(action==='reprovar-aprovado'){ if(!confirm('Reprovar este projeto aprovado?')) return; try{ await api.entities.SolicitacaoProjeto.update(el.dataset.id, {status:'reprovado', ...reprovacao()}); }catch(e){ toast('Erro: '+(e.message||e)); } aprovados=aprovados.filter(x=>x.id!==el.dataset.id); delete aberturaState[el.dataset.id]; toast('Projeto reprovado antes da abertura.'); render(); }
     else if(action==='abrir-projeto'){
       const r=aprovados.find(x=>x.id===el.dataset.id); if(!r) return;
       const st=aberturaState[r.id]||{};
@@ -1740,6 +1735,7 @@ export function initPMOApp() {
   };
 
   changeHandler = async (ev)=>{
+    if(ev.target && ev.target.closest && ev.target.closest('#spPainel') && ev.target.matches('[data-sp-campo],[data-sp-recurso],[data-sp-area]')){ campoDoPedido(ev.target, {saiu:true}); return; }
     if(ev.target && ev.target.id==='statusData'){
       const valida = dataDoRelatorioValida(ev.target.value, hojeISO());
       if(ev.target.value && !valida) toast('O relatório mostra o realizado de hoje. Escolha hoje ou uma data futura.');
@@ -1867,6 +1863,7 @@ export function initPMOApp() {
 
   // Busca de projetos no menu: filtra a cada letra.
   const buscaHandler = (ev) => {
+    if(ev.target && ev.target.closest && ev.target.closest('#spPainel') && ev.target.matches('[data-sp-campo],[data-sp-recurso]')){ campoDoPedido(ev.target); return; }
     if(ev.target && ev.target.id==='cfBuscaPessoa'){ cfgBusca = ev.target.value; render(); const b=document.getElementById('cfBuscaPessoa'); if(b){ b.focus(); b.setSelectionRange(b.value.length, b.value.length); } }
     if(ev.target && ev.target.id==='cfNovaEmpresa'){ cfgNovaEmpresa = ev.target.value; }
     if(ev.target && ev.target.dataset && ev.target.dataset.limite && cfgRascunho){
