@@ -115,7 +115,8 @@ const REGRAS = {
       ((await aprovadorDaFase(ctx.user, ctx.antes)) && decisaoDaFase(ctx.user, ctx.antes, ctx.dados)) ||
       (ehSolicitante(ctx.user, ctx.antes) && comSolicitante(ctx.antes) && soEtapaDoSolicitante(ctx.dados) && envioDoSolicitante(ctx.user, ctx.antes, ctx.dados) && daEquipe(ctx)),
   },
-  SolicitacaoProjeto: { criar: ({ dados }) => dados.status === 'pendente' },
+  // Quem pede o projeto pede no próprio nome, e o pedido nasce aguardando aprovação.
+  SolicitacaoProjeto: { criar: ({ user, dados }) => dados.status === 'pendente' && normEmail(dados.solicitanteEmail) === normEmail(user.email) },
   solicitacoesAcesso: {
     criar: ({ user, dados }) => normEmail(dados.email) === normEmail(user.email) && !dados.aprovado && !dados.bloqueado,
   },

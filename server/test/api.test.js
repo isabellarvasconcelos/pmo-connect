@@ -535,9 +535,19 @@ describe('permissões de gravação', () => {
 
   it('qualquer pessoa logada pede projeto e acesso, mas não se aprova', async () => {
     const { fora } = await cenario();
-    const { body: pedido } = await fora.post('/api/entities/SolicitacaoProjeto').send({ nome: 'Ideia', tipoProjeto: 'TI' }).expect(201);
+    const ideia = {
+      nome: 'Ideia', empresa: 'Empresa A', tipoProjeto: 'TI', areaSolicitante: 'TI', solicitanteNome: 'Fora', solicitanteEmail: 'fora@x.com',
+      justificativa: 'Retrabalho', objetivo: 'Automatizar', escopo: 'Relatórios', criterios: 'Sem digitação',
+    };
+    const { body: pedido } = await fora.post('/api/entities/SolicitacaoProjeto').send(ideia).expect(201);
     expect(pedido.status).toBe('pendente');
-    await fora.post('/api/entities/SolicitacaoProjeto').send({ nome: 'Ideia', tipoProjeto: 'TI', status: 'aprovado' }).expect(403);
+    await fora.post('/api/entities/SolicitacaoProjeto').send({ ...ideia, status: 'aprovado' }).expect(403);
+    // O pedido vai no nome de quem está logado, com os campos obrigatórios da tela.
+    await fora.post('/api/entities/SolicitacaoProjeto').send({ ...ideia, solicitanteEmail: 'outra@x.com' }).expect(403);
+    await fora.post('/api/entities/SolicitacaoProjeto').send({ ...ideia, solicitanteEmail: ' FORA@x.com ' }).expect(201);
+    for (const campo of ['empresa', 'areaSolicitante', 'objetivo', 'escopo', 'justificativa', 'criterios']) {
+      await fora.post('/api/entities/SolicitacaoProjeto').send({ ...ideia, [campo]: '' }).expect(400);
+    }
     await fora.put(`/api/entities/SolicitacaoProjeto/${pedido.id}`).send({ status: 'aprovado' }).expect(403);
 
     await fora.post('/api/entities/solicitacoesAcesso').send({ email: 'fora@x.com', aprovado: false, bloqueado: false }).expect(201);
