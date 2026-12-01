@@ -81,7 +81,8 @@ export const PMO_STYLES = `
   .pmo-root .user-box .icone-btn+.icone-btn{margin-left:calc(var(--space-2) * -1);}
 
   /* Nome do item ao passar o mouse nos ícones soltos do menu */
-  .pmo-root .nav-dica{position:fixed;z-index:60;transform:translateY(-50%);background:var(--color-text);color:var(--color-surface);font:var(--text-small);font-weight:600;padding:6px 9px;border-radius:var(--radius-control);white-space:nowrap;pointer-events:none;box-shadow:var(--shadow-overlay);}
+  /* Mesmo visual do título do submenu dos grupos (.nav-grupo-flyout-tit), para todos os itens do menu de ícones serem iguais. */
+  .pmo-root .nav-dica{position:fixed;z-index:60;transform:translateY(-50%);background:var(--color-chrome-surface);color:var(--color-chrome-title);font:var(--text-chrome-title);padding:var(--space-4) var(--space-5);border-radius:var(--radius-panel);white-space:nowrap;pointer-events:none;box-shadow:var(--shadow-flyout);}
 
   /* Computador: barra superior + menu de ícones; cada grupo abre um submenu ao passar o mouse ou com Tab */
   @media (min-width:861px){
